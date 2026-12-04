@@ -7,7 +7,7 @@
 | Teste | Resultado | O que falta |
 |---|---|---|
 | a) LightCraft e RawNIND no Windows | **Há versão para Windows**, com a linha de comando. O modelo de ruído é um arquivo que serve nos três sistemas | Rodar de verdade num Windows |
-| b) Detector novo contra o YOLOv8m | **RT-DETR fica perto do atual**: um pouco abaixo no total, acima onde o atual errava | Calibrar o limite de confiança |
+| b) Detector novo contra o YOLOv8m | **RT-DETR fica perto do atual**: um pouco abaixo no total, acima onde o atual errava. **Decisão: fica o YOLOv8m** | Nada |
 | c) Tempo sem placa de vídeo | **Aceitável em lote.** Cerca de 1 s por foto para preparar; 10 s por JPEG; 30 a 50 s com redução de ruído | Medir num Windows comum |
 
 ## a) LightCraft e RawNIND no Windows (pesquisa)
@@ -85,10 +85,15 @@ De 1.012 fotos sem ave segundo o YOLOv8, uma amostra de 200 foi dada ao RT-DETR 
 na água, na folhagem) e algumas são alarme falso (uma mancha na estrada). **É impressão visual, não
 medida:** não há gabarito de fotos sem ave.
 
-### Conclusão e o que foi feito
+### Decisão (Aldrey, 04/12/2026)
 
-O projeto novo usa o **RT-DETR (`PekingU/rtdetr_r50vd`, Apache-2.0) a 640 px**, com limite 0,2.
-Não há código com licença AGPL nele.
+**Fica o YOLOv8m** (1280 px, limite 0,08), agora com a regra nova de escolher a ave principal
+(90,4%). Como o projeto é aberto (GPL-3.0), a licença AGPL-3.0 do YOLOv8 não é obstáculo: as duas
+são compatíveis. O RT-DETR continua disponível em `regras/detector.yaml` para quem não quiser AGPL.
+
+### Conclusão do teste (antes da decisão)
+
+O teste indicava o **RT-DETR (`PekingU/rtdetr_r50vd`, Apache-2.0) a 640 px**, com limite 0,2.
 
 - No total fica 3 pontos abaixo do programa de hoje (85,5 contra 88,5). Com limite 0,08, 1,4 ponto.
 - Nos casos em que o atual errava, fica 5,5 pontos acima.

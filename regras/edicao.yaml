@@ -62,7 +62,7 @@ recorte:
   margem_minima: 0.12               # de cada lado, em fração do corte
   megapixels_minimos: 10.5          # corta pouco
   piso_para_centralizar: 0.45       # ave longe do centro: o corte pode chegar a 45% da largura para centralizar
-  vizinhas_confianca: 0.35          # detector: aves próximas entram no corte, mesmo desfocadas
+  vizinhas_confianca: 0.15          # detector: aves próximas entram no corte, mesmo desfocadas (0.35 no RT-DETR)
   vizinhas_alcance: 0.8             # "perto" = até 0,8 do tamanho da ave principal
   pessoas_e_animais: "são o assunto; mantêm boa parte do cenário"
   paisagem:

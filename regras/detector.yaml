@@ -1,4 +1,13 @@
 # Detector de aves. Escolhido no teste da Fase 0 (docs/fase0-testes.md).
-modelo: "PekingU/rtdetr_r50vd"   # RT-DETR, Apache-2.0, cerca de 170 MB na primeira vez
-lado_da_imagem: 640
-confianca: 0.2                   # triagem: abaixo disso não conta como ave. Calibrar na Fase 2
+# Decisão do Aldrey (04/12/2026): manter o YOLOv8m, que acertou mais (90,4% com a regra nova
+# de escolher a ave principal). Licença AGPL-3.0, compatível com a GPL-3.0 do projeto.
+tipo: yolo                 # yolo (ultralytics) ou transformers
+modelo: "yolov8m.pt"       # cerca de 50 MB, baixado na primeira vez
+lado_da_imagem: 1280
+confianca: 0.08            # triagem: abaixo disso não conta como ave
+
+# Alternativa sem AGPL, um pouco abaixo no teste (85,5%) e mais rápida no processador:
+# tipo: transformers
+# modelo: "PekingU/rtdetr_r50vd"
+# lado_da_imagem: 640
+# confianca: 0.2

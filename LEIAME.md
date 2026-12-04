@@ -54,7 +54,7 @@ resolvidas. O formato está em `exemplos/expedicao.yaml`.
 
 | Função | Peça | Licença |
 |---|---|---|
-| Achar a ave na foto | RT-DETR (via `transformers`) | Apache-2.0 |
+| Achar a ave na foto | YOLOv8m (via `ultralytics`); RT-DETR como alternativa | AGPL-3.0; Apache-2.0 |
 | Sugerir a espécie | BioCLIP | MIT (conferir antes de publicar) |
 | Revelar o RAW | LightCraft | MIT ou Apache-2.0 |
 | Reduzir ruído (opcional) | RawNIND | GPL-3.0 |
