@@ -1,0 +1,92 @@
+# Natviu Studio
+
+**Free, open-source photo workflow for birders.** From the memory card to eBird and WikiAves:
+organise folders, suggest the species, rate, batch-edit, export JPEGs, build checklists and help
+you publish. For Mac and Windows, with the interface in your web browser. Your photos never leave
+your computer.
+
+> **Status: under construction (phase 1). Not ready for everyday use yet.**
+> There is no installer and the new browser interface does not exist yet. The engine accepts Sony
+> (`.ARW`), Canon (`.CR2`, `.CR3`) and Nikon (`.NEF`) RAW files, but only Sony has been tested with
+> real photos. Nothing has been tested on Windows. See the [roadmap](ROADMAP.md).
+
+Project page: <https://aldreytc.github.io/natviu-studio/>
+
+## What it will do
+
+| Step | What happens |
+|---|---|
+| **Organise** | Reads the card, proposes a folder plan by country › state › place › date (from your itinerary or your eBird checklists), moves only after your OK, and can undo everything |
+| **Identify** | Finds the bird in each frame, groups bursts, and suggests the species only among those on your eBird checklist for that time and place |
+| **Rate** | Stars by sharpness, eye in focus, whole bird and bird size. You fix only the exceptions |
+| **Develop** | Automatic exposure measured on the bird, a crop that never cuts the bird, AI noise reduction from ISO 1600 |
+| **Export** | JPEGs sized for WikiAves (up to 8 MB), eBird or your own use |
+| **Checklists** | Groups photos by place and time and builds the eBird import file for new checklists |
+| **Publish** | A browser extension fills eBird and WikiAves in your own account, batch by batch, after your approval |
+| **Review on a tablet** | Rate and confirm species from a tablet on the same Wi-Fi |
+
+## Ground rules
+
+- **Nothing is ever deleted.** Rejects go to `_to_delete/`.
+- **Nothing is moved or renamed without your OK.** The full plan (source → destination) comes
+  first, every move is logged, and every move can be undone.
+- **Each `.xmp` stays with its RAW.** An `.xmp` the program did not create is never changed.
+- **The original RAW keeps its name.**
+- **Dates come from inside the file** (EXIF), never from folder or file names.
+- **The species is a suggestion.** You confirm it.
+- **Your photos stay on your computer.** No cloud service, no account, no paid AI required.
+- **Rules live in plain-text YAML** (`regras/`), so advanced users can tune them.
+
+## Repository layout
+
+| Folder | What it is |
+|---|---|
+| `estudio/` | The engine, in Python |
+| `regras/` | Rules as YAML: names, stars, editing, export, detector |
+| `exemplos/` | A fictitious expedition sheet |
+| `testes/` | Risk tests |
+| `docs/` | [Architecture](docs/architecture.md), [getting started](docs/getting-started.md), [decisions](docs/decisions.md), [phase 0 tests](docs/phase0-tests.md) and the project page |
+
+The code began as a personal tool written in Portuguese, so module names, functions and messages are
+still in Portuguese. Translating them to English is planned (see the [roadmap](ROADMAP.md)).
+
+## For developers
+
+You need Python 3.9 or newer and the [LightCraft](https://github.com/storytold/lightcraft)
+command-line tool to export JPEGs. See [getting started](docs/getting-started.md).
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+.venv/bin/pip install -r requisitos.txt
+```
+
+```bash
+.venv/bin/python -m estudio --help
+```
+
+Working files (inventory, folder plan, logs, eBird checklists) go to `~/NatviuEstudio`. Set the
+`ESTUDIO_DADOS` environment variable to use another folder.
+
+## Components and licences
+
+| Job | Component | Licence |
+|---|---|---|
+| Find the bird | YOLOv8m via `ultralytics` (default); RT-DETR via `transformers` (alternative) | AGPL-3.0; Apache-2.0 |
+| Suggest the species | BioCLIP | MIT (to be confirmed before release) |
+| Develop the RAW | LightCraft | MIT or Apache-2.0 |
+| Noise reduction (optional) | RawNIND model | GPL-3.0 |
+| Species names | eBird taxonomy with names in 9 languages, served by the Natviu API | Terms to be checked before release |
+
+Models are downloaded on first use. None is stored in this repository.
+
+## Contributing
+
+Ideas, bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+Never attach real photos, checklists or file paths that reveal where you live.
+
+## Licence
+
+[GPL-3.0](LICENSE). Made by [Natviu](https://natviu.org) · contato@natviu.org
