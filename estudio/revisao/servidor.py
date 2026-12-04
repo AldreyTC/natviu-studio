@@ -24,6 +24,7 @@ from ..avaliar import XMP
 from ..caminhos import DADOS, REGRAS
 from ..inventario import xmp_info
 from ..triagem import chave
+from ..formatos import eh_raw, raws as raws_de
 
 DESTINO: Path = None
 ESPECIES: list = []
@@ -48,7 +49,7 @@ def pasta(dia): return DESTINO / "_estudio" / dia
 
 
 def rawmap(dia):
-    return {chave(p): p for p in DESTINO.glob(f"*_{dia}/RAW*/*.ARW")}
+    return {chave(p): p for p in raws_de(DESTINO, f"*_{dia}/RAW*")}
 
 
 def carregar(dia):
@@ -195,7 +196,7 @@ def original(dia: str, stem: str, ed: int = 0):
     from ..edbasica import ajustar
     if not re.fullmatch(r"[A-Za-z0-9_]+(-\d+)?", stem):
         raise HTTPException(404)
-    raw = rawmap(dia).get(stem) or next((p for p in (DESTINO / "_to_delete").glob("**/*.ARW") if chave(p) == stem), None)
+    raw = rawmap(dia).get(stem) or next((p for p in (DESTINO / "_to_delete").glob("**/*") if eh_raw(p) and chave(p) == stem), None)
     if not raw:
         raise HTTPException(404)
     with rawpy.imread(str(raw)) as r:
@@ -226,7 +227,7 @@ def estrelas(b: Est):
     antes = rv["fotos"].get(b.stem, {}).get("estrelas", int(ava[b.stem]["estrelas"]))
     rv["fotos"].setdefault(b.stem, {})["estrelas"] = b.estrelas
     salvar_rv(b.dia, rv)
-    corrigir(b.dia, b.stem + ".ARW", "estrelas", ava[b.stem]["estrelas"], b.estrelas)
+    corrigir(b.dia, b.stem, "estrelas", ava[b.stem]["estrelas"], b.estrelas)
     raw = rawmap(b.dia).get(b.stem)
     return {"xmp": atualizar_xmp(raw, rating=b.estrelas) if raw else "RAW não encontrado", "antes": antes}
 
@@ -266,7 +267,7 @@ def paisagem(b: Pai):
     d, tri, ava, ids, rv = carregar(b.dia)
     rv["fotos"].setdefault(b.stem, {})["paisagem"] = b.valor
     salvar_rv(b.dia, rv)
-    corrigir(b.dia, b.stem + ".ARW", "paisagem", "", b.valor)
+    corrigir(b.dia, b.stem, "paisagem", "", b.valor)
     raw = rawmap(b.dia).get(b.stem)
     return {"xmp": atualizar_xmp(raw, paisagem=b.valor) if raw else "RAW não encontrado"}
 
@@ -287,7 +288,7 @@ def outro(b: Out):
     if nome:
         f["paisagem"] = False
     salvar_rv(b.dia, rv)
-    corrigir(b.dia, b.stem + ".ARW", "outro_animal", antes, nome)
+    corrigir(b.dia, b.stem, "outro_animal", antes, nome)
     raw = rawmap(b.dia).get(b.stem)
     st = "RAW não encontrado"
     if raw:
@@ -331,18 +332,17 @@ def descartar(b: Desc):
                     w.writerow([str(p), str(alvo / p.name)])
         f["descartada"] = True
         f["origem"] = str(raw.parent)
-        corrigir(b.dia, b.stem + ".ARW", "descarte", "", "sim")
+        corrigir(b.dia, b.stem + raw.suffix, "descarte", "", "sim")
     else:
         orig = Path(f.get("origem", ""))
         nome, _, n = b.stem.partition("-")
         if n:
             alvo = alvo / f"RAW-{n}"
-        for ext in (".ARW", ".xmp"):
-            p = alvo / (nome + ext)
-            if p.exists() and orig.is_dir():
+        for p in [q for q in alvo.glob(nome + ".*") if eh_raw(q) or q.suffix.lower() == ".xmp"]:
+            if orig.is_dir():
                 os.rename(p, orig / p.name)
         f["descartada"] = False
-        corrigir(b.dia, b.stem + ".ARW", "descarte", "sim", "desfeito")
+        corrigir(b.dia, b.stem, "descarte", "sim", "desfeito")
     salvar_rv(b.dia, rv)
     return {"ok": True}
 

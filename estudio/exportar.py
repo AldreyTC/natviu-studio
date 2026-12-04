@@ -30,6 +30,7 @@ from .caminhos import REGRAS
 from .detector import detectar
 from .inventario import xmp_info
 from .triagem import chave
+from .formatos import raws as raws_de
 
 
 def limpo(s: str) -> str:
@@ -210,7 +211,7 @@ def rodar(ficha_path: str, dia: str, apenas=None) -> int:
     tri = {r["arquivo"][:-4]: r for r in csv.DictReader(open(D / "triagem.csv", encoding="utf-8"))}
     assunto = json.load(open(D / "assunto.json"))
     especies = json.load(open(D / "especies.json"))          # {stem: nome para o arquivo}
-    raws = {chave(p): p for p in dest.glob(f"*_{dia}/RAW*/*.ARW")}
+    raws = {chave(p): p for p in raws_de(dest, f"*_{dia}/RAW*")}
     env = dict(os.environ)
     if motor.get("modelos_de_ruido"):
         env["LIGHTCRAFT_DENOISE_MODELS"] = str(Path(motor["modelos_de_ruido"]).expanduser())
@@ -293,7 +294,7 @@ def rodar(ficha_path: str, dia: str, apenas=None) -> int:
         if ang:
             endireitar(saida, ang)
         mp = Image.open(saida).size
-        linhas.append(dict(arquivo=stem + ".ARW", saida=str(saida.relative_to(dest)), iso=iso, ruido_ia=forca,
+        linhas.append(dict(arquivo=stem + raw.suffix, saida=str(saida.relative_to(dest)), iso=iso, ruido_ia=forca,
                            exposicao="do seu .xmp" if respeitar else aj["light.exposure"],
                            horizonte_graus=round(ang, 2) or "", pixels=f"{mp[0]}x{mp[1]}",
                            editar_a_mao=fotao(dict(info, caixas=caixas), corte, iso, tri[stem])))

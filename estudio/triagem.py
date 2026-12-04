@@ -1,7 +1,7 @@
 from __future__ import annotations
 """Etapa 3: triagem automática de um dia (detector de aves + contas; sem IA generativa).
 
-Para cada RAW (.ARW) do dia, na pasta do destino:
+Para cada RAW do dia, na pasta do destino:
  1. prévia JPEG embutida no ARW (a Sony guarda uma em resolução quase total, já com o
     enquadramento escolhido na câmera, ex. 4:3) → prev/ em 1600 px;
  2. detector de aves (detector.py) → caixas;
@@ -28,6 +28,7 @@ from PIL import Image
 
 from .caminhos import DADOS, REGRAS
 from .detector import detectar, principal
+from .formatos import eh_raw
 
 MARGEM = 0.15
 
@@ -75,13 +76,13 @@ def rodar(ficha_path: str, dia: str, processos: int) -> int:
     nit_min = regras.get("nitidez_minima")
     destino = Path(ficha["destino"])
     plano = [r for r in csv.DictReader(open(DADOS / "plano_pastas.csv", encoding="utf-8"))
-             if r["dia"] == dia and r["acao"] == "mover" and r["destino"].lower().endswith(".arw") and "/_to_delete/" not in r["destino"]]
+             if r["dia"] == dia and r["acao"] == "mover" and eh_raw(r["destino"]) and "/_to_delete/" not in r["destino"]]
     inv = {r["caminho"]: r for r in csv.DictReader(open(DADOS / "inventario.csv", encoding="utf-8"))}
     itens = []
     for r in plano:
         i = inv[r["origem"]]
         t = datetime.fromisoformat(i["data_hora"]) + timedelta(milliseconds=int((i["subseg"] or "0").ljust(3, "0")[:3]))
-        itens.append(dict(arq=r["destino"], nome=chave(r["destino"]) + ".ARW", t=t, local=r["local"],
+        itens.append(dict(arq=r["destino"], nome=chave(r["destino"]) + Path(r["destino"]).suffix, t=t, local=r["local"],
                           pasta=r["pasta"], lente=i["lente"], focal=i["focal_mm"]))
     itens.sort(key=lambda x: (x["t"], x["nome"]))
     if not itens:

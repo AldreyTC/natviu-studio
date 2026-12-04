@@ -13,6 +13,7 @@ from xml.sax.saxutils import escape
 import yaml
 
 from .triagem import chave, xmp_rating
+from .formatos import raws as raws_de
 
 XMP = """<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Natviu Estudio">
  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -47,7 +48,7 @@ def rodar(ficha_path: str, dia: str, escrever_xmp: bool) -> int:
     elif escrever_xmp:
         raise SystemExit("Sem avaliacao_manual.txt neste dia: não escrevo .xmp (rode sem --escrever).")
     raw_dir = {}
-    for p in (Path(ficha["destino"])).glob(f"*_{dia}/RAW*/*.ARW"):
+    for p in raws_de(Path(ficha["destino"]), f"*_{dia}/RAW*"):
         raw_dir[chave(p)] = p
     linhas, novos = [], 0
     for stem, r in tri.items():
@@ -71,7 +72,7 @@ def rodar(ficha_path: str, dia: str, escrever_xmp: bool) -> int:
             arq.with_suffix(".xmp").write_text(XMP.format(
                 estrelas=est, itens="\n".join(f"     <rdf:li>{escape(i)}</rdf:li>" for i in itens)), encoding="utf-8")
             novos += 1
-        linhas.append(dict(arquivo=stem + ".ARW", cena=r["cena"], estrelas=est, origem=origem, motivo=motivo,
+        linhas.append(dict(arquivo=stem + (arq.suffix if arq else ""), cena=r["cena"], estrelas=est, origem=origem, motivo=motivo,
                            especie_sugerida=esp, confianca=c.get("confianca", ""), rating_xmp_existente=existente,
                            acao=acao))
     linhas.sort(key=lambda x: x["arquivo"])

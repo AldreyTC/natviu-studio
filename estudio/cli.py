@@ -53,8 +53,16 @@ def main() -> None:
     ex.add_argument("--dia", required=True)
     ex.add_argument("--apenas", nargs="*", help="só estes arquivos (nome do arquivo sem extensão)")
 
+    ro = sub.add_parser("roteiro", help="Monta o roteiro a partir do arquivo do eBird (MyEBirdData.csv)")
+    ro.add_argument("csv")
+    ro.add_argument("--inicio", required=True, help="AAAA-MM-DD")
+    ro.add_argument("--fim", required=True, help="AAAA-MM-DD")
+
     a = p.parse_args()
-    if a.etapa == "inventario":
+    if a.etapa == "roteiro":
+        from .roteiro import rodar
+        sys.exit(rodar(a.csv, a.inicio, a.fim))
+    elif a.etapa == "inventario":
         from .inventario import rodar
         sys.exit(rodar(a.ficha, a.saida, a.processos))
     elif a.etapa == "organizar":

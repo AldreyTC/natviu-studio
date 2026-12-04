@@ -19,9 +19,10 @@ import yaml
 from PIL import Image
 
 from .caminhos import DADOS
+from .formatos import exif_cr3
 from .video import ler_video
 
-EXT_FOTO = {".arw": "raw", ".dng": "dng", ".jpg": "jpg", ".jpeg": "jpg",
+EXT_FOTO = {".arw": "raw", ".cr2": "raw", ".cr3": "raw", ".nef": "raw", ".dng": "dng", ".jpg": "jpg", ".jpeg": "jpg",
             ".heic": "heic", ".png": "png"}
 EXT_VIDEO = {".mp4", ".mov"}
 CAMPOS = ["caminho", "origem", "pasta_origem", "tipo", "camera", "modelo", "lente",
@@ -55,6 +56,10 @@ def _camera(make, model):
     s = f"{make} {model}".lower()
     if "sony" in s or "ilce" in s:
         return "Sony"
+    if "canon" in s:
+        return "Canon"
+    if "nikon" in s:
+        return "Nikon"
     if "apple" in s or "iphone" in s:
         return "iPhone"
     return "outra" if s.strip() else ""
@@ -78,8 +83,11 @@ def xmp_info(raw: Path):
 def ler_foto(p: Path) -> dict:
     r = {}
     ext = p.suffix.lower()
-    with open(p, "rb") as f:
-        t = exifread.process_file(f, details=False)
+    if ext == ".cr3":
+        t = exif_cr3(p)
+    else:
+        with open(p, "rb") as f:
+            t = exifread.process_file(f, details=False)
     g = lambda k: str(t[k]).strip() if k in t else ""
     r["camera"] = _camera(g("Image Make"), g("Image Model"))
     r["modelo"] = g("Image Model")

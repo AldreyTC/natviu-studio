@@ -21,6 +21,7 @@ from .avaliar import XMP
 from .caminhos import REGRAS
 from .inventario import xmp_info
 from .triagem import chave
+from .formatos import raws as raws_de
 
 ATRIB = {"Exposure2012", "Contrast2012", "Highlights2012", "Shadows2012", "Whites2012", "Blacks2012",
          "Texture", "Clarity2012", "Vibrance", "Saturation", "Sharpness", "SharpenRadius", "SharpenDetail",
@@ -144,7 +145,7 @@ def rodar(ficha_path: str, dia: str, simular: bool) -> int:
     rv = json.load(open(D / "revisao.json")) if (D / "revisao.json").exists() else {"fotos": {}}
     evf = D / "edicao_basica.csv"
     evs = {r["arquivo"][:-4]: float(r["ev"]) for r in csv.DictReader(open(evf))} if evf.exists() else {}
-    raws = {chave(p): p for p in destino.glob(f"*_{dia}/RAW*/*.ARW")}
+    raws = {chave(p): p for p in raws_de(destino, f"*_{dia}/RAW*")}
     linhas = []
     for stem, a in ava.items():
         f = rv["fotos"].get(stem, {})
@@ -157,7 +158,7 @@ def rodar(ficha_path: str, dia: str, simular: bool) -> int:
         raw, r = raws[stem], tri[stem]
         xmp = raw.with_suffix(".xmp")
         if xmp.exists() and xmp_info(raw)[1] == "usuario":
-            linhas.append(dict(arquivo=stem + ".ARW", estrelas=estrelas, perfil="", exposicao="", recorte="", mp="",
+            linhas.append(dict(arquivo=stem + raw.suffix, estrelas=estrelas, perfil="", exposicao="", recorte="", mp="",
                                resultado="seu .xmp: não alterado"))
             continue
         with open(raw, "rb") as fh:
@@ -174,7 +175,7 @@ def rodar(ficha_path: str, dia: str, simular: bool) -> int:
             H = int(str(tags.get("EXIF ExifImageLength", prevw[1] * 4)))
             corte = recorte(caixa, W, H)
         res = "simulação" if simular else escrever(xmp, aj, corte)
-        linhas.append(dict(arquivo=stem + ".ARW", estrelas=estrelas, perfil="+".join(nomes),
+        linhas.append(dict(arquivo=stem + raw.suffix, estrelas=estrelas, perfil="+".join(nomes),
                            exposicao=fmt("Exposure2012", aj["Exposure2012"]), recorte="sim" if corte else "não",
                            mp=round(corte[4], 1) if corte else "", resultado=res))
     if linhas:

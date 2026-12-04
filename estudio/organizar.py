@@ -16,6 +16,7 @@ from pathlib import Path
 import yaml
 
 from .caminhos import DADOS
+from .formatos import irmao
 
 PLANO_CAMPOS = ["origem", "destino", "dia", "pasta", "local", "tipo", "camera", "data_hora",
                 "acao", "motivo"]
@@ -152,8 +153,7 @@ def resumo(plano, linhas) -> str:
     out.append(f"xmp que ficariam separados do RAW: {len(sep)}")
     # xmp e RAW no mesmo destino?
     dest = {r["origem"]: r["destino"] for r in plano if r["acao"] == "mover"}
-    bad = [o for o in dest if o.lower().endswith(".xmp") and not any(
-        dest.get(o[:-4] + e, "")[:-4] == dest[o][:-4] for e in (".ARW", ".arw"))]
+    bad = [o for o in dest if o.lower().endswith(".xmp") and not irmao(o, dest)]
     out[-1] += f" | xmp sem RAW de mesmo destino: {len(bad)}"
     return "\n".join(out) + "\n"
 

@@ -4,8 +4,9 @@ Programa gratuito e de código aberto para observadores de aves. A ideia é leva
 até o eBird e o WikiAves: organizar pastas, sugerir a espécie, dar estrelas, editar em lote, gerar o
 JPEG, montar listas e ajudar a publicar. Para Mac e Windows, com a tela no navegador.
 
-**Situação: em construção (Fase 0). Ainda não serve para o uso do dia a dia.** Não há instalador, a
-tela nova não existe e o código só lê RAW da Sony (`.ARW`). Nada foi testado no Windows.
+**Situação: em construção (Fase 1). Ainda não serve para o uso do dia a dia.** Não há instalador e a
+tela nova não existe. O código aceita RAW da Sony (`.ARW`), Canon (`.CR2`, `.CR3`) e Nikon (`.NEF`),
+mas só a Sony foi testada com fotos reais. Nada foi testado no Windows.
 
 ## Regras do programa
 
