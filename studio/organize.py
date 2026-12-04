@@ -172,58 +172,79 @@ def summary(plan) -> str:
     return "\n".join(out) + "\n"
 
 
-def run(sheet_path: str, execute: bool) -> int:
-    sheet = yaml.safe_load(open(sheet_path, encoding="utf-8"))
-    plan_file = DATA / "folder_plan.csv"
-    if not execute:
-        lines = list(csv.DictReader(open(DATA / "inventory.csv", encoding="utf-8")))
-        plan = build(sheet, lines)
-        with open(plan_file, "w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, PLAN_FIELDS)
-            w.writeheader()
-            w.writerows(plan)
-        text = summary(plan)
-        (DATA / "folder_plan_summary.txt").write_text(text, encoding="utf-8")
-        print(_("Saved: {path}", path=plan_file) + "\n")
-        print(text)
-        return 0
-    # Run: uses the saved plan (the one the user approved); never recomputes it
-    plan = list(csv.DictReader(open(plan_file, encoding="utf-8")))
+def simulate(sheet: dict) -> list[dict]:
+    """Builds the plan from <data>/inventory.csv and saves folder_plan.csv. Moves nothing."""
+    lines = list(csv.DictReader(open(DATA / "inventory.csv", encoding="utf-8")))
+    plan = build(sheet, lines)
+    with open(DATA / "folder_plan.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, PLAN_FIELDS)
+        w.writeheader()
+        w.writerows(plan)
+    (DATA / "folder_plan_summary.txt").write_text(summary(plan), encoding="utf-8")
+    return plan
+
+
+def execute(progress=None) -> tuple[int, list[str], Path]:
+    """Moves what the saved plan (the one the user approved) says; never recomputes it.
+    Returns (files moved, skipped sources, log)."""
+    plan = [r for r in csv.DictReader(open(DATA / "folder_plan.csv", encoding="utf-8")) if r["action"] == "move"]
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
     log, n = DATA / f"organize_log_{stamp}.csv", 1
     while log.exists():  # never overwrite an earlier log: it is what makes undo possible
         n += 1
         log = DATA / f"organize_log_{stamp}-{n}.csv"
-    done = 0
+    done, skipped = 0, []
     with open(log, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["source", "destination"])
-        for r in plan:
-            if r["action"] != "move":
-                continue
+        for i, r in enumerate(plan, 1):
             o, d = Path(r["source"]), Path(r["destination"])
             if not o.exists() or d.exists():
-                print(_("SKIPPED (source gone or destination already exists):"), o)
-                continue
-            d.parent.mkdir(parents=True, exist_ok=True)
-            os.rename(o, d)  # same volume: only renames; never overwrites (checked above)
-            w.writerow([str(o), str(d)])
-            f.flush()
-            done += 1
-    print(_("{n} files moved. Log: {log}", n=done, log=log))
-    return 0
+                skipped.append(str(o))
+            else:
+                d.parent.mkdir(parents=True, exist_ok=True)
+                os.rename(o, d)  # same volume: only renames; never overwrites (checked above)
+                w.writerow([str(o), str(d)])
+                f.flush()
+                done += 1
+            if progress:
+                progress(i, len(plan))
+    return done, skipped, log
 
 
-def undo(log: str) -> int:
+def put_back(log: Path, progress=None) -> tuple[int, list[str]]:
+    """Undoes a log: each file goes back where it came from. Returns (files put back, skipped)."""
     lines = list(csv.DictReader(open(log, encoding="utf-8")))
-    n = 0
-    for r in reversed(lines):
+    n, skipped = 0, []
+    for i, r in enumerate(reversed(lines), 1):
         o, d = Path(r["source"]), Path(r["destination"])
         if d.exists() and not o.exists():
             o.parent.mkdir(parents=True, exist_ok=True)
             os.rename(d, o)
             n += 1
         else:
-            print(_("SKIPPED:"), d)
+            skipped.append(str(d))
+        if progress:
+            progress(i, len(lines))
+    return n, skipped
+
+
+def run(sheet_path: str, run_it: bool) -> int:
+    if not run_it:
+        simulate(yaml.safe_load(open(sheet_path, encoding="utf-8")))
+        print(_("Saved: {path}", path=DATA / "folder_plan.csv") + "\n")
+        print((DATA / "folder_plan_summary.txt").read_text(encoding="utf-8"))
+        return 0
+    done, skipped, log = execute()
+    for o in skipped:
+        print(_("SKIPPED (source gone or destination already exists):"), o)
+    print(_("{n} files moved. Log: {log}", n=done, log=log))
+    return 0
+
+
+def undo(log: str) -> int:
+    n, skipped = put_back(Path(log))
+    for d in skipped:
+        print(_("SKIPPED:"), d)
     print(_("{n} files put back where they came from.", n=n))
     return 0

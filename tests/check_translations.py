@@ -1,9 +1,12 @@
 """Checks that every message in the code has a Portuguese translation with the same placeholders.
 
+Python messages are `_("...")`; the browser interface's are `t("...")` in studio/app/static/*.js.
+
     python tests/check_translations.py
 """
 import ast
 import json
+import re
 import string
 import sys
 from pathlib import Path
@@ -17,6 +20,12 @@ def messages():
             if (isinstance(n, ast.Call) and getattr(n.func, "id", None) == "_" and n.args
                     and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)):
                 yield f.relative_to(ROOT), n.args[0].value
+    for f in sorted((ROOT / "studio" / "app" / "static").glob("*.js")):
+        text = f.read_text(encoding="utf-8")
+        for m in re.finditer(r'\bt\("((?:[^"\\]|\\.)*)"', text):
+            yield f.relative_to(ROOT), json.loads(f'"{m.group(1)}"')
+        for m in re.finditer(r'\[\s*"\w+",\s*"([^"]+)"\s*\]', text):  # tab names: ["id", "Label"]
+            yield f.relative_to(ROOT), m.group(1)
 
 
 def fields(s):

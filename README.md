@@ -5,8 +5,9 @@ organise folders, suggest the species, rate, batch-edit, export JPEGs, build che
 you publish. For Mac and Windows, with the interface in your web browser. Your photos never leave
 your computer.
 
-> **Status: under construction (phase 1). Not ready for everyday use yet.**
-> There is no installer and the new browser interface does not exist yet. The engine accepts Sony
+> **Status: under construction (phase 1 done, phase 2 next). Not ready for everyday use yet.**
+> There is no installer. The browser interface has its first two screens, Organise and Library
+> (`python -m studio serve`). The engine accepts Sony
 > (`.ARW`), Canon (`.CR2`, `.CR3`) and Nikon (`.NEF`) RAW files, but only Sony has been tested with
 > real photos. Nothing has been tested on Windows. See the [roadmap](ROADMAP.md).
 
@@ -65,8 +66,10 @@ python3 -m venv .venv
 ```
 
 ```bash
-.venv/bin/python -m studio --help
+.venv/bin/python -m studio serve
 ```
+
+This opens the interface in your browser. `python -m studio --help` lists the command-line steps.
 
 Working files (inventory, folder plan, logs, eBird checklists) go to `~/NatviuStudio`. Set the
 `STUDIO_DATA` environment variable to use another folder.

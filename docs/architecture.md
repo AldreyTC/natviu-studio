@@ -7,8 +7,10 @@ the models, calls LightCraft, writes files. Python, in `studio/`. Models downloa
 
 **2. Interface (in the browser).** Talks only to the engine on the same computer, which serves it.
 Photos never leave the machine. A tablet on the same Wi-Fi can open it for review, with an access code.
-*Status: being built in phase 1. The pilot's review screen was not carried over; the new Library
-replaces it.*
+`python -m studio serve` starts it (`studio/app/`: a FastAPI server plus plain HTML, CSS and
+JavaScript, no build step). It listens only on `127.0.0.1`, refuses other host names, and accepts
+changes only with the `X-Studio` header, which other web sites cannot send.
+*Status: Organise and Library done in phase 1; the other screens come with their phases.*
 
 **3. Browser extension (publishing only).** Fills eBird and WikiAves in the user's own logged-in
 account. Studio never sees the password. *Status: phase 5.*
@@ -22,13 +24,17 @@ English text. The language comes from `--lang`, the `STUDIO_LANG` variable, `lan
 archive and depend on the language (for example the `Edited`/`Editadas` folder) are in `rules/names.yaml`
 as `{en: …, pt: …}`.
 
-`python tests/check_translations.py` fails if a message has no Portuguese translation or its
+The browser interface uses the same catalogue: its texts are written in English inside `t("…")` in
+`studio/app/static/app.js`, and the server sends the Portuguese catalogue to the page.
+
+`python tests/check_translations.py` (Python and JavaScript) fails if a message has no Portuguese translation or its
 placeholders differ.
 
 ## Pipeline
 
 | Step | Command | Module | Reads | Writes |
 |---|---|---|---|---|
+| Interface | `serve` | `app/server.py` | everything below | `<data>/expeditions/*.yaml`, `settings.json`; in the Library `review.json`, `species.json`, `subject.json` |
 | Itinerary from eBird | `itinerary` | `itinerary.py` | `MyEBirdData.csv` | itinerary (YAML) for the expedition sheet |
 | Inventory | `inventory` | `inventory.py` | the card folders (read-only) | `inventory.csv` |
 | Organise | `organize` | `organize.py` | inventory + itinerary | `folder_plan.csv`; with `--run`, moves files and logs `organize_log_*.csv` |

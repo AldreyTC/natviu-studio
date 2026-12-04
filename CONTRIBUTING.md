@@ -22,8 +22,8 @@ reveal someone's home or archive. `.gitignore` blocks the common cases, but chec
 
 - Python 3.9 or newer. Keep dependencies few and with licences compatible with GPL-3.0.
 - Code, comments and documentation: English.
-- Every message the user sees goes through `_("…")` and needs a Portuguese translation in
-  `studio/locales/pt.json`. Run `python tests/check_translations.py` before a pull request.
+- Every message the user sees goes through `_("…")` (Python) or `t("…")` (the browser interface)
+  and needs a Portuguese translation in `studio/locales/pt.json`. Run `python tests/check_translations.py` before a pull request.
 - Data files (CSV, JSON) store codes, not sentences; the interface translates them.
 - Test with copies of your photos, never with your only archive.
 

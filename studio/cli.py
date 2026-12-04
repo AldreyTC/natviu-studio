@@ -19,6 +19,10 @@ def main() -> None:
     p.add_argument("--lang", choices=LANGUAGES, help=_("language of the messages (en or pt)"))
     sub = p.add_subparsers(dest="step", required=True)
 
+    sv = sub.add_parser("serve", help=_("Opens Studio in the web browser (this computer only)"))
+    sv.add_argument("--port", type=int, default=8765)
+    sv.add_argument("--no-browser", action="store_true", help=_("does not open the browser"))
+
     it = sub.add_parser("itinerary", help=_("Builds the itinerary from the eBird export (MyEBirdData.csv)"))
     it.add_argument("csv")
     it.add_argument("--start", required=True, help="YYYY-MM-DD")
@@ -68,6 +72,9 @@ def main() -> None:
     ex.add_argument("--only", nargs="*", help=_("only these files (name without extension)"))
 
     a = p.parse_args()
+    if a.step == "serve":
+        from .app.server import serve
+        sys.exit(serve(a.port, not a.no_browser))
     if a.step == "itinerary":
         from .itinerary import run
         sys.exit(run(a.csv, a.start, a.end))

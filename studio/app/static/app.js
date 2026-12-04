@@ -1,0 +1,592 @@
+// Natviu Studio · browser interface. Plain JavaScript, no build step.
+// Texts are written in English inside t(); the Portuguese comes from studio/locales/pt.json.
+"use strict";
+
+const S = {
+  lang: "en", strings: {}, sheet: null, expeditions: [], form: null, plan: null, logs: [],
+  job: null, lib: { days: [], day: null, photos: [], sel: 0, place: "", sort: "time",
+                    stars: { 5: true, 4: true, 3: true, 2: true, 1: true, 0: true, none: true },
+                    pending: false, rejected: false, info: {} },
+};
+
+// ---------- helpers ----------
+
+function t(msg, values) {
+  let s = S.strings[msg] || msg;
+  if (values) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m));
+  return s;
+}
+const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = (sel) => document.querySelector(sel);
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Studio": "1" }, body: JSON.stringify(body),
+  };
+  const r = await fetch(path, opt);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || data.error || r.statusText);
+  return data;
+}
+
+let toastTimer;
+function toast(msg, err) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.className = "show" + (err ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.className = ""), err ? 7000 : 3500);
+}
+const fail = (e) => toast(e.message || String(e), true);
+
+function fmtDay(iso, long) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-");
+  if (!long) return `${d}/${m}`;
+  const months = S.lang === "pt"
+    ? ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
+    : ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return S.lang === "pt" ? `${months[+m - 1]} de ${y}` : `${months[+m - 1]} ${y}`;
+}
+const pretty = (name) => String(name || "").replace(/-/g, " ");
+function cleanName(s) {
+  return String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").trim()
+    .replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+}
+function daysBetween(a, b) {
+  const out = [];
+  if (!a || !b || b < a) return out;
+  for (let d = new Date(a + "T12:00:00"); d <= new Date(b + "T12:00:00"); d.setDate(d.getDate() + 1)) {
+    out.push(d.toISOString().slice(0, 10));
+    if (out.length > 120) break;
+  }
+  return out;
+}
+
+// ---------- frame: tabs, language, progress ----------
+
+const TABS = [
+  ["organize", "Organise"], ["library", "Library"], ["identify", "Identify"], ["develop", "Develop"],
+  ["publish", "Publish"], ["checklists", "eBird checklists"],
+];
+const READY = new Set(TABS.slice(0, 2).map(([id]) => id));  // the screens of phase 1
+const screen = () => (location.hash.slice(1) || (S.sheet ? "library" : "organize"));
+
+function frame() {
+  document.documentElement.lang = S.lang === "pt" ? "pt-BR" : "en";
+  $("#brand-word").textContent = t("Studio");
+  $("#tabs").setAttribute("aria-label", t("Steps"));
+  $("#tabs").innerHTML = TABS.map(([id, label]) => READY.has(id)
+    ? `<a class="t${screen() === id ? " on" : ""}" href="#${id}">${h(t(label))}</a>`
+    : `<span class="t off" title="${h(t("Coming in a later phase"))}">${h(t(label))}</span>`).join("");
+  const s = S.sheet;
+  $("#trip").textContent = s ? `${s.country} · ${s.state} · ${fmtDay(String(s.start), true)}` : t("New expedition");
+  $("#lang").textContent = S.lang === "pt" ? "English" : "Português";
+  $("#lang").setAttribute("lang", S.lang === "pt" ? "en" : "pt");
+}
+
+$("#lang").onclick = async () => {
+  try {
+    apply(await api("/api/language", { language: S.lang === "pt" ? "en" : "pt" }));
+    render();
+  } catch (e) { fail(e); }
+};
+
+function apply(st) {
+  S.lang = st.language; S.strings = st.strings || {}; S.sheet = st.sheet; S.expeditions = st.expeditions;
+  S.job = st.job;
+}
+
+let polling = false;
+async function watchJob(after) {
+  if (polling) return;
+  polling = true;
+  const el = $("#busy");
+  const names = { simulate: t("Reading the files and building the plan…"), run: t("Moving the files…"), undo: t("Putting the files back…") };
+  try {
+    for (;;) {
+      const j = await api("/api/job");
+      S.job = j;
+      if (!j.running) break;
+      el.hidden = false;
+      const pct = j.total ? Math.round((100 * j.done) / j.total) : 0;
+      el.innerHTML = `<span>${h(names[j.kind] || "")}</span><span class="bar"><i style="width:${pct}%"></i></span><span>${j.total ? `${j.done} / ${j.total}` : ""}</span>`;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  } finally {
+    el.hidden = true;
+    polling = false;
+  }
+  if (S.job.error) toast(t("Something went wrong: {error}", { error: S.job.error }), true);
+  else if (after) await after(S.job.result);
+}
+
+// ---------- Organize ----------
+
+function formFromSheet(s) {
+  if (!s) {
+    return { country: S.lang === "pt" ? "Brasil" : "", state: "", state_code: "", start: "", end: "", parent: "",
+             photos: [""], ebird_csv: "", ebird_region: "", clock_offset_seconds: 0, itinerary: [] };
+  }
+  const dest = String(s.destination || "");
+  return {
+    country: s.country, state: s.state, state_code: s.state_code || "", start: String(s.start), end: String(s.end),
+    parent: dest.slice(0, Math.max(dest.lastIndexOf("/"), dest.lastIndexOf("\\"))),
+    photos: (s.sources && s.sources.photos && s.sources.photos.length) ? [...s.sources.photos] : [""],
+    ebird_csv: s.ebird_csv || "", ebird_region: s.ebird_region || "", clock_offset_seconds: s.clock_offset_seconds || 0,
+    itinerary: (s.itinerary || []).map((d) => ({
+      date: String(d.date), folder: d.folder || "",
+      segments: (d.segments || []).map((g) => ({ from: String(g.from || "00:00").padStart(5, "0"), place: pretty(g.place), hotspot: g.hotspot || "" })),
+    })),
+  };
+}
+
+function syncDays() {
+  // One itinerary line per day between the dates; keeps what was already typed.
+  const f = S.form;
+  const have = Object.fromEntries(f.itinerary.map((d) => [d.date, d]));
+  f.itinerary = daysBetween(f.start, f.end).map((d) => have[d] || { date: d, folder: "", segments: [{ from: "00:00", place: "", hotspot: "" }] });
+}
+
+function expeditionName() {
+  const f = S.form;
+  return f.country && f.state && f.start ? `${cleanName(f.country)}_${cleanName(f.state)}_${f.start.slice(0, 7)}` : "";
+}
+
+function namesCard() {
+  const f = S.form;
+  const d = f.itinerary.find((x) => x.segments.some((g) => g.place)) || null;
+  const place = d ? cleanName(d.folder || d.segments.find((g) => g.place).place) : t("Place");
+  const seg = d ? cleanName(d.segments.find((g) => g.place).place) : t("Place");
+  const day = d ? d.date : "AAAA-MM-DD";
+  const ddmmyy = d ? day.slice(8, 10) + day.slice(5, 7) + day.slice(2, 4) : "ddmmyy";
+  const st = cleanName(f.state) || t("State");
+  return `<div class="card names">
+    <div class="r">${h(t("How the names come out"))}</div>
+    <div class="row"><span class="muted">${h(t("Expedition"))}</span><span>${h(expeditionName() || "—")}</span></div>
+    <div class="row"><span class="muted">${h(t("Day folder"))}</span><span>${h(`${st}_${place}_${day}`)}</span></div>
+    <div class="row"><span class="muted">${h(t("Edited photo"))}</span><span>${h(`${t("Species")}_${seg}_DSC01234_${ddmmyy}.jpg`)}</span></div>
+    <div class="row" style="border:0"><span class="muted">${h(t("Original RAW"))}</span><span>${h(t("DSC01234.ARW (unchanged)"))}</span></div>
+  </div>`;
+}
+
+function itineraryEditor() {
+  const f = S.form;
+  if (!f.itinerary.length) return `<div class="muted" style="font-size:15px">${h(t("Fill in the start and end dates to type the itinerary."))}</div>`;
+  return `<div class="itin">${f.itinerary.map((d, i) => `
+    <div class="day">
+      <div class="head"><b>${h(fmtDay(d.date))}</b>
+        <button class="b small" type="button" data-addseg="${i}">${h(t("+ Place after a time"))}</button></div>
+      ${d.segments.map((g, j) => `<div class="seg">
+        ${j === 0 ? `<span class="muted" style="width:110px;font-size:14px">${h(t("from the start"))}</span>`
+                  : `<input class="i" type="time" aria-label="${h(t("From"))}" value="${h(g.from)}" data-d="${i}" data-s="${j}" data-k="from">`}
+        <input class="i place" aria-label="${h(t("Place"))} ${h(d.date)}" placeholder="${h(t("Place (e.g. Lagoa Azul)"))}" value="${h(g.place)}" data-d="${i}" data-s="${j}" data-k="place">
+        ${j > 0 ? `<button class="x" type="button" aria-label="${h(t("Remove"))}" data-rmseg="${i}:${j}">×</button>` : ""}
+      </div>`).join("")}
+    </div>`).join("")}</div>`;
+}
+
+function pathCard(n, title, key, value, kind, hint) {
+  return `<div class="card">
+    <div class="r">${h(n)} · ${h(title)}</div>
+    <input class="i" data-path="${key}" value="${h(value)}" placeholder="${h(t("Choose or paste the path"))}" aria-label="${h(title)}">
+    ${hint ? `<div class="muted" style="font-size:15px">${h(hint)}</div>` : ""}
+    <div class="btns"><button class="b" type="button" data-pick="${key}" data-kind="${kind}">${h(kind === "folder" ? t("Choose folder") : t("Choose file"))}</button></div>
+  </div>`;
+}
+
+async function renderOrganize() {
+  if (!S.form) S.form = formFromSheet(S.sheet);
+  const f = S.form;
+  const others = S.expeditions.length
+    ? `<label class="f">${h(t("Saved expeditions"))}<select class="i" id="open-exp">
+         <option value="">${h(t("New expedition"))}</option>
+         ${S.expeditions.map((n) => `<option ${S.sheet && S.sheet.expedition === n ? "selected" : ""}>${h(n)}</option>`).join("")}
+       </select></label>` : "";
+  $("#screen").innerHTML = `<div class="layout">
+  <aside class="side">
+    <div><h1>${h(t("Organise the expedition"))}</h1>
+      <p class="lead">${h(t("Say where the photos are and where you went. Studio builds the folders and the names. Nothing changes before your OK."))}</p></div>
+    ${others}
+    <div class="card">
+      <div class="r">1 · ${h(t("The trip"))}</div>
+      <div class="grid2">
+        <label class="f">${h(t("Country"))}<input class="i" data-f="country" value="${h(f.country)}"></label>
+        <label class="f">${h(t("State"))}<input class="i" data-f="state" value="${h(f.state)}"></label>
+        <label class="f">${h(t("First day"))}<input class="i" type="date" data-f="start" value="${h(f.start)}"></label>
+        <label class="f">${h(t("Last day"))}<input class="i" type="date" data-f="end" value="${h(f.end)}"></label>
+      </div>
+    </div>
+    ${pathCard(2, t("Photo folder"), "photos", f.photos[0], "folder", t("The memory card or the folder you copied it to. Dates are read from each file."))}
+    ${pathCard(3, t("Where to keep the expedition"), "parent", f.parent, "folder", f.parent && expeditionName() ? t("Studio will create {folder} here.", { folder: expeditionName() }) : t("Your expeditions folder. Studio creates the expedition folder inside it."))}
+    <div class="card">
+      <div class="r">4 · ${h(t("Itinerary"))}</div>
+      <div class="muted" style="font-size:15px">${h(t("Import your eBird checklists, or type the place of each day."))}</div>
+      <input class="i" data-path="ebird_csv" value="${h(f.ebird_csv)}" placeholder="MyEBirdData.csv" aria-label="${h(t("eBird export"))}">
+      <div class="btns">
+        <button class="b" type="button" data-pick="ebird_csv" data-kind="file">${h(t("Choose file"))}</button>
+        <button class="b" type="button" id="import-ebird">${h(t("Import from eBird"))}</button>
+      </div>
+      ${itineraryEditor()}
+    </div>
+    ${namesCard()}
+    <div class="btns"><button class="b p" type="button" id="simulate">${h(t("Save and simulate the plan"))}</button></div>
+  </aside>
+  <main class="main" id="plan-area"></main>
+</div>`;
+  bindOrganize();
+  await renderPlan();
+}
+
+function bindOrganize() {
+  const f = S.form;
+  const sel = $("#open-exp");
+  if (sel) sel.onchange = async () => {
+    try {
+      if (!sel.value) { S.sheet = null; S.form = formFromSheet(null); S.plan = null; render(); return; }
+      apply(await api("/api/expedition/open", { name: sel.value }));
+      S.form = formFromSheet(S.sheet); S.plan = null; render();
+    } catch (e) { fail(e); }
+  };
+  document.querySelectorAll("[data-f]").forEach((el) => {
+    el.onchange = () => {
+      f[el.dataset.f] = el.value;
+      if (el.dataset.f === "start" && (!f.end || f.end < f.start)) f.end = f.start;
+      if (el.dataset.f === "start" || el.dataset.f === "end") syncDays();
+      renderOrganize();
+    };
+  });
+  document.querySelectorAll("[data-path]").forEach((el) => {
+    el.onchange = () => {
+      const k = el.dataset.path;
+      if (k === "photos") f.photos = [el.value.trim()]; else f[k] = el.value.trim();
+      renderOrganize();
+    };
+  });
+  document.querySelectorAll("[data-pick]").forEach((el) => {
+    el.onclick = async () => {
+      try {
+        const r = await api("/api/pick", { kind: el.dataset.kind });
+        if (!r.path) return;
+        const k = el.dataset.pick;
+        if (k === "photos") f.photos = [r.path]; else f[k] = r.path;
+        renderOrganize();
+      } catch (e) { fail(e); }
+    };
+  });
+  document.querySelectorAll("[data-k]").forEach((el) => {
+    el.onchange = () => {
+      const g = f.itinerary[+el.dataset.d].segments[+el.dataset.s];
+      g[el.dataset.k] = el.value;
+      if (el.dataset.k === "place") f.itinerary[+el.dataset.d].folder = "";
+      if (el.dataset.k === "place") $("#screen .names").outerHTML = namesCard();
+    };
+  });
+  document.querySelectorAll("[data-addseg]").forEach((el) => {
+    el.onclick = () => { f.itinerary[+el.dataset.addseg].segments.push({ from: "12:00", place: "", hotspot: "" }); renderOrganize(); };
+  });
+  document.querySelectorAll("[data-rmseg]").forEach((el) => {
+    el.onclick = () => { const [i, j] = el.dataset.rmseg.split(":"); f.itinerary[+i].segments.splice(+j, 1); renderOrganize(); };
+  });
+  $("#import-ebird").onclick = async () => {
+    if (!f.ebird_csv) return toast(t("Choose the eBird export first (MyEBirdData.csv)."), true);
+    if (!f.start || !f.end) return toast(t("Fill in the first and last day first."), true);
+    try {
+      const r = await api("/api/itinerary/ebird", { csv: f.ebird_csv, start: f.start, end: f.end });
+      const got = Object.fromEntries(r.itinerary.map((d) => [String(d.date), d]));
+      syncDays();
+      f.itinerary = f.itinerary.map((d) => got[d.date] ? {
+        date: d.date, folder: got[d.date].folder,
+        segments: got[d.date].segments.map((g) => ({ from: g.from, place: pretty(g.place), hotspot: g.hotspot })),
+      } : d);
+      f.ebird_region = r.ebird_region || f.ebird_region;
+      toast(t("Days filled from your eBird checklists: {n}.", { n: r.itinerary.length }));
+      renderOrganize();
+    } catch (e) { fail(e); }
+  };
+  $("#simulate").onclick = async () => {
+    try {
+      apply(await api("/api/expedition", { ...f, itinerary: f.itinerary }));
+      S.form = formFromSheet(S.sheet);
+      frame();
+      await api("/api/simulate", {});
+      await watchJob(async () => { toast(t("Plan ready. Nothing was moved.")); await renderPlan(); });
+    } catch (e) { fail(e); }
+  };
+}
+
+async function renderPlan() {
+  const area = $("#plan-area");
+  if (!area) return;
+  try {
+    S.plan = S.sheet ? await api("/api/plan") : { exists: false };
+    S.logs = await api("/api/logs");
+  } catch (e) { S.plan = { exists: false }; }
+  const p = S.plan;
+  const promises = `<div class="promises">
+    <div class="card"><div class="r">${h(t("What is checked"))}</div><div>${h(t("The date comes from inside the file, never from the folder name. Each .xmp file goes with its RAW."))}</div></div>
+    <div class="card"><div class="r">${h(t("It can be undone"))}</div><div>${h(t("Every move is logged. One button puts everything back where it was."))}</div></div>
+    <div class="card"><div class="r">${h(t("Stays on your computer"))}</div><div>${h(t("The browser reads and writes straight to your folder. The RAW files are not sent to the internet."))}</div></div>
+  </div>`;
+  const head = `<div style="display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px">
+    <div><div class="r">${h(t("Folder plan · simulation"))}</div><h2>${h(t("Where each file comes from and where it goes"))}</h2></div>
+    ${p.exists ? `<div class="btns"><a class="b" href="/api/plan.csv" download>${h(t("Download the plan as a spreadsheet"))}</a>
+      <button class="b p" type="button" id="run" ${p.waiting ? "" : "disabled"}>${h(t("Approve and organise"))}</button></div>` : ""}
+  </div>`;
+  let body;
+  if (!p.exists) {
+    body = `<div class="empty">${h(t("Fill in the trip, the photo folder and the itinerary, then press “Save and simulate the plan”. Nothing is moved in the simulation."))}</div>`;
+  } else {
+    const rows = p.folders.map((g) => `<tr>
+        <td>${h(fmtDay(g.day))}</td><td class="muted">${h(g.sources.join(" · "))}</td><td>${h(g.folder)}</td>
+        <td class="muted">${h(g.places.map(pretty).join(" · "))}</td><td class="n">${g.photos}</td><td class="n">${g.videos}</td><td class="n">${g.sidecars}</td></tr>`).join("");
+    const review = p.review.map((r) => `<tr>
+        <td class="warn">—</td><td class="muted">${h(t("several"))}</td><td class="warn">${h(t("Stays where it is, for you to check"))}</td>
+        <td class="muted">${h(r.text)}</td><td class="n" colspan="3">${r.n}</td></tr>`).join("");
+    const files = p.files.slice(0, 2000).map((r) => `<tr><td>${h(r.source)}</td><td>${r.action === "move" ? h(r.destination) : `<span class="warn">${h(t("stays"))}</span>`}</td><td class="muted">${h(r.reason)}</td></tr>`).join("");
+    body = `<div class="tablebox"><table style="min-width:760px">
+      <thead><tr><th>${h(t("Date"))}</th><th>${h(t("Source (camera)"))}</th><th>${h(t("Destination"))}</th><th>${h(t("Places of the day"))}</th><th class="n">${h(t("Photos"))}</th><th class="n">${h(t("Videos"))}</th><th class="n">.xmp</th></tr></thead>
+      <tbody>${rows}${review}</tbody></table></div>
+      <div class="muted" style="font-size:15px">${h(t("To move: {n} files into {dest}. Left where they are, for you to check: {r}.", { n: p.moves, dest: p.destination, r: p.to_review }))}
+        ${p.moves && !p.waiting ? `<b>${h(t("This plan has already been carried out."))}</b>` : ""}
+        ${p.xmp_apart ? `<span class="warn">${h(t(".xmp that would end up apart from their RAW: {n}", { n: p.xmp_apart }))}</span>` : ""}</div>
+      <details><summary>${h(t("See file by file ({n})", { n: p.files.length }))}</summary>
+        <div class="tablebox"><table class="files"><thead><tr><th>${h(t("Source"))}</th><th>${h(t("Destination"))}</th><th>${h(t("Note"))}</th></tr></thead><tbody>${files}</tbody></table></div>
+        ${p.files.length > 2000 ? `<div class="muted">${h(t("Showing the first 2000. The spreadsheet has them all."))}</div>` : ""}
+      </details>`;
+  }
+  const logs = S.logs.length ? `<div class="card"><div class="r">${h(t("Moves done"))}</div>
+    ${S.logs.map((l) => `<div class="row"><span>${h(l.when)} · ${h(t("{n} files", { n: l.files }))}${l.still_moved ? "" : ` · <span class="muted">${h(t("already undone"))}</span>`}</span>
+      <span>${l.still_moved ? `<button class="b small" type="button" data-undo="${h(l.name)}">${h(t("Undo"))}</button>` : ""}</span></div>`).join("")}
+  </div>` : "";
+  area.innerHTML = head + body + promises + logs;
+  const run = $("#run");
+  if (run) run.onclick = async () => {
+    if (!confirm(t("Move {n} files into {dest}? Every move is logged and can be undone.", { n: p.moves, dest: p.destination }))) return;
+    try {
+      await api("/api/run", {});
+      await watchJob(async (r) => {
+        toast(t("{n} files moved.", { n: r.moved }) + (r.n_skipped ? " " + t("{n} skipped (already there or missing).", { n: r.n_skipped }) : ""), !!r.n_skipped);
+        await renderPlan();
+      });
+    } catch (e) { fail(e); }
+  };
+  document.querySelectorAll("[data-undo]").forEach((el) => {
+    el.onclick = async () => {
+      if (!confirm(t("Put these files back where they were?"))) return;
+      try {
+        await api("/api/undo", { log: el.dataset.undo });
+        await watchJob(async (r) => {
+          toast(t("{n} files put back where they came from.", { n: r.put_back }) + (r.n_skipped ? " " + t("{n} skipped.", { n: r.n_skipped }) : ""), !!r.n_skipped);
+          await renderPlan();
+        });
+      } catch (e) { fail(e); }
+    };
+  });
+}
+
+// ---------- Library ----------
+
+const starText = (n) => (n ? "★".repeat(n) : "");
+const starKey = (p) => (p.stars === null || p.stars === undefined ? "none" : String(p.stars));
+
+function visible() {
+  const L = S.lib;
+  let ps = L.photos.filter((p) => L.stars[starKey(p)] && (!L.place || p.place === L.place)
+    && (!L.pending || !p.species) && (L.rejected || !p.rejected));
+  if (L.sort === "species") ps = [...ps].sort((a, b) => (a.species || "~").localeCompare(b.species || "~") || a.datetime.localeCompare(b.datetime));
+  if (L.sort === "stars") ps = [...ps].sort((a, b) => (b.stars ?? -1) - (a.stars ?? -1) || a.datetime.localeCompare(b.datetime));
+  return ps;
+}
+
+async function renderLibrary() {
+  if (!S.sheet) {
+    $("#screen").innerHTML = `<div class="main"><div class="empty">${h(t("No expedition yet."))} <a href="#organize">${h(t("Organise one first."))}</a></div></div>`;
+    return;
+  }
+  const L = S.lib;
+  try {
+    const r = await api("/api/library");
+    L.days = r.days; L.destination = r.destination;
+  } catch (e) { fail(e); return; }
+  if (!L.days.length) {
+    $("#screen").innerHTML = `<div class="main"><div class="empty">${h(t("The expedition folder has no day folders yet."))} <a href="#organize">${h(t("Organise the photos first."))}</a></div></div>`;
+    return;
+  }
+  if (!L.day || !L.days.some((d) => d.day === L.day)) L.day = L.days[0].day;
+  await loadDay();
+}
+
+async function loadDay() {
+  const L = S.lib;
+  try {
+    L.photos = (await api(`/api/library/${L.day}`)).photos;
+  } catch (e) { fail(e); L.photos = []; }
+  L.sel = 0; L.place = "";
+  drawLibrary();
+}
+
+function drawLibrary() {
+  const L = S.lib;
+  const day = L.days.find((d) => d.day === L.day);
+  const ps = visible();
+  if (L.sel >= ps.length) L.sel = Math.max(0, ps.length - 1);
+  const places = {};
+  L.photos.forEach((p) => { if (p.place) places[p.place] = (places[p.place] || 0) + 1; });
+  const count = (k) => L.photos.filter((p) => starKey(p) === k).length;
+  const pending = L.photos.filter((p) => !p.species).length;
+  const rejected = L.photos.filter((p) => p.rejected).length;
+  const box = (k, label) => `<label class="row"><span><input type="checkbox" data-star="${k}" ${L.stars[k] ? "checked" : ""}> ${label}</span><span class="muted">${count(k)}</span></label>`;
+  $("#screen").innerHTML = `
+  <div class="bar2">
+    <div class="crumb">${h(L.destination)} › <b>${h(day.folders.join(" · "))}</b></div>
+    <label class="muted" style="font-size:15px">${h(t("Sort by"))}
+      <select class="i" id="sort" style="width:auto;margin-left:8px">
+        <option value="time" ${L.sort === "time" ? "selected" : ""}>${h(t("Time of the photo"))}</option>
+        <option value="species" ${L.sort === "species" ? "selected" : ""}>${h(t("Species"))}</option>
+        <option value="stars" ${L.sort === "stars" ? "selected" : ""}>${h(t("Stars"))}</option>
+      </select></label>
+  </div>
+  <div class="layout">
+    <aside class="lib-side">
+      <div class="list"><div class="r">${h(t("Expedition days"))}</div>
+        ${L.days.map((d) => `<button class="dayitem${d.day === L.day ? " on" : ""}" type="button" data-day="${d.day}">${h(fmtDay(d.day))} · ${h(pretty(d.place || d.folders[0]))}</button>`).join("")}
+      </div>
+      <div class="list"><div class="r">${h(t("Places of the day"))}</div>
+        ${Object.entries(places).map(([pl, n]) => `<button class="row placeitem${L.place === pl ? " on" : ""}" type="button" data-place="${h(pl)}"><span>${h(pretty(pl))}</span><span class="muted">${n}</span></button>`).join("")
+          || `<div class="muted" style="font-size:15px">—</div>`}
+      </div>
+      <div class="list"><div class="r">${h(t("Filter"))}</div>
+        ${[5, 4, 3, 2, 1].map((n) => box(String(n), `<span class="stars">${starText(n)}</span>`)).join("")}
+        ${box("0", h(t("Zero stars")))}
+        ${box("none", h(t("Not rated")))}
+        <label class="row"><span><input type="checkbox" id="f-pending" ${L.pending ? "checked" : ""}> ${h(t("Species pending only"))}</span><span class="warn">${pending}</span></label>
+        <label class="row"><span><input type="checkbox" id="f-rejected" ${L.rejected ? "checked" : ""}> ${h(t("Show rejected"))}</span><span class="muted">${rejected}</span></label>
+      </div>
+    </aside>
+    <main class="grid" id="grid" aria-label="${h(t("Photos"))}">
+      ${ps.map((p, i) => `<button class="th${i === L.sel ? " on" : ""}${p.rejected ? " rej" : ""}" type="button" data-i="${i}" aria-label="${h(p.name)}">
+        <img loading="lazy" src="/api/thumb/${L.day}/${encodeURIComponent(p.key)}" alt="">
+        <span class="l1"><span class="stars">${starText(p.stars)}</span><span class="small">${h(p.time.slice(0, 5))}</span></span>
+        <span class="sp${p.species ? "" : " pend"}">${h(p.species || t("Species pending"))}</span>
+        <span class="small">${h(p.name)}</span>
+      </button>`).join("") || `<div class="empty">${h(t("No photo matches the filters."))}</div>`}
+    </main>
+    <aside class="view" id="view"></aside>
+  </div>`;
+  $("#foot").innerHTML = `<span>${h(t("{n} photos in the day", { n: L.photos.length }))}</span><span>${h(t("{n} shown", { n: ps.length }))}</span><span>${h(t("Photos stay on your computer. Nothing is deleted: rejects only get a mark."))}</span>`;
+  bindLibrary();
+  drawView();
+}
+
+function drawView() {
+  const L = S.lib;
+  const p = visible()[L.sel];
+  const v = $("#view");
+  if (!p) { v.innerHTML = ""; return; }
+  v.innerHTML = `<div class="pic"><img src="/api/thumb/${L.day}/${encodeURIComponent(p.key)}?size=l" alt="${h(p.species || p.name)}"></div>
+  <div class="meta">
+    <div class="starbtns" role="group" aria-label="${h(t("Stars"))}">
+      ${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-set="${n}" class="${(p.stars || 0) >= n ? "on" : ""}" aria-label="${h(t("{n} stars", { n }))}">★</button>`).join("")}
+    </div>
+    <div class="small">${p.origin === "you" ? h(t("Your rating")) : p.origin === "automatic" ? h(t("Automatic rating")) : p.origin === "xmp" ? h(t("Rating from the .xmp")) : h(t("Not rated"))}</div>
+    <label class="f" style="margin-top:8px">${h(t("Species (name used in the file)"))}
+      <input class="i" id="species" value="${h(p.species)}" placeholder="${h(t("Species pending"))}"></label>
+    <div class="btns" style="margin:8px 0">
+      <button class="b small" type="button" id="reject">${h(p.rejected ? t("Keep") : t("Reject"))}</button>
+      <button class="b small" type="button" id="landscape">${h(p.landscape ? t("It is a bird photo") : t("It is a landscape"))}</button>
+    </div>
+    <div class="r" style="margin-top:8px">${h(t("Metadata"))}</div>
+    <div class="row"><span class="muted">${h(t("Place"))}</span><span>${h(pretty(p.place) || "—")}</span></div>
+    <div class="row"><span class="muted">${h(t("Date and time"))}</span><span>${h(fmtDay(L.day))}/${h(L.day.slice(0, 4))} · ${h(p.time || "—")}</span></div>
+    <div class="row"><span class="muted">${h(t("Original"))}</span><span>${h(p.name)}</span></div>
+    <div id="exif"></div>
+    <div class="keys">${t("Keys: {stars} stars · {zero} clear · {x} reject · {arrows} next photo", {
+      stars: "<kbd>1</kbd>–<kbd>5</kbd>", zero: "<kbd>0</kbd>", x: "<kbd>X</kbd>", arrows: "<kbd>←</kbd> <kbd>→</kbd>" })}</div>
+  </div>`;
+  v.querySelectorAll("[data-set]").forEach((el) => (el.onclick = () => setMark(p, { stars: +el.dataset.set === p.stars ? null : +el.dataset.set })));
+  $("#reject").onclick = () => setMark(p, { rejected: !p.rejected });
+  $("#landscape").onclick = () => setMark(p, { landscape: !p.landscape });
+  $("#species").onchange = (e) => setMark(p, { species: e.target.value.trim() });
+  loadInfo(p);
+}
+
+async function loadInfo(p) {
+  const L = S.lib;
+  const k = L.day + "/" + p.key;
+  if (!L.info[k]) {
+    try { L.info[k] = await api(`/api/library/${L.day}/${encodeURIComponent(p.key)}/info`); } catch (e) { return; }
+  }
+  const x = L.info[k];
+  const el = $("#exif");
+  if (!el || visible()[L.sel] !== p) return;
+  const cam = [x.model, x.fnumber && `f/${x.fnumber}`, x.exposure && `${x.exposure} s`, x.iso && `ISO ${x.iso}`, x.focal && `${x.focal} mm`].filter(Boolean).join(" · ");
+  el.innerHTML = (cam ? `<div class="row"><span class="muted">${h(t("Camera"))}</span><span>${h(cam)}</span></div>` : "")
+    + (x.lens ? `<div class="row"><span class="muted">${h(t("Lens"))}</span><span>${h(x.lens)}</span></div>` : "")
+    + `<div class="row"><span class="muted">.xmp</span><span>${h(x.xmp === "user" ? t("yours (never changed)") : x.xmp === "studio" ? t("written by Studio") : t("none"))}</span></div>`
+    + `<div class="row"><span class="muted">${h(t("File"))}</span><span class="small">${h(x.path)} · ${x.size_mb} MB</span></div>`;
+}
+
+async function setMark(p, change) {
+  try {
+    await api(`/api/library/${S.lib.day}/${encodeURIComponent(p.key)}`, change);
+    if ("stars" in change) { p.stars = change.stars; p.origin = change.stars === null ? "" : "you"; }
+    if ("rejected" in change) p.rejected = change.rejected;
+    if ("landscape" in change) p.landscape = change.landscape;
+    if ("species" in change) p.species = change.species;
+    const keep = p;
+    const i = visible().indexOf(keep);
+    if (i >= 0) S.lib.sel = i;
+    drawLibrary();
+  } catch (e) { fail(e); }
+}
+
+function bindLibrary() {
+  const L = S.lib;
+  $("#sort").onchange = (e) => { L.sort = e.target.value; L.sel = 0; drawLibrary(); };
+  document.querySelectorAll("[data-day]").forEach((el) => (el.onclick = () => { L.day = el.dataset.day; loadDay(); }));
+  document.querySelectorAll("[data-place]").forEach((el) => (el.onclick = () => { L.place = L.place === el.dataset.place ? "" : el.dataset.place; L.sel = 0; drawLibrary(); }));
+  document.querySelectorAll("[data-star]").forEach((el) => (el.onchange = () => { L.stars[el.dataset.star] = el.checked; L.sel = 0; drawLibrary(); }));
+  $("#f-pending").onchange = (e) => { L.pending = e.target.checked; L.sel = 0; drawLibrary(); };
+  $("#f-rejected").onchange = (e) => { L.rejected = e.target.checked; L.sel = 0; drawLibrary(); };
+  document.querySelectorAll("#grid [data-i]").forEach((el) => (el.onclick = () => select(+el.dataset.i)));
+}
+
+function select(i) {
+  const L = S.lib;
+  const n = visible().length;
+  if (!n) return;
+  L.sel = Math.min(Math.max(i, 0), n - 1);
+  document.querySelectorAll("#grid .th").forEach((el) => el.classList.toggle("on", +el.dataset.i === L.sel));
+  const el = document.querySelector(`#grid [data-i="${L.sel}"]`);
+  if (el) el.scrollIntoView({ block: "nearest" });
+  drawView();
+}
+
+document.addEventListener("keydown", (e) => {
+  if (screen() !== "library" || !S.lib.photos.length) return;
+  if (e.target.closest("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  const p = visible()[S.lib.sel];
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") { select(S.lib.sel + 1); e.preventDefault(); }
+  else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { select(S.lib.sel - 1); e.preventDefault(); }
+  else if (p && /^[0-5]$/.test(e.key)) setMark(p, { stars: +e.key });
+  else if (p && (e.key === "x" || e.key === "X")) setMark(p, { rejected: !p.rejected });
+});
+
+// ---------- start ----------
+
+async function render() {
+  frame();
+  $("#foot").innerHTML = `<span>${h(t("Photos stay on your computer. Nothing is deleted: rejects go to the _to_delete folder."))}</span>`;
+  if (screen() === "library") await renderLibrary();
+  else await renderOrganize();
+}
+
+window.addEventListener("hashchange", render);
+(async () => {
+  try {
+    apply(await api("/api/state"));
+  } catch (e) { fail(e); return; }
+  await render();
+  if (S.job && S.job.running) watchJob(() => render());
+})();

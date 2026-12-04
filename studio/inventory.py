@@ -206,16 +206,18 @@ def read_line(args):
     return r
 
 
-def run(sheet_path: str, output: str | None, workers: int) -> int:
-    sheet = yaml.safe_load(open(sheet_path, encoding="utf-8"))
+def make(sheet: dict, output: Path, workers: int = 6, progress=None) -> tuple[list[dict], str]:
+    """Reads every file the sheet points at and writes the inventory CSV and its summary.
+    `progress(done, total)` is called as files are read. Returns (lines, summary text)."""
     files, others = discover(sheet)
-    print(_("{n} photo/video files to read (read-only)…", n=len(files)), flush=True)
+    if progress:
+        progress(0, len(files))
     with ThreadPoolExecutor(workers) as ex:
         lines = []
         for i, r in enumerate(ex.map(read_line, files), 1):
             lines.append(r)
-            if i % 500 == 0:
-                print(f"  {i}/{len(files)}", flush=True)
+            if progress and (i % 20 == 0 or i == len(files)):
+                progress(i, len(files))
 
     # Duplicates: same name and same instant in different sources (e.g. a RAW also copied to the phone folder)
     seen = {}
@@ -229,16 +231,28 @@ def run(sheet_path: str, output: str | None, workers: int) -> int:
         else:
             seen.setdefault(key, r["path"])
 
-    out = Path(output) if output else DATA / "inventory.csv"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out, "w", newline="", encoding="utf-8") as f:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with open(output, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, FIELDS)
         w.writeheader()
         w.writerows(lines)
-    print(_("Saved: {path}", path=out))
-
     text = summary(sheet, lines, others)
-    (out.parent / "inventory_summary.txt").write_text(text, encoding="utf-8")
+    (output.parent / "inventory_summary.txt").write_text(text, encoding="utf-8")
+    return lines, text
+
+
+def run(sheet_path: str, output: str | None, workers: int) -> int:
+    sheet = yaml.safe_load(open(sheet_path, encoding="utf-8"))
+    out = Path(output) if output else DATA / "inventory.csv"
+
+    def show(done, total):
+        if done == 0:
+            print(_("{n} photo/video files to read (read-only)…", n=total), flush=True)
+        elif done % 500 == 0:
+            print(f"  {done}/{total}", flush=True)
+
+    _lines, text = make(sheet, out, workers, show)
+    print(_("Saved: {path}", path=out))
     print(text)
     return 0
 

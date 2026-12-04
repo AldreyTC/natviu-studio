@@ -6,7 +6,7 @@ project.
 | Phase | What | Status |
 |---|---|---|
 | 0 | Foundation and risk tests | **Done** (2026-12-04) |
-| 1 | Engine, Organise and Library | **In progress** |
+| 1 | Engine, Organise and Library | **Done** (2026-12-04) |
 | 2 | Identify and rate | Planned |
 | 3 | Develop and export JPEGs | Planned |
 | 3b | Review from a tablet or phone | Planned |
@@ -22,16 +22,19 @@ project.
 - Test 3: time per photo without a GPU.
 - Results: [docs/phase0-tests.md](docs/phase0-tests.md). Decisions: [docs/decisions.md](docs/decisions.md).
 
-## Phase 1 · Engine, Organise and Library — in progress
+## Phase 1 · Engine, Organise and Library — done
 
 - [x] Accept Sony, Canon and Nikon RAW files (Canon and Nikon not yet tested with real files).
 - [x] Build the itinerary from the eBird export between a start and an end date.
-- [ ] Engine that opens the interface in the browser (dark theme).
-- [ ] Organise: choose the card folder, type or import the itinerary, show the source → destination
+- [x] Engine that opens the interface in the browser (dark theme), in English and Portuguese.
+- [x] Organise: choose the card folder, type or import the itinerary, show the source → destination
       plan, run it, undo it.
-- [ ] Library: days, places, thumbnails, large view, metadata, filters, stars from the keyboard.
+- [x] Library: days, places, thumbnails, large view, metadata, filters, stars from the keyboard.
 - [x] Code in English; messages in English and Portuguese.
 - **Done when:** a card folder becomes an organised expedition, and undo puts everything back.
+  Checked on 2026-12-04 with 20 Sony test photos: organised through the interface, rated in the
+  Library, then put back with Undo.
+- Still open: Canon and Nikon with real files; anything on Windows (including the folder chooser).
 
 ## Phase 2 · Identify and rate
 
