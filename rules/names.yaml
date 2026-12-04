@@ -1,0 +1,27 @@
+# Naming pattern. Hierarchy COUNTRY › STATE › PLACE › DATE: when searching, people remember the
+# place more than the date.
+# {day_place} = main place of the day; {place} = the itinerary segment's place at the photo's time.
+
+expedition: "{country}_{state}_{yyyy}-{mm}"
+day_folder: "{state}_{day_place}_{yyyy}-{mm}-{dd}"
+edited_photo: "{species}_{place}_{original}_{ddmmyy}.jpg"
+video: "{state}_{place}_{ddmmyy}_{original}.{ext}"
+raw: keep_original                  # the RAW never changes name: it is the link with its .xmp
+
+date_from: exif_DateTimeOriginal    # never from the folder or the file date
+
+cleanup:
+  strip_accents: true
+  space_becomes: "-"
+  field_separator: "_"
+  species_capital_initial: true
+
+species:
+  reference: "the eBird checklist for the photo's time and place; with no checklist, species pending"
+  unconfirmed: {en: "species-pending", pt: "especie-pendente"}
+  landscape: {en: "Landscape", pt: "Paisagem"}
+  several_species: "{species1}-{and}-{species2}"
+
+collision: "append -2, -3 at the end"
+
+edited_folder: {en: "Edited", pt: "Editadas"}

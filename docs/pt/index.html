@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="alternate" hreflang="en" href="https://aldreytc.github.io/natviu-studio/">
+<link rel="alternate" hreflang="pt" href="https://aldreytc.github.io/natviu-studio/pt/">
+<title>Natviu Studio · Fotos de aves do cartão ao eBird, de graça</title>
+<meta name="description" content="Programa gratuito e de código aberto para observadores de aves: do cartão de memória ao eBird e ao WikiAves. Organize, identifique, dê estrelas, revele e exporte. Mac e Windows. Suas fotos ficam no seu computador.">
+<style>
+  :root {
+    --bg: #12150f; --panel: #1b1f17; --line: #2c3326; --text: #e9ebe3; --muted: #a7ae9c;
+    --accent: #8fc46a; --accent-ink: #12150f; --warm: #e0a35a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  a { color: var(--accent); }
+  a:focus-visible, .btn:focus-visible { outline: 3px solid var(--warm); outline-offset: 3px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 22px; font-size: 15px; }
+  nav a:hover { color: var(--text); }
+  nav a.lang { border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font: 600 13px/1 var(--mono); }
+  .hero { padding: 72px 0 56px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: center; }
+  .tag { display: inline-block; font: 600 13px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase;
+    color: var(--warm); border: 1px solid var(--warm); border-radius: 999px; padding: 7px 12px; }
+  h1 { font-size: clamp(36px, 5.4vw, 58px); line-height: 1.05; margin: 20px 0 18px; letter-spacing: -.02em; }
+  .lead { font-size: 20px; color: var(--muted); margin: 0 0 30px; max-width: 34em; }
+  .btns { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 13px 20px; border-radius: 10px; font-weight: 650; text-decoration: none; min-height: 44px; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); }
+  .btn.ghost { border: 1px solid var(--line); color: var(--text); }
+  .viewer { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .viewer .bar { display: flex; gap: 6px; margin-bottom: 12px; }
+  .viewer .bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .thumb { aspect-ratio: 3/2; border-radius: 6px; background: linear-gradient(160deg, #2b3a24, #1e2619); position: relative; overflow: hidden; }
+  .thumb svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .thumb .box { position: absolute; border: 2px solid var(--accent); border-radius: 3px; }
+  .thumb .stars { position: absolute; left: 6px; bottom: 4px; font-size: 11px; color: var(--warm); letter-spacing: 1px; }
+  .viewer .meta { display: flex; justify-content: space-between; color: var(--muted); font: 12px/1.4 var(--mono); margin-top: 12px; }
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 30px; margin: 0 0 8px; letter-spacing: -.01em; }
+  .sub { color: var(--muted); margin: 0 0 32px; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .step b { display: block; font-size: 17px; margin-bottom: 6px; }
+  .step span { color: var(--muted); font-size: 15px; }
+  .step .n { font: 600 12px/1 var(--mono); color: var(--accent); display: block; margin-bottom: 10px; }
+  ul.rules { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; }
+  ul.rules li { padding-left: 28px; position: relative; }
+  ul.rules li::before { content: ""; position: absolute; left: 0; top: .55em; width: 14px; height: 8px;
+    border-left: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(-45deg); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .st { font: 600 12px/1 var(--mono); padding: 5px 8px; border-radius: 6px; white-space: nowrap; }
+  .st.done { background: var(--accent); color: var(--accent-ink); }
+  .st.now { border: 1px solid var(--warm); color: var(--warm); }
+  .st.next { border: 1px solid var(--line); color: var(--muted); }
+  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 15px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; padding-top: 40px; }
+    .steps { grid-template-columns: 1fr 1fr; }
+    ul.rules { grid-template-columns: 1fr; }
+    nav a:not(.gh):not(.lang) { display: none; }
+  }
+  @media (max-width: 520px) { .steps { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="#">
+    <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#8fc46a"/><path d="M8 19c3-6 9-9 15-8-2 1-3 2-3 4 0 4-4 7-8 7-2 0-3-1-4-3z" fill="#12150f"/><circle cx="19.5" cy="13.5" r="1.2" fill="#8fc46a"/></svg>
+    Natviu Studio
+  </a>
+  <nav aria-label="Principal">
+    <a href="#workflow">Como funciona</a>
+    <a href="#principles">Princípios</a>
+    <a href="#roadmap">Fases</a>
+    <a class="gh" href="https://github.com/AldreyTC/natviu-studio">GitHub</a>
+    <a class="lang" href="../" hreflang="en" lang="en">EN</a>
+  </nav>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <span class="tag">Em construção · fase 1</span>
+      <h1>Do cartão de memória à sua lista do eBird.</h1>
+      <p class="lead">Programa gratuito e de código aberto para quem fotografa aves. Organiza as pastas, acha a ave,
+        sugere a espécie a partir das suas listas, dá estrelas, revela e exporta, no Mac e no Windows. Suas fotos
+        nunca saem do seu computador.</p>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/AldreyTC/natviu-studio">Ver no GitHub</a>
+        <a class="btn ghost" href="#roadmap">Ver as fases</a>
+      </div>
+    </div>
+    <div class="viewer" role="img" aria-label="Esboço da biblioteca: miniaturas com uma caixa em volta de cada ave e as estrelas">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <div class="grid3">
+        <div class="thumb"><div class="box" style="left:38%;top:30%;width:26%;height:44%"></div><span class="stars">★★★★★</span></div>
+        <div class="thumb"><div class="box" style="left:20%;top:22%;width:30%;height:50%"></div><span class="stars">★★★★</span></div>
+        <div class="thumb"><div class="box" style="left:52%;top:40%;width:20%;height:34%"></div><span class="stars">★★</span></div>
+        <div class="thumb"><div class="box" style="left:30%;top:18%;width:40%;height:62%"></div><span class="stars">★★★★★</span></div>
+        <div class="thumb"><span class="stars">★</span></div>
+        <div class="thumb"><div class="box" style="left:44%;top:26%;width:24%;height:40%"></div><span class="stars">★★★</span></div>
+      </div>
+      <div class="meta"><span>Dia 2 · Lagoa Azul</span><span>6 de 214 · 4 espécies</span></div>
+    </div>
+  </div>
+
+  <section id="workflow">
+    <div class="wrap">
+      <h2>Como funciona</h2>
+      <p class="sub">O programa faz o trabalho em lote. Você decide em três momentos: o plano de pastas, a revisão e o que publicar.</p>
+      <div class="steps">
+        <div class="step"><span class="n">01</span><b>Organizar</b><span>Pastas por país › estado › local › data, a partir do seu roteiro ou das suas listas do eBird. Só move depois do seu OK, e pode desfazer tudo.</span></div>
+        <div class="step"><span class="n">02</span><b>Identificar</b><span>Acha a ave em cada foto e sugere a espécie só entre as da sua lista daquele horário e local.</span></div>
+        <div class="step"><span class="n">03</span><b>Estrelas</b><span>Pela nitidez, olho em foco, ave inteira e tamanho da ave. Você corrige só as exceções, no computador ou no tablet.</span></div>
+        <div class="step"><span class="n">04</span><b>Revelar e exportar</b><span>Luz medida na ave, corte que nunca corta a ave, redução de ruído por IA, JPEG pronto para o WikiAves e o eBird.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="principles">
+    <div class="wrap">
+      <h2>Princípios</h2>
+      <p class="sub">Feito por quem observa aves, para quem observa aves. Isto não muda.</p>
+      <ul class="rules">
+        <li>Nada é apagado. O descarte vai para a pasta <code>_to_delete</code>.</li>
+        <li>Nada é movido sem o seu OK, e tudo pode ser desfeito.</li>
+        <li>Suas fotos ficam no seu computador. Sem nuvem, sem cadastro, sem IA paga.</li>
+        <li>Cada <code>.xmp</code> fica com o seu RAW, e os seus nunca são alterados.</li>
+        <li>A data vem de dentro do arquivo, nunca do nome da pasta.</li>
+        <li>A espécie é uma sugestão. Quem confirma é você.</li>
+        <li>RAW da Sony, Canon e Nikon.</li>
+        <li>Gratuito e de código aberto, sob a licença GPL-3.0.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="roadmap">
+    <div class="wrap">
+      <h2>Fases</h2>
+      <p class="sub">Cada fase termina com algo que você pode experimentar.</p>
+      <table>
+        <thead><tr><th scope="col">Fase</th><th scope="col">O quê</th><th scope="col">Situação</th></tr></thead>
+        <tbody>
+          <tr><td>0</td><td>Base e testes de risco</td><td><span class="st done">Feita</span></td></tr>
+          <tr><td>1</td><td>Motor, Organizar e Biblioteca</td><td><span class="st now">Em andamento</span></td></tr>
+          <tr><td>2</td><td>Identificar e dar estrelas</td><td><span class="st next">Planejada</span></td></tr>
+          <tr><td>3</td><td>Revelar e exportar JPEG</td><td><span class="st next">Planejada</span></td></tr>
+          <tr><td>3b</td><td>Revisão pelo tablet</td><td><span class="st next">Planejada</span></td></tr>
+          <tr><td>4</td><td>Listas do eBird</td><td><span class="st next">Planejada</span></td></tr>
+          <tr><td>5</td><td>Publicar no eBird e no WikiAves</td><td><span class="st next">Planejada</span></td></tr>
+          <tr><td>6</td><td>Instaladores para Mac e Windows</td><td><span class="st next">Planejada</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>O Natviu Studio é um projeto do <a href="https://natviu.org">Natviu</a> · GPL-3.0</span>
+    <span><a href="mailto:contato@natviu.org">contato@natviu.org</a> · <a href="https://github.com/AldreyTC/natviu-studio">GitHub</a></span>
+  </div>
+</footer>
+</body>
+</html>

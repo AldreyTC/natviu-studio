@@ -46,7 +46,7 @@ model: the same file works everywhere.
 
 - 1,064 bird photos from an already processed archive, each with a checked box around the bird.
   Read-only.
-- Every detector received the same 1600 px preview. Code: [`testes/detector.py`](../testes/detector.py).
+- Every detector received the same 1600 px preview. Code: [`tests/detector.py`](../tests/detector.py).
 - "Chosen correctly": the box the program would take as the main bird overlaps the checked box
   (IoU 0.5 or more). "Found": any box overlaps it.
 
@@ -91,7 +91,7 @@ photos.
 
 **Keep YOLOv8m** (1280 px, threshold 0.08) with the new main-bird rule (90.4%). Because the project is
 open source under GPL-3.0, YOLOv8's AGPL-3.0 licence is not an obstacle: the two are compatible.
-RT-DETR stays available in `regras/detector.yaml` for anyone who wants to avoid AGPL. It is faster on
+RT-DETR stays available in `rules/detector.yaml` for anyone who wants to avoid AGPL. It is faster on
 a CPU (0.30 s vs 0.74 s per photo).
 
 ## c) Time per photo without a GPU

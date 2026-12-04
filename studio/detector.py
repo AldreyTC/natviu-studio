@@ -1,0 +1,65 @@
+"""Finds the birds in a photo. Settings in rules/detector.yaml.
+
+Default: YOLOv8m (ultralytics, AGPL-3.0), the most accurate in the phase 0 test.
+Alternative: RT-DETR (transformers, Apache-2.0), with `kind: transformers`.
+Boxes are [confidence, x1, y1, x2, y2], as fractions of the frame. The model downloads on first use.
+"""
+import os
+
+import yaml
+
+from .paths import RULES
+
+_LOADED = None
+COCO_BIRD = 14  # YOLOv8's "bird" class
+
+
+def rules() -> dict:
+    return yaml.safe_load(open(RULES / "detector.yaml", encoding="utf-8"))
+
+
+def _device():
+    import torch
+    return os.environ.get("STUDIO_DEVICE") or (
+        "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+
+
+def _load():
+    global _LOADED
+    if _LOADED is None:
+        r = rules()
+        if r.get("kind", "yolo") == "yolo":
+            from ultralytics import YOLO
+            _LOADED = YOLO(r["model"]), None, COCO_BIRD, _device(), r
+        else:
+            from transformers import AutoImageProcessor, AutoModelForObjectDetection
+            device = _device()
+            proc = AutoImageProcessor.from_pretrained(r["model"])
+            model = AutoModelForObjectDetection.from_pretrained(r["model"]).eval().to(device)
+            bird = next(int(i) for i, n in model.config.id2label.items() if n.lower() == "bird")
+            _LOADED = model, proc, bird, device, r
+    return _LOADED
+
+
+def detect(img, confidence=None) -> list:
+    """All birds in the image (PIL, RGB) at or above the confidence threshold."""
+    model, proc, bird, device, r = _load()
+    threshold = r["confidence"] if confidence is None else confidence
+    side = r["image_side"]
+    if proc is None:
+        res = model.predict(img, imgsz=side, conf=threshold, classes=[bird], verbose=False, device=device)[0]
+        return [[float(b.conf), *map(float, b.xyxyn[0])] for b in res.boxes]
+    import torch
+    x = proc(images=img, return_tensors="pt", size={"height": side, "width": side}).to(device)
+    with torch.no_grad():
+        out = model(**x)
+    p = out.logits[0].sigmoid().cpu()[:, bird]
+    cx, cy, w, h = out.pred_boxes[0].cpu().clamp(0, 1).unbind(-1)
+    return [[float(p[i]), max(0.0, float(cx[i] - w[i] / 2)), max(0.0, float(cy[i] - h[i] / 2)),
+             min(1.0, float(cx[i] + w[i] / 2)), min(1.0, float(cy[i] + h[i] / 2))]
+            for i in range(len(p)) if p[i] >= threshold]
+
+
+def main_bird(boxes: list) -> list:
+    """The main bird: confidence weighs a lot, size a little (measured in the phase 0 test)."""
+    return max(boxes, key=lambda c: c[0] ** 4 * max(0.0, (c[3] - c[1]) * (c[4] - c[2])) ** 0.5)

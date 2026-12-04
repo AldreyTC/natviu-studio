@@ -30,7 +30,7 @@ project.
 - [ ] Organise: choose the card folder, type or import the itinerary, show the source → destination
       plan, run it, undo it.
 - [ ] Library: days, places, thumbnails, large view, metadata, filters, stars from the keyboard.
-- [ ] Translate the code (modules, functions, messages) to English.
+- [x] Code in English; messages in English and Portuguese.
 - **Done when:** a card folder becomes an organised expedition, and undo puts everything back.
 
 ## Phase 2 · Identify and rate

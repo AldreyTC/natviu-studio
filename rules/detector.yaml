@@ -1,0 +1,13 @@
+# Bird detector. Chosen in the phase 0 test (docs/phase0-tests.md).
+# Maintainer's decision (2026-12-04): keep YOLOv8m, the most accurate (90.4% with the new
+# main-bird rule). Licence AGPL-3.0, compatible with the project's GPL-3.0.
+kind: yolo                 # yolo (ultralytics) or transformers
+model: "yolov8m.pt"        # about 50 MB, downloaded on first use
+image_side: 1280
+confidence: 0.08           # triage: below this it does not count as a bird
+
+# Alternative without AGPL, slightly lower in the test (85.5%) and faster on a CPU:
+# kind: transformers
+# model: "PekingU/rtdetr_r50vd"
+# image_side: 640
+# confidence: 0.2

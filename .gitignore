@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .DS_Store
 # dados pessoais e arquivos grandes nunca entram no repositório
+_studio/
 _estudio/
 *.csv
 *.xmp

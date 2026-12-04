@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="alternate" hreflang="en" href="https://aldreytc.github.io/natviu-studio/">
+<link rel="alternate" hreflang="pt" href="https://aldreytc.github.io/natviu-studio/pt/">
 <title>Natviu Studio · Free photo workflow for birders</title>
 <meta name="description" content="Free, open-source photo workflow for birders: from the memory card to eBird and WikiAves. Organise, identify, rate, develop and export. Mac and Windows. Your photos stay on your computer.">
 <style>
@@ -22,6 +24,7 @@
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
   nav a { color: var(--muted); text-decoration: none; margin-left: 22px; font-size: 15px; }
   nav a:hover { color: var(--text); }
+  nav a.lang { border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font: 600 13px/1 var(--mono); }
   .hero { padding: 72px 0 56px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: center; }
   .tag { display: inline-block; font: 600 13px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase;
     color: var(--warm); border: 1px solid var(--warm); border-radius: 999px; padding: 7px 12px; }
@@ -65,7 +68,7 @@
     .hero { grid-template-columns: 1fr; padding-top: 40px; }
     .steps { grid-template-columns: 1fr 1fr; }
     ul.rules { grid-template-columns: 1fr; }
-    nav a:not(.gh) { display: none; }
+    nav a:not(.gh):not(.lang) { display: none; }
   }
   @media (max-width: 520px) { .steps { grid-template-columns: 1fr; } }
 </style>
@@ -81,6 +84,7 @@
     <a href="#principles">Principles</a>
     <a href="#roadmap">Roadmap</a>
     <a class="gh" href="https://github.com/AldreyTC/natviu-studio">GitHub</a>
+    <a class="lang" href="pt/" hreflang="pt" lang="pt">PT</a>
   </nav>
 </header>
 

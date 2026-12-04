@@ -1,0 +1,26 @@
+# Star scale (xmp:Rating in the .xmp next to the RAW). Tune to taste.
+
+scale:
+  5: "The best of each species on each day and place (1 or 2). This is what goes to eBird and WikiAves."
+  4: "Best candidates: 1 or 2 per burst."
+  3: "Usable, or the best photo available of a species with no good photo."
+  2: "Archive: back view, hidden head, less sharp, burst repeat."
+  1: "Accidental: empty sky, no bird, total blur."
+
+burst_criteria:       # by weight
+  - "Bird's eye in focus."
+  - "Bird looking at the camera."
+  - "Identification marks visible: head and around the eyes, wings."
+
+automatic:
+  new_scene_after_seconds: 10
+  no_bird_alone: 1
+  no_bird_in_burst: 2           # when in doubt, 2 rather than 1
+  min_sharpness: 50             # below this, only SUGGEST rejecting; never rejects on its own
+  max_candidates_per_scene: all
+  max_4_stars_per_scene: 3
+  suggest_5_per_scene: 1
+
+xmp:
+  creator_tool: "Natviu Studio"
+  never_change_user_xmp: true

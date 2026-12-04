@@ -1,0 +1,31 @@
+# Final size. What matters is PIXELS, not MB (MB changes with JPEG compression).
+
+master:
+  folder: "Exported/Master"
+  format: jpg
+  quality: 95
+  size: "full resolution of the crop"
+  colour_space: sRGB           # print shops may ask for Adobe RGB / 16-bit TIFF: decide per job
+
+social:
+  folder: "Exported/Social"
+  format: jpg
+  quality: 90
+  long_side_px: 2048
+
+min_pixels:                    # warned at crop time
+  a4_300dpi: 8.7               # MP (2480 × 3508): "A4 ok"
+  a4_240dpi: 5.6               # MP (1984 × 2806): "A4 acceptable"
+  below: "social media only"
+camera_reference:
+  full_frame: "7008 × 4688 = 33 MP: a crop down to ~26% of the area still gives A4 at 300 dpi"
+  aps_c: "4608 × 3072 = 14 MP: a crop down to ~62% of the area for A4 at 300 dpi"
+
+social_formats:
+  instagram_feed: [1080, 1350]   # 4:5
+  instagram_reels: [1080, 1920]
+  youtube_thumbnail: [1280, 720] # up to 2 MB
+  facebook_long_side: 2048
+
+wikiaves:
+  max_mb: 8

@@ -3,43 +3,57 @@
 Natviu Studio has three parts.
 
 **1. Engine (installed on the computer).** Does the heavy work: reads folders and RAW files, runs
-the models, calls LightCraft, writes files. Python, in `estudio/`. Models download on first use.
+the models, calls LightCraft, writes files. Python, in `studio/`. Models download on first use.
 
 **2. Interface (in the browser).** Talks only to the engine on the same computer, which serves it.
 Photos never leave the machine. A tablet on the same Wi-Fi can open it for review, with an access code.
-*Status: the new interface does not exist yet; `estudio/revisao/` holds the pilot's review screen.*
+*Status: being built in phase 1. The pilot's review screen was not carried over; the new Library
+replaces it.*
 
 **3. Browser extension (publishing only).** Fills eBird and WikiAves in the user's own logged-in
 account. Studio never sees the password. *Status: phase 5.*
 
+## Languages
+
+The program speaks English and Portuguese. Messages are written in English in the code, inside
+`_("…")` (`studio/i18n.py`), and the Portuguese text lives in `studio/locales/pt.json`, keyed by the
+English text. The language comes from `--lang`, the `STUDIO_LANG` variable, `language` in
+`<data>/settings.json`, or the computer's language, in that order. Names that end up in the user's
+archive and depend on the language (for example the `Edited`/`Editadas` folder) are in `rules/names.yaml`
+as `{en: …, pt: …}`.
+
+`python tests/check_translations.py` fails if a message has no Portuguese translation or its
+placeholders differ.
+
 ## Pipeline
 
-| Step | Module | Reads | Writes |
-|---|---|---|---|
-| Itinerary from eBird | `roteiro.py` | `MyEBirdData.csv` | itinerary (YAML) for the expedition sheet |
-| Inventory | `inventario.py` | the card folders (read-only) | `inventario.csv` |
-| Organise | `organizar.py` | inventory + itinerary | `plano_pastas.csv`; with `--executar`, moves files and logs `registro_organizar_*.csv` |
-| Undo | `organizar.py` | a `registro_organizar_*.csv` | moves everything back |
-| eBird checklists | `importar_ebird.py` | `MyEBirdData.csv` | `ebird_listas/<date>.json` |
-| Triage | `triagem.py`, `detector.py` | RAW previews | `triagem.csv`, crops, sharpness, scenes |
-| Identify | `identificar.py` | crops + the day's checklists | species suggestions |
-| Rate | `avaliar.py` | triage + manual ratings | `avaliacao.csv`, new `.xmp` only where none exists |
-| Brighten previews | `edbasica.py` | previews | brighter previews for review |
-| Review screen | `revisao/` | everything above | `revisao.json` |
-| Edit | `editar.py` | ratings | Camera Raw settings in `.xmp` written by Studio |
-| Export | `exportar.py` | RAW + settings | JPEGs in `Editadas/` via LightCraft |
+| Step | Command | Module | Reads | Writes |
+|---|---|---|---|---|
+| Itinerary from eBird | `itinerary` | `itinerary.py` | `MyEBirdData.csv` | itinerary (YAML) for the expedition sheet |
+| Inventory | `inventory` | `inventory.py` | the card folders (read-only) | `inventory.csv` |
+| Organise | `organize` | `organize.py` | inventory + itinerary | `folder_plan.csv`; with `--run`, moves files and logs `organize_log_*.csv` |
+| Undo | `undo` | `organize.py` | an `organize_log_*.csv` | moves everything back |
+| eBird checklists | `ebird-import` | `ebird_import.py` | `MyEBirdData.csv` | `ebird_checklists/<date>.json` |
+| Triage | `triage` | `triage.py`, `detector.py` | RAW previews | `triage.csv`, crops, sharpness, scenes |
+| Identify | `identify` | `identify.py` | crops + the day's checklists | `ids_scenes.csv`, `ids_photos.csv` |
+| Rate | `rate` | `rate.py` | triage + `manual_ratings.txt` | `rating.csv`, new `.xmp` only where none exists |
+| Brighten previews | `brighten` | `brighten.py` | previews | brighter previews for review |
+| Edit | `edit` | `edit.py` | ratings + `review.json` | Camera Raw settings in `.xmp` written by Studio |
+| Export | `export` | `export.py` | RAW + settings + `subject.json`, `species.json` | JPEGs in `Edited/` via LightCraft |
 
 ## Files and folders
 
-- **Expedition sheet** (YAML, see `exemplos/expedicao.yaml`): name, country, state, eBird region,
+- **Expedition sheet** (YAML, see `examples/expedition.yaml`): name, country, state, eBird region,
   start and end dates, destination folder, source folders and itinerary.
-- **Working data**: `~/NatviuEstudio`, or the folder in `ESTUDIO_DADOS`.
-- **Per-day work**: `<destination>/_estudio/<date>/`.
-- **Rules**: `regras/*.yaml` (names, stars, editing, export, detector).
-- **Accepted formats**: `estudio/formatos.py` (`.ARW`, `.CR2`, `.CR3`, `.NEF`, `.dng`, plus JPEG, HEIC,
+- **Working data**: `~/NatviuStudio`, or the folder in `STUDIO_DATA`.
+- **Per-day work**: `<destination>/_studio/<date>/`.
+- **Rules**: `rules/*.yaml` (names, stars, editing, export, detector).
+- **Accepted formats**: `studio/formats.py` (`.ARW`, `.CR2`, `.CR3`, `.NEF`, `.dng`, plus JPEG, HEIC,
   PNG and MP4/MOV video).
+- **Codes, not sentences, in data files.** CSV and JSON files store codes (`move`, `review`,
+  `no_date`, `likely`…); the interface translates them.
 
-## Naming (from `regras/nomes.yaml`)
+## Naming (from `rules/names.yaml`)
 
 Hierarchy **country › state › place › date**: people remember the place when they search.
 
@@ -54,6 +68,7 @@ Hierarchy **country › state › place › date**: people remember the place wh
 
 | Variable | Use |
 |---|---|
-| `ESTUDIO_DADOS` | Working data folder |
-| `ESTUDIO_APARELHO` | Force `cpu`, `mps` or `cuda` for the models |
-| `ESTUDIO_LIGHTCRAFT` | Path to the LightCraft command-line tool |
+| `STUDIO_DATA` | Working data folder |
+| `STUDIO_LANG` | `en` or `pt` |
+| `STUDIO_DEVICE` | Force `cpu`, `mps` or `cuda` for the models |
+| `STUDIO_LIGHTCRAFT` | Path to the LightCraft command-line tool |

@@ -10,7 +10,7 @@ your computer.
 > (`.ARW`), Canon (`.CR2`, `.CR3`) and Nikon (`.NEF`) RAW files, but only Sony has been tested with
 > real photos. Nothing has been tested on Windows. See the [roadmap](ROADMAP.md).
 
-Project page: <https://aldreytc.github.io/natviu-studio/>
+Project page: <https://aldreytc.github.io/natviu-studio/> (English) · <https://aldreytc.github.io/natviu-studio/pt/> (Português)
 
 ## What it will do
 
@@ -35,20 +35,21 @@ Project page: <https://aldreytc.github.io/natviu-studio/>
 - **Dates come from inside the file** (EXIF), never from folder or file names.
 - **The species is a suggestion.** You confirm it.
 - **Your photos stay on your computer.** No cloud service, no account, no paid AI required.
-- **Rules live in plain-text YAML** (`regras/`), so advanced users can tune them.
+- **Rules live in plain-text YAML** (`rules/`), so advanced users can tune them.
 
 ## Repository layout
 
 | Folder | What it is |
 |---|---|
-| `estudio/` | The engine, in Python |
-| `regras/` | Rules as YAML: names, stars, editing, export, detector |
-| `exemplos/` | A fictitious expedition sheet |
-| `testes/` | Risk tests |
+| `studio/` | The engine, in Python |
+| `studio/locales/` | Interface text in other languages (Portuguese) |
+| `rules/` | Rules as YAML: names, stars, editing, export, detector |
+| `examples/` | A fictitious expedition sheet |
+| `tests/` | Risk tests and the translation check |
 | `docs/` | [Architecture](docs/architecture.md), [getting started](docs/getting-started.md), [decisions](docs/decisions.md), [phase 0 tests](docs/phase0-tests.md) and the project page |
 
-The code began as a personal tool written in Portuguese, so module names, functions and messages are
-still in Portuguese. Translating them to English is planned (see the [roadmap](ROADMAP.md)).
+**Languages.** The program speaks English and Portuguese (`--lang`, `STUDIO_LANG` or the computer's
+language). The code and this documentation are in English.
 
 ## For developers
 
@@ -60,15 +61,15 @@ python3 -m venv .venv
 ```
 
 ```bash
-.venv/bin/pip install -r requisitos.txt
+.venv/bin/pip install -r requirements.txt
 ```
 
 ```bash
-.venv/bin/python -m estudio --help
+.venv/bin/python -m studio --help
 ```
 
-Working files (inventory, folder plan, logs, eBird checklists) go to `~/NatviuEstudio`. Set the
-`ESTUDIO_DADOS` environment variable to use another folder.
+Working files (inventory, folder plan, logs, eBird checklists) go to `~/NatviuStudio`. Set the
+`STUDIO_DATA` environment variable to use another folder.
 
 ## Components and licences
 

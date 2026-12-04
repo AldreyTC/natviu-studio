@@ -9,7 +9,7 @@ Thanks for helping. Natviu Studio is a volunteer, open-source project for birder
 - Keep the [ground rules](README.md#ground-rules): nothing is deleted, nothing moves without the
   user's OK, every move can be undone, `.xmp` files the program did not create are never touched,
   dates come from inside the file.
-- Behaviour that a birder may want to tune belongs in `regras/*.yaml`, with a comment explaining
+- Behaviour that a birder may want to tune belongs in `rules/*.yaml`, with a comment explaining
   why, not hard-coded.
 - Everything mechanical runs locally in Python. No paid service or cloud account may be required.
 
@@ -21,7 +21,10 @@ reveal someone's home or archive. `.gitignore` blocks the common cases, but chec
 ## Code
 
 - Python 3.9 or newer. Keep dependencies few and with licences compatible with GPL-3.0.
-- The code base is being translated from Portuguese to English. New code and comments: English.
+- Code, comments and documentation: English.
+- Every message the user sees goes through `_("…")` and needs a Portuguese translation in
+  `studio/locales/pt.json`. Run `python tests/check_translations.py` before a pull request.
+- Data files (CSV, JSON) store codes, not sentences; the interface translates them.
 - Test with copies of your photos, never with your only archive.
 
 ## Pull requests

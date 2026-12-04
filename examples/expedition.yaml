@@ -1,0 +1,32 @@
+# Expedition sheet (FICTITIOUS EXAMPLE). Copy it, change the paths and the itinerary.
+expedition: Brasil_Exemplo_2030-01
+title: "Example trip"
+country: Brasil
+state: Exemplo               # used in folder and file names
+state_code: SP               # filters the species list
+ebird_region: BR-SP
+start: 2030-01-10
+end: 2030-01-11
+clock_offset_seconds: 0      # camera clock correction (phones are not corrected)
+
+destination: "/path/to/Expeditions/Brasil_Exemplo_2030-01"
+species_list: "/path/to/species.json"
+# JSON: [{"code": "...", "sci": "...", "en": "...", "name": "local name", "order": "...", "family": "...", "states": ["SP"]}]
+
+sources:
+  photos: ["/path/to/the/card"]
+  camera_videos: []
+  phone: []
+ignore: []
+
+itinerary:
+  - date: 2030-01-10
+    kind: field
+    folder: Parque-Exemplo
+    segments:
+      - {from: "00:00", place: "Parque-Exemplo", hotspot: ""}
+  - date: 2030-01-11
+    kind: field
+    folder: Lagoa-Exemplo
+    segments:
+      - {from: "00:00", place: "Lagoa-Exemplo", hotspot: ""}

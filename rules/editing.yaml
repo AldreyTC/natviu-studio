@@ -1,0 +1,89 @@
+# Base edit per profile, written to the .xmp (Camera Raw format, process 2012).
+# Values are a STARTING POINT: tune to taste.
+# Key names = the crs: attributes of the .xmp.
+
+base:
+  CameraProfile: ""                # empty = whatever profile the RAW developer chooses
+  WhiteBalance: "As Shot"
+  Tint: 0
+  Exposure2012: +0.50              # Studio adjusts it from the median of the bird crop
+  Contrast2012: +8
+  Highlights2012: -60
+  Shadows2012: +95
+  Whites2012: +15
+  Blacks2012: -8
+  Texture: 0
+  Clarity2012: 0
+  Vibrance: 0
+  Saturation: 0
+  Sharpness: 40
+  SharpenRadius: 1.0
+  SharpenDetail: 25
+  LuminanceSmoothing: 0
+  ColorNoiseReduction: 25
+  AutoLateralCA: 1
+  PostCropVignetteAmount: 0
+  ToneCurve: "soft S"              # see curves below
+  expected_result: "light blue-lilac sky, deep blacks, saturated bird"
+
+profiles:
+  dark_bird:           # bird in shade / underexposed
+    when: "median L* of the bird crop < 30"
+    adjust: {Exposure2012: +0.90, Shadows2012: +100, Highlights2012: -40, LuminanceSmoothing: 15}
+  bird_against_sky:    # dark bird against bright sky
+    when: "median L* outside the box > 70 and of the bird < 45"
+    adjust: {Exposure2012: +0.60, Highlights2012: -90, Shadows2012: +100, Whites2012: +10}
+  portrait:            # large perched bird
+    when: "bird box > 25% of the area"
+    adjust: {PostCropVignetteAmount: -10, Texture: +10}
+  flight:
+    when: "no visible perch and a uniform sky background"
+    adjust: {Highlights2012: -70, Texture: +5}
+    crop: "more room in the direction of flight"
+  high_iso:            # lots of noise
+    when: "ISO >= 6400"
+    adjust: {LuminanceSmoothing: 25, ColorNoiseReduction: 35, Sharpness: 30}
+    note: "Adobe's AI noise reduction cannot be switched on through .xmp."
+  landscape:
+    when: "no bird detected and marked as landscape in review"
+    adjust: {Highlights2012: -60, Shadows2012: +60, Texture: +15, Clarity2012: +10, Vibrance: +10, PostCropVignetteAmount: -5}
+    crop: "straighten the horizon; no tight crop"
+# Profiles combine: base → light profile (dark / against sky) → framing profile → high_iso.
+
+curves:
+  "soft S": [[0,0],[64,58],[128,128],[192,198],[255,255]]
+
+# Crop: never cut the bird, bird centred, crop little, include the neighbours.
+crop:
+  aspect: "the camera's"
+  never_cut_bird: true
+  position: centre
+  room_around_subject: 3.0          # the crop is at least 3 times the largest side of the bird group
+  min_margin: 0.12                  # each side, as a fraction of the crop
+  min_megapixels: 10.5              # crop little
+  centering_floor: 0.45             # bird far from centre: the crop may go down to 45% of the width to centre it
+  neighbours_confidence: 0.15       # detector: nearby birds enter the crop, even out of focus (0.35 with RT-DETR)
+  neighbours_reach: 0.8             # "nearby" = within 0.8 of the main bird's size
+  people_and_animals: "they are the subject; keep much of the scene"
+  landscape:
+    min_area_kept: 0.85
+    straighten_horizon: true
+
+light:
+  subject_target_brightness: 0.42   # median of the subject (0 black, 1 white)
+  subject_max_clipped_fraction: 0.005
+  frame_median_max: 0.58
+  frame_highlights_max: 0.12        # fraction of the photo above 0.85
+  # a dark bird against a bright background may brighten the background (high key), without clipping the bird
+  high_key_subject_below: 0.30
+  high_key_background_above: 0.55
+
+noise:
+  # AI reduction only from ISO 1600, gently
+  ai_strength_by_iso: [[1600, 0], [4000, 20], [8000, 30], [999999, 40]]   # [ISO up to, strength]
+  plain_luminance_reduction: 0
+
+lightcraft_export:
+  cli: "lightcraft-cli"              # path to the program; the STUDIO_LIGHTCRAFT variable takes priority
+  noise_models: ""                   # RawNIND model folder (optional, GPL-3); empty = LightCraft's default
+  jpeg_quality: 95
