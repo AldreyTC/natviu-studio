@@ -1,0 +1,26 @@
+# Escala de estrelas (xmp:Rating no .xmp ao lado do RAW). Ajuste ao seu gosto.
+
+escala:
+  5: "A melhor de cada espécie em cada dia e local (1 ou 2). É o que vai para eBird e WikiAves."
+  4: "Melhores candidatas: 1 ou 2 por rajada."
+  3: "Utilizável, ou a melhor foto disponível de uma espécie sem foto boa."
+  2: "Arquivo: costas, cabeça escondida, menos nítida, repetição de rajada."
+  1: "Acidental: céu vazio, sem ave, borrão total."
+
+criterio_rajada:      # em ordem de peso
+  - "Olho da ave em foco."
+  - "Ave olhando para a câmera."
+  - "Marcas de identificação visíveis: cabeça e entorno dos olhos, asas."
+
+automatico:
+  cena_nova_apos_segundos: 10
+  sem_ave_isolada: 1
+  sem_ave_em_rajada: 2          # na dúvida, 2 e não 1
+  nitidez_minima: 50            # abaixo disso só SUGERE descarte; nunca descarta sozinho
+  max_candidatas_por_cena: todas
+  max_4_estrelas_por_cena: 3
+  sugerir_5_por_cena: 1
+
+xmp:
+  creator_tool: "Natviu Estudio"
+  nunca_alterar_xmp_do_usuario: true

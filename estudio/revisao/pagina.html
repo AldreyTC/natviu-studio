@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Natviu Estúdio · Revisão</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--fundo:#fff;--texto:#33331C;--apoio:#5D5D32;--linha:#d9d6b8;--mata:#5D5D32;--manha:#EAE7C1;--sel:#CCC45A;--urucum:#b5482a}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 "Source Sans 3",system-ui,sans-serif;color:var(--texto);background:var(--fundo)}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--linha);padding:10px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:20px;font-weight:300;margin:0}
+header select,header button{font:inherit;padding:6px 10px;min-height:44px}
+.ajuda{font-size:15px;color:var(--apoio)}
+kbd{background:var(--manha);border-radius:3px;padding:1px 6px;font:600 14px monospace}
+.cena{border-bottom:1px solid var(--linha);padding:14px 20px}
+.cena.sel{background:#f7f6e6}
+.topo{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}
+.topo b{font-size:18px}
+.chip{display:inline-block;padding:4px 10px;border-radius:3px;background:var(--manha);margin-right:6px;font-size:16px;cursor:pointer;border:1px solid var(--linha)}
+.chip.ok{background:var(--mata);color:#fff;border-color:var(--mata)}
+.chip.alt{background:#fff}
+.fotos{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+.foto{position:relative;flex:0 0 auto;width:230px;height:170px;background:#222;border:4px solid transparent;border-radius:3px;cursor:pointer}
+.foto img{width:100%;height:100%;object-fit:contain;display:block}
+.foto.sel{border-color:#e8590c;box-shadow:0 0 0 3px rgba(232,89,12,.35);z-index:2}
+.cena.sel{box-shadow:inset 6px 0 0 #e8590c}
+.foto.desc{opacity:.25}
+.foto .info{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;padding:2px 6px;display:flex;justify-content:space-between}
+.foto .estr{color:var(--sel);font-size:17px;letter-spacing:1px}
+.foto .tag{position:absolute;top:4px;right:4px;background:var(--urucum);color:#fff;font-size:14px;padding:0 5px;border-radius:2px}
+.mot{font-size:15px;color:var(--apoio);min-height:22px}
+#modal,#busca{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;z-index:20;align-items:center;justify-content:center}
+#modal{overflow:hidden;align-items:stretch;justify-content:stretch}
+#zw{position:relative;flex:1;overflow:hidden;cursor:grab}
+#zw.arr{cursor:grabbing}
+#mimg{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none}
+#zbarra{position:absolute;left:0;right:0;top:0;z-index:3;background:rgba(0,0,0,.78);color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:17px}
+#zbarra .chip{background:#fff;color:#33331C;border:0;margin:0}
+#zbarra .chip.ok{background:#CCC45A;color:#33331C;font-weight:600}
+#zbarra kbd{background:#EAE7C1;color:#33331C}
+#zbarra .dica{font-size:15px;opacity:.85}
+#zinfo{position:absolute;left:12px;bottom:12px;background:rgba(0,0,0,.7);color:#fff;padding:6px 12px;border-radius:3px;font-size:16px;pointer-events:none}
+#busca .caixa{background:#fff;padding:16px;width:min(560px,92vw);border-radius:3px}
+#busca input{width:100%;font:inherit;font-size:20px;padding:10px;min-height:48px}
+#busca li{padding:8px;cursor:pointer;list-style:none;border-bottom:1px solid var(--linha)}
+#busca li.f{background:var(--manha)}
+#busca ul{padding:0;margin:8px 0 0;max-height:50vh;overflow:auto}
+#aviso{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--texto);color:#fff;padding:8px 16px;border-radius:3px;display:none;z-index:30}
+</style></head><body>
+<header><h1>Revisão</h1><select id="dia"></select>
+<label class="ajuda"><input type="checkbox" id="soAve" checked> só cenas com ave</label>
+<label class="ajuda"><input type="checkbox" id="clarear" checked> <b>L</b> clarear fotos escuras</label>
+<button id="ordenar" title="Ordena as fotos de cada cena: 5★, 4★, 3★…">Ordenar por nota</button>
+<span class="ajuda"><kbd>1</kbd>–<kbd>5</kbd> estrelas · <kbd>←</kbd><kbd>→</kbd> foto · <kbd>↑</kbd><kbd>↓</kbd> cena · <kbd>E</kbd> confirma espécie · <kbd>/</kbd> busca espécie · <kbd>P</kbd> paisagem · <kbd>O</kbd> outro animal (<kbd>Shift</kbd>+<kbd>O</kbd> dá o nome) · <kbd>A</kbd> aceita a sugestão de 5★ · <kbd>D</kbd> descarta as sugeridas da cena · <kbd>L</kbd> clareia/normal · <kbd>X</kbd> descartar / restaurar · <kbd>Z</kbd> desfaz descarte · <kbd>Espaço</kbd> foto inteira (com a foto aberta: <kbd>←</kbd><kbd>→</kbd> próxima/anterior, <kbd>1</kbd>–<kbd>5</kbd> estrelas, <kbd>E</kbd> confirma espécie, <kbd>/</kbd> busca, <kbd>X</kbd> descarta/restaura, <kbd>P</kbd> paisagem, <kbd>O</kbd> outro animal, roda do mouse ou <kbd>+</kbd> <kbd>−</kbd> zoom, <kbd>Z</kbd> = 100%, <kbd>0</kbd> = caber, <kbd>Shift</kbd>+setas move, <kbd>Esc</kbd> fecha)</span></header>
+<main id="main"></main>
+<div id="modal"><div id="zbarra"></div><div id="zw"><img id="mimg" draggable="false"><div id="zinfo"></div></div></div>
+<div id="busca"><div class="caixa"><input id="q" placeholder="Nome em português, inglês ou científico" autocomplete="off"><ul id="res"></ul></div></div>
+<div id="aviso"></div>
+<script>
+let dia="",cenas=[],sc=0,ph=0,ultimoDesc=null,lista=[];
+const $=s=>document.querySelector(s);
+const aviso=t=>{const a=$("#aviso");a.textContent=t;a.style.display="block";clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.style.display="none",2500)};
+async function api(p,b){const r=await fetch(p,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}:{});if(!r.ok)throw new Error(await r.text());return r.json()}
+async function init(){const ds=await api("/api/dias");if(!ds.length){$("#main").innerHTML='<p style="padding:24px;font-size:20px">Não achei os dias para revisar. O disco das fotos está conectado? Conecte-o e recarregue a página (F5).</p>';return}$("#dia").innerHTML=ds.map(d=>`<option>${d}</option>`).join("");dia=ds[0];$("#dia").onchange=e=>{dia=e.target.value;carregar()};$("#clarear").onchange=()=>desenhar(false);$("#ordenar").onclick=()=>{const f=lista[sc]&&lista[sc].fotos[ph];ordenaTodas();if(f){ph=lista[sc].fotos.indexOf(f)}desenhar(true)};$("#soAve").onchange=()=>{sc=0;ph=0;desenhar(true)};carregar()}
+async function carregar(){cenas=await api("/api/dia/"+dia);cenas.forEach(ordenaCena);sc=0;ph=0;desenhar(true)}
+const visiveis=()=>cenas.filter(c=>!$("#soAve").checked||c.fotos.some(f=>f.ave==="sim"));
+function urlImg(f){const ed=$("#clarear").checked&&f.editada;return `/img/${dia}/${f.crop?'crops':'prev'}${ed?'_ed':''}/${f.stem}.jpg`}
+
+function ordenaCena(c){ // 5★, 4★, 3★… e, no empate, na ordem do horário; descartadas por último
+  const sel=c.fotos[ph]; c.fotos.sort((a,b)=>(a.descartada-b.descartada)||(b.estrelas-a.estrelas)||(a.hora<b.hora?-1:1))}
+function ordenaTodas(){lista.forEach(ordenaCena)}
+function sai(i){ // chamada ao sair de uma cena: reordena a que ficou para trás
+  if(lista[i])ordenaCena(lista[i])}
+function sug5(c){ // melhor foto da cena que ainda não tem 5★, se a cena não tem nenhuma 5★
+  if(c.fotos.some(f=>f.estrelas===5&&!f.descartada))return null;
+  const cand=c.fotos.filter(f=>f.ave==="sim"&&!f.descartada&&!f.paisagem&&!f.outro);
+  return cand.sort((a,b)=>(b.estrelas_sugeridas-a.estrelas_sugeridas)||((+b.nitidez||0)-(+a.nitidez||0)))[0]||null}
+function estr(n){return "★".repeat(n)+"☆".repeat(5-n)}
+function desenhar(rolar){
+  const y=window.scrollY,sl=[...document.querySelectorAll('.fotos')].map(e=>e.scrollLeft);
+  lista=visiveis();$("#main").innerHTML=lista.map((c,i)=>{
+    const conf=c.especie?`<span class="chip ok" onclick="busca(${i})">✓ ${c.especie}</span>`:
+      c.sugestoes.map((s,k)=>`<span class="chip ${k?'alt':''}" title="clique para confirmar" onclick="confirmar(${i},${k})">${k?'':'sugerida: '}${s.nome} ${(+s.p*100).toFixed(0)}%</span>`).slice(0,5).join("");
+    return `<section class="cena ${i===sc?'sel':''}" id="c${i}"><div class="topo"><b>Cena ${c.cena}</b><span>${c.hora} · ${c.local} · ${c.fotos.length} foto(s)</span>${c.fotos.some(f=>f.ave==='sim')?conf+`<span class="ajuda">${c.confianca||''}</span>`:'<span class="ajuda">sem ave</span>'}</div>
+    <div class="fotos">${c.fotos.map((f,j)=>`<div class="foto ${i===sc&&j===ph?'sel':''} ${f.descartada?'desc':''}" data-i="${i}" data-j="${j}" onclick="ir(${i},${j})"><img loading="lazy" src="${urlImg(f)}">${f.descartada?'<span class="tag" style="left:4px;right:auto;background:#000">Descartada · X restaura</span>':''}${(f.sug_desc&&!f.descartada&&f.estrelas<=2)?'<span class="tag" style="left:4px;right:auto;top:auto;bottom:26px;background:#555">sugestão: descartar</span>':''}${(sug5(c)===f)?'<span class="tag" style="left:4px;right:auto;background:#CCC45A;color:#33331C">sugestão 5★ (A)</span>':''}${f.paisagem?'<span class="tag">Paisagem</span>':''}${f.outro?`<span class="tag">${f.outro}</span>`:''}<div class="info"><span>${f.stem}</span><span class="estr">${estr(f.estrelas)}</span></div></div>`).join("")}</div>
+    <div class="mot">${i===sc?mot(c.fotos[ph]):''}</div></section>`}).join("");
+  if(rolar){const el=document.querySelector(".cena.sel");el&&el.scrollIntoView({block:"nearest"});
+    const fs=document.querySelector(".foto.sel");fs&&fs.scrollIntoView({block:"nearest",inline:"nearest"})}
+  else{window.scrollTo(0,y);document.querySelectorAll('.fotos').forEach((e,k)=>{if(sl[k])e.scrollLeft=sl[k]})}}
+function mot(f){if(!f)return"";return `${f.stem} · ${f.hora} · Sugestão: ${f.estrelas_sugeridas}★ (${f.origem}) — ${f.motivo}${f.existente!==''?` · .xmp que já existia: ${f.existente}★`:''}${f.nitidez?` · nitidez ${f.nitidez}`:''}`}
+function ir(i,j){ // clique: só troca a seleção, sem redesenhar nem rolar a tela
+  if(i!==sc){const o=sc;sai(o);const f=lista[i].fotos[j];sc=i;ph=lista[i].fotos.indexOf(f);desenhar(false);return}
+  const a=document.querySelector(".foto.sel");a&&a.classList.remove("sel");
+  const oc=document.querySelector(".cena.sel");if(oc){oc.classList.remove("sel");oc.querySelector(".mot").textContent=""}
+  sc=i;ph=j;const c=document.getElementById("c"+i);c.classList.add("sel");
+  c.querySelector(`.foto[data-j="${j}"]`).classList.add("sel");c.querySelector(".mot").textContent=mot(lista[i].fotos[j])}
+async function setEstrelas(n){const f=lista[sc].fotos[ph];const r=await api("/api/estrelas",{dia,stem:f.stem,estrelas:n});f.estrelas=n;desenhar();aviso(`${f.stem}: ${n}★ — .xmp ${r.xmp}`)}
+async function confirmar(i,k){const c=lista[i];const nome=k===undefined?(c.sugestoes[0]||{}).nome:c.sugestoes[k].nome;if(!nome)return;await grava(c,nome)}
+async function grava(c,nome){const r=await api("/api/especie",{dia,cena:c.cena,especie:nome});c.especie=nome;desenhar();atualizaBarra();aviso(`Cena ${c.cena}: ${nome} (.xmp: ${r.xmp.join(", ")||"nenhum"})`)}
+let bi=0,bres=[],bsel=0,bmodo="especie";
+const FAUNA=["Boto-cor-de-rosa","Tucuxi","Golfinho-de-rio","Preguiça","Macaco","Macaco-prego","Guariba","Sagui","Jacaré","Cobra","Sapo","Perereca","Tartaruga","Peixe-boi","Capivara","Cutia","Quati","Borboleta","Libélula","Aranha"];
+function outroAnimal(i){bmodo="outro";bi=i;$("#q").placeholder="Nome do animal (pode digitar qualquer nome)";$("#busca").style.display="flex";$("#q").value="";$("#q").focus();pintaOutro("")}
+function pintaOutro(v){const f=lista[bi].fotos[ph];const sem=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  bres=FAUNA.filter(n=>sem(n).includes(sem(v))&&n!==v.trim()).map(n=>({nome:n,en:""}));
+  if(v.trim())bres.push({nome:v.trim(),en:"usar este nome digitado"});
+  if(f.outro)bres.push({nome:"",en:"remover a marcação de outro animal"});
+  bsel=0;pintaBusca()}
+function busca(i){bmodo="especie";$("#q").placeholder="Nome em português, inglês ou científico";bi=i;$("#busca").style.display="flex";$("#q").value="";$("#res").innerHTML="";$("#q").focus()}
+$("#q").oninput=async e=>{if(bmodo==="outro"){pintaOutro(e.target.value);return}bres=await api("/api/especies?q="+encodeURIComponent(e.target.value));bsel=0;pintaBusca()};
+function pintaBusca(){$("#res").innerHTML=bres.map((r,k)=>`<li class="${k===bsel?'f':''}" onclick="escolhe(${k})">${r.nome} <small>${r.en}</small></li>`).join("")}
+async function escolhe(k){if(!bres[k])return;$("#busca").style.display="none";
+  if(bmodo==="outro"){const f=lista[bi].fotos[ph];const r=await api("/api/outro",{dia,stem:f.stem,nome:bres[k].nome});f.outro=bres[k].nome;if(f.outro)f.paisagem=false;desenhar();aviso(f.outro?`${f.stem}: outro animal — ${f.outro} (.xmp ${r.xmp})`:"Marcação removida");return}
+  await grava(lista[bi],bres[k].nome)}
+$("#q").onkeydown=e=>{if(e.key==="Escape"){$("#busca").style.display="none"}else if(e.key==="Enter"){escolhe(bsel)}else if(e.key==="ArrowDown"){bsel=Math.min(bsel+1,bres.length-1);pintaBusca();e.preventDefault()}else if(e.key==="ArrowUp"){bsel=Math.max(bsel-1,0);pintaBusca();e.preventDefault()}};
+document.addEventListener("keydown",async e=>{
+  if($("#busca").style.display==="flex"||e.metaKey||e.ctrlKey||e.altKey)return;
+  if($("#modal").style.display==="flex"){teclaModal(e);return}
+  const c=lista[sc];if(!c)return;const k=e.key;
+  try{
+  if(k>="1"&&k<="5")await setEstrelas(+k);
+  else if(k==="ArrowRight"){ph=Math.min(ph+1,c.fotos.length-1);desenhar(true)}
+  else if(k==="ArrowLeft"){ph=Math.max(ph-1,0);desenhar(true)}
+  else if(k==="ArrowDown"){const o=sc;sc=Math.min(sc+1,lista.length-1);ph=0;if(o!==sc)sai(o);desenhar(true);e.preventDefault()}
+  else if(k==="ArrowUp"){const o=sc;sc=Math.max(sc-1,0);ph=0;if(o!==sc)sai(o);desenhar(true);e.preventDefault()}
+  else if(k==="e"||k==="E")await confirmar(sc)
+  else if(k==="/"){e.preventDefault();busca(sc)}
+  else if(k==="O"){e.preventDefault();outroAnimal(sc)}   // Shift+O: dá o nome do animal
+  else if(k==="o"){e.preventDefault();const f=c.fotos[ph];const nome=f.outro?"":"Outro animal";const r=await api("/api/outro",{dia,stem:f.stem,nome});f.outro=nome;if(nome)f.paisagem=false;desenhar();aviso(nome?`${f.stem}: marcada como outro animal (Shift+O para dar o nome)`:`${f.stem}: marcação de outro animal removida`)}
+  else if(k==="p"||k==="P"){const f=c.fotos[ph];const v=!f.paisagem;await api("/api/paisagem",{dia,stem:f.stem,valor:v});f.paisagem=v;desenhar()}
+  else if(k==="a"||k==="A"){const f=sug5(c);if(f){await api("/api/estrelas",{dia,stem:f.stem,estrelas:5});f.estrelas=5;ordenaCena(c);ph=c.fotos.indexOf(f);desenhar(true);aviso(`${f.stem}: 5★ (sugestão aceita)`)}else aviso("Esta cena já tem 5★ ou não tem sugestão")}
+  else if(k==="d"||k==="D"){const lote=c.fotos.filter(f=>f.sug_desc&&!f.descartada&&f.estrelas<=2);if(!lote.length){aviso("Nenhuma sugestão de descarte nesta cena");return}
+    for(const f of lote){await api("/api/descartar",{dia,stem:f.stem});f.descartada=true}ultimoDesc=lote[lote.length-1];ordenaCena(c);ph=0;desenhar(true);aviso(`${lote.length} foto(s) movida(s) para _to_delete (Z desfaz a última; X restaura uma a uma)`)}
+  else if(k==="l"||k==="L"){$("#clarear").checked=!$("#clarear").checked;desenhar(false)}
+  else if(k==="x"||k==="X"){const f=c.fotos[ph];
+    if(f.descartada){await api("/api/descartar",{dia,stem:f.stem,voltar:true});f.descartada=false;desenhar();aviso(`${f.stem} restaurada para a pasta RAW`)}
+    else{await api("/api/descartar",{dia,stem:f.stem});f.descartada=true;ultimoDesc=f;desenhar();aviso(`${f.stem} movida para _to_delete (X de novo ou Z desfaz)`)}}
+  else if(k==="z"||k==="Z"){if(ultimoDesc){await api("/api/descartar",{dia,stem:ultimoDesc.stem,voltar:true});ultimoDesc.descartada=false;ultimoDesc=null;desenhar();aviso("Descarte desfeito")}}
+  else if(k===" "||k==="Enter"){e.preventDefault();abreFoto(c.fotos[ph].stem)}
+  }catch(err){aviso("Erro: "+err.message)}});
+const Z={s:1,x:0,y:0,fit:1,w:0,h:0,hq:false};
+function atualizaBarra(){
+  const c=lista[sc];if(!c)return;const f=c.fotos[ph];const el=$("#zbarra");
+  if(f&&(f.outro||f.paisagem)){el.innerHTML=`<b>Cena ${c.cena}</b> <span>${f.outro?`Outro animal${f.outro!=="Outro animal"?": "+f.outro:""}`:"Paisagem"} — sem espécie de ave</span>`;return}
+  if(!c.fotos.some(x=>x.ave==="sim")){el.innerHTML=`<b>Cena ${c.cena}</b> <span>sem ave detectada</span>`;return}
+  const sug=c.sugestoes.slice(0,5).map((s,k)=>`<button class="chip ${k?'alt':''}" onclick="confirmarModal(${k})">${k+1===1?'<kbd>E</kbd> ':''}${s.nome} ${(+s.p*100).toFixed(0)}%</button>`).join("");
+  el.innerHTML=`<b>Cena ${c.cena}</b> `+(c.especie?`<button class="chip ok" onclick="buscaModal()">✓ ${c.especie}</button><span class="dica">confirmada para a cena — <kbd>/</kbd> troca</span>`:`<span class="dica">sugerida:</span>${sug}<button class="chip alt" onclick="buscaModal()"><kbd>/</kbd> buscar outra</button>`)}
+async function confirmarModal(k){try{await confirmar(sc,k)}catch(err){aviso("Erro: "+err.message)}atualizaBarra()}
+function buscaModal(){busca(sc)}
+function aplicaZ(){atualizaBarra();const im=$("#mimg");im.style.transform=`translate(${Z.x}px,${Z.y}px) scale(${Z.s})`;const c=lista[sc],f=c&&c.fotos[ph];$("#zinfo").textContent=(f?`${f.stem} · ${estr(f.estrelas)}${f.descartada?" · DESCARTADA":""}${f.paisagem?" · Paisagem":""}${f.outro?" · "+f.outro:""} · foto ${ph+1}/${c.fotos.length} da cena ${c.cena} · `:"")+Math.round(Z.s/Z.nat*100)+"%"+(Z.hq?" · resolução total":" · carregando…")}
+function limitaZ(){const W=$("#zw").clientWidth,H=$("#zw").clientHeight,iw=Z.w*Z.s,ih=Z.h*Z.s;
+  Z.x=iw<=W?(W-iw)/2:Math.min(0,Math.max(W-iw,Z.x));Z.y=ih<=H?(H-ih)/2:Math.min(0,Math.max(H-ih,Z.y))}
+function zoomEm(f,cx,cy){const n=Math.min(Math.max(Z.s*f,Z.fit),Z.nat*4);f=n/Z.s;Z.x=cx-(cx-Z.x)*f;Z.y=cy-(cy-Z.y)*f;Z.s=n;limitaZ();aplicaZ()}
+function zoomPara(escala){const W=$("#zw").clientWidth,H=$("#zw").clientHeight;zoomEm(escala/Z.s,W/2,H/2)}
+function abreFoto(stem,keep){const im=$("#mimg");$("#modal").style.display="flex";Z.hq=false;
+  const final=new Image();
+  im.onload=()=>{Z.w=im.naturalWidth;Z.h=im.naturalHeight;Z.nat=1;const W=$("#zw").clientWidth,H=$("#zw").clientHeight;Z.fit=Math.min(W/Z.w,H/Z.h);Z.s=Z.fit;Z.x=Z.y=0;limitaZ();Z.nat=Z.fit;
+    if(keep&&keep.zoom){Z.s=Math.max(Z.fit,keep.disp/Z.w);Z.x=W/2-keep.fx*Z.w*Z.s;Z.y=H/2-keep.fy*Z.h*Z.s;limitaZ()} // mantém o zoom e o ponto que estava no centro
+    aplicaZ();
+    final.onload=()=>{ // troca pela resolução total mantendo o mesmo enquadramento
+      const r=final.naturalWidth/Z.w;const W=$("#zw").clientWidth,H=$("#zw").clientHeight;
+      const cx=(W/2-Z.x)/Z.s,cy=(H/2-Z.y)/Z.s;Z.w=final.naturalWidth;Z.h=final.naturalHeight;Z.s/=r;Z.fit/=r;Z.nat=1;
+      Z.x=W/2-cx*r*Z.s;Z.y=H/2-cy*r*Z.s;im.onload=null;im.src=final.src;Z.hq=true;limitaZ();aplicaZ()};
+    final.src=`/api/original/${dia}/${stem}${$("#clarear").checked?'?ed=1':''}`};
+  im.src=`/img/${dia}/prev${$("#clarear").checked?'_ed':''}/${stem}.jpg`}
+function fechaFoto(){$("#modal").style.display="none";desenhar(true)}
+$("#zw").addEventListener("wheel",e=>{e.preventDefault();const r=$("#zw").getBoundingClientRect();zoomEm(e.deltaY<0?1.25:0.8,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+let arr=null;$("#zw").addEventListener("mousedown",e=>{arr={x:e.clientX-Z.x,y:e.clientY-Z.y,mx:e.clientX,my:e.clientY};$("#zw").classList.add("arr")});
+window.addEventListener("mousemove",e=>{if(!arr)return;Z.x=e.clientX-arr.x;Z.y=e.clientY-arr.y;limitaZ();aplicaZ()});
+window.addEventListener("mouseup",e=>{if(arr&&Math.hypot(e.clientX-arr.mx,e.clientY-arr.my)<4&&e.target.id!=="zinfo"){ // clique simples: alterna caber / 100%
+    const r=$("#zw").getBoundingClientRect();if(Z.s>Z.fit*1.05)zoomEm(Z.fit/Z.s,0,0);else zoomEm(Z.nat/Z.s*(Z.nat>=Z.fit?1:1),e.clientX-r.left,e.clientY-r.top)}
+  arr=null;$("#zw").classList.remove("arr")});
+async function alternaDescarte(f){
+  if(f.descartada){await api("/api/descartar",{dia,stem:f.stem,voltar:true});f.descartada=false;aviso(`${f.stem} restaurada para a pasta RAW`);return false}
+  await api("/api/descartar",{dia,stem:f.stem});f.descartada=true;ultimoDesc=f;aviso(`${f.stem} movida para _to_delete (X de novo ou Z desfaz)`);return true}
+async function alternaPaisagem(f){const v=!f.paisagem;await api("/api/paisagem",{dia,stem:f.stem,valor:v});f.paisagem=v;if(v)f.outro="";aviso(`${f.stem}: paisagem ${v?"marcada":"removida"}`)}
+async function alternaOutro(f){const nome=f.outro?"":"Outro animal";await api("/api/outro",{dia,stem:f.stem,nome});f.outro=nome;if(nome)f.paisagem=false;aviso(nome?`${f.stem}: outro animal`:`${f.stem}: marcação de outro animal removida`)}
+function passo(d){ // próxima/anterior foto da sequência; no fim da cena segue para a cena vizinha
+  let i=sc,j=ph+d;
+  if(j<0){if(i===0)return;i--;j=lista[i].fotos.length-1}else if(j>=lista[i].fotos.length){if(i===lista.length-1)return;i++;j=0}
+  const W=$("#zw").clientWidth,H=$("#zw").clientHeight;
+  const keep={zoom:Z.s>Z.fit*1.05,disp:Z.s*Z.w,fx:(W/2-Z.x)/(Z.s*Z.w),fy:(H/2-Z.y)/(Z.s*Z.h)};
+  if(i!==sc)sai(sc);sc=i;ph=(i!==sc||true)?j:j;abreFoto(lista[sc].fotos[ph].stem,keep);
+  const n=lista[sc].fotos[ph+d]||(d>0?(lista[sc+1]||{fotos:[]}).fotos[0]:null);if(n){(new Image()).src=`/api/original/${dia}/${n.stem}${$("#clarear").checked?'?ed=1':''}`}}
+async function teclaModal(e){const k=e.key,p=60;
+  if(k>="1"&&k<="5"){e.preventDefault();try{await setEstrelas(+k)}catch(err){aviso("Erro: "+err.message)}aplicaZ();return}
+  if(k==="Escape"||k===" "||k==="Enter"){fechaFoto()}
+  else if(k==="+"||k==="="){zoomPara(Z.s*1.4)}
+  else if(k==="-"||k==="_"){zoomPara(Z.s/1.4)}
+  else if(k==="0"){zoomPara(Z.fit)}
+  else if(k==="a"||k==="A"){const f=sug5(lista[sc]);if(f){try{await api("/api/estrelas",{dia,stem:f.stem,estrelas:5});f.estrelas=5;aviso(`${f.stem}: 5★ (sugestão aceita)`)}catch(err){aviso("Erro: "+err.message)}aplicaZ()}else aviso("Esta cena já tem 5★ ou não tem sugestão")}
+  else if(k==="l"||k==="L"){$("#clarear").checked=!$("#clarear").checked;abreFoto(lista[sc].fotos[ph].stem,{zoom:Z.s>Z.fit*1.05,disp:Z.s*Z.w,fx:($("#zw").clientWidth/2-Z.x)/(Z.s*Z.w),fy:($("#zw").clientHeight/2-Z.y)/(Z.s*Z.h)})}
+  else if(k==="e"||k==="E"){try{await confirmar(sc)}catch(err){aviso("Erro: "+err.message)}atualizaBarra()}
+  else if(k==="/"){buscaModal()}
+  else if(k==="x"||k==="X"){const f=lista[sc].fotos[ph];try{const foi=await alternaDescarte(f);aplicaZ();if(foi)passo(1)}catch(err){aviso("Erro: "+err.message)}}
+  else if(k==="p"||k==="P"){try{await alternaPaisagem(lista[sc].fotos[ph])}catch(err){aviso("Erro: "+err.message)}aplicaZ()}
+  else if(k==="o"||k==="O"){try{await alternaOutro(lista[sc].fotos[ph])}catch(err){aviso("Erro: "+err.message)}aplicaZ()}
+  else if(k==="z"||k==="Z"){zoomPara(Z.nat)}
+  else if(k==="ArrowLeft"){e.shiftKey?(Z.x+=p,limitaZ(),aplicaZ()):passo(-1)}
+  else if(k==="ArrowRight"){e.shiftKey?(Z.x-=p,limitaZ(),aplicaZ()):passo(1)}
+  else if(k==="ArrowUp"){e.shiftKey?(Z.y+=p,limitaZ(),aplicaZ()):passo(-1)}
+  else if(k==="ArrowDown"){e.shiftKey?(Z.y-=p,limitaZ(),aplicaZ()):passo(1)}
+  e.preventDefault()}
+init();
+</script></body></html>

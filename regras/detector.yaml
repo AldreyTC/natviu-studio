@@ -1,0 +1,4 @@
+# Detector de aves. Escolhido no teste da Fase 0 (docs/fase0-testes.md).
+modelo: "PekingU/rtdetr_r50vd"   # RT-DETR, Apache-2.0, cerca de 170 MB na primeira vez
+lado_da_imagem: 640
+confianca: 0.2                   # triagem: abaixo disso não conta como ave. Calibrar na Fase 2

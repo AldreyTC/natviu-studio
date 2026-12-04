@@ -1,0 +1,89 @@
+# Edição base por perfil, gravada no .xmp (formato Camera Raw, processo 2012).
+# Os valores são PONTO DE PARTIDA: ajuste ao seu gosto.
+# Nomes das chaves = atributos crs: do .xmp.
+
+base:
+  CameraProfile: ""                # vazio = o perfil que o programa de revelação escolher
+  WhiteBalance: "As Shot"
+  Tint: 0
+  Exposure2012: +0.50              # o estudio ajusta pela mediana do recorte
+  Contrast2012: +8
+  Highlights2012: -60
+  Shadows2012: +95
+  Whites2012: +15
+  Blacks2012: -8
+  Texture: 0
+  Clarity2012: 0
+  Vibrance: 0
+  Saturation: 0
+  Sharpness: 40
+  SharpenRadius: 1.0
+  SharpenDetail: 25
+  LuminanceSmoothing: 0
+  ColorNoiseReduction: 25
+  AutoLateralCA: 1
+  PostCropVignetteAmount: 0
+  ToneCurve: "S suave"             # ver curvas abaixo
+  resultado_esperado: "céu claro azul-lilás, pretos profundos, ave saturada"
+
+perfis:
+  ave_escura:          # ave na sombra / subexposta
+    quando: "mediana L* do recorte da ave < 30"
+    ajustes: {Exposure2012: +0.90, Shadows2012: +100, Highlights2012: -40, LuminanceSmoothing: 15}
+  ave_contra_ceu:      # ave escura contra céu claro
+    quando: "mediana L* fora da caixa > 70 e da ave < 45"
+    ajustes: {Exposure2012: +0.60, Highlights2012: -90, Shadows2012: +100, Whites2012: +10}
+  retrato:             # ave grande no quadro, pousada
+    quando: "caixa da ave > 25% da área"
+    ajustes: {PostCropVignetteAmount: -10, Texture: +10}
+  voo:
+    quando: "ave sem poleiro visível e fundo de céu uniforme"
+    ajustes: {Highlights2012: -70, Texture: +5}
+    recorte: "espaço maior na direção do voo"
+  iso_alto:            # muito ruído
+    quando: "ISO >= 6400"
+    ajustes: {LuminanceSmoothing: 25, ColorNoiseReduction: 35, Sharpness: 30}
+    nota: "A redução de ruído por IA da Adobe não é ligável por .xmp."
+  paisagem:
+    quando: "sem ave detectada e marcada P na revisão"
+    ajustes: {Highlights2012: -60, Shadows2012: +60, Texture: +15, Clarity2012: +10, Vibrance: +10, PostCropVignetteAmount: -5}
+    recorte: "corrigir horizonte; sem recorte apertado"
+# Perfis se combinam: base → perfil de luz (escura/contra céu) → perfil de enquadramento → iso_alto.
+
+curvas:
+  "S suave": [[0,0],[64,58],[128,128],[192,198],[255,255]]
+
+# Corte: nunca cortar a ave, ave no centro, cortar pouco, incluir as vizinhas.
+recorte:
+  proporcao: "a da câmera"
+  nunca_cortar_ave: true
+  posicao: centro
+  folga_em_volta_do_assunto: 3.0    # o corte tem ao menos 3 vezes a maior medida do grupo de aves
+  margem_minima: 0.12               # de cada lado, em fração do corte
+  megapixels_minimos: 10.5          # corta pouco
+  piso_para_centralizar: 0.45       # ave longe do centro: o corte pode chegar a 45% da largura para centralizar
+  vizinhas_confianca: 0.35          # detector: aves próximas entram no corte, mesmo desfocadas
+  vizinhas_alcance: 0.8             # "perto" = até 0,8 do tamanho da ave principal
+  pessoas_e_animais: "são o assunto; mantêm boa parte do cenário"
+  paisagem:
+    area_minima_mantida: 0.85
+    endireitar_horizonte: true
+
+luz:
+  alvo_brilho_assunto: 0.42         # mediana do assunto (0 preto, 1 branco)
+  max_fracao_estourada_assunto: 0.005
+  quadro_mediana_max: 0.58
+  quadro_claros_max: 0.12      # fração da foto acima de 0,85
+  # ave escura contra fundo claro pode clarear o fundo (high key), sem estourar a ave
+  high_key_assunto_abaixo: 0.30
+  high_key_fundo_acima: 0.55
+
+ruido:
+  # redução por IA só a partir de ISO 1600, com pouca força
+  ia_por_iso: [[1600, 0], [4000, 20], [8000, 30], [999999, 40]]   # [ISO até, força]
+  reducao_comum_de_luminancia: 0
+
+exportacao_lightcraft:
+  cli: "lightcraft-cli"              # caminho do programa; a variável ESTUDIO_LIGHTCRAFT tem prioridade
+  modelos_de_ruido: ""               # pasta do modelo RawNIND (opcional, GPL-3); vazio = a padrão do LightCraft
+  qualidade_jpeg: 95

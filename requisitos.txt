@@ -1,0 +1,11 @@
+rawpy
+exifread
+pillow
+numpy
+opencv-python-headless
+pyyaml
+fastapi
+uvicorn
+torch
+open_clip_torch
+transformers>=4.57,<5

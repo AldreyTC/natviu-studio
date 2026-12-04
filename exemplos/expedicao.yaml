@@ -1,0 +1,31 @@
+# Ficha de uma expedição (EXEMPLO FICTÍCIO). Copie, mude os caminhos e o roteiro.
+expedicao: Brasil_Exemplo_2030-01
+titulo: "Saída de exemplo"
+pais: Brasil
+estado: Exemplo              # usado nos nomes de pasta e de arquivo
+sigla_estado: SP             # para filtrar a lista de espécies
+regiao_ebird: BR-SP
+inicio: 2030-01-10
+fim: 2030-01-11
+
+destino: "/caminho/para/Expedicoes/Brasil_Exemplo_2030-01"
+lista_especies: "/caminho/para/especies.json"
+# JSON: [{"code": "...", "pt": "...", "en": "...", "sci": "...", "order": "...", "family": "...", "states": ["SP"]}]
+
+origens:
+  fotos: ["/caminho/para/o/cartao"]
+  videos_camera: []
+  celular: []
+ignorar: []
+
+roteiro:
+  - data: 2030-01-10
+    tipo: campo
+    pasta: Parque-Exemplo
+    trechos:
+      - {desde: "00:00", local: "Parque-Exemplo", hotspot: ""}
+  - data: 2030-01-11
+    tipo: campo
+    pasta: Lagoa-Exemplo
+    trechos:
+      - {desde: "00:00", local: "Lagoa-Exemplo", hotspot: ""}

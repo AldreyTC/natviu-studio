@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+# dados pessoais e arquivos grandes nunca entram no repositório
+_estudio/
+*.csv
+*.xmp
+*.ARW
+*.arw
+*.jpg
+*.JPG
+*.pt
+*.safetensors
+*.onnx
+MyEBirdData*
+ebird_listas/
+fichas/
