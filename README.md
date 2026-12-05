@@ -5,11 +5,11 @@ organise folders, suggest the species, rate, batch-edit, export JPEGs, build che
 you publish. For Mac and Windows, with the interface in your web browser. Your photos never leave
 your computer.
 
-> **Status: under construction (phase 1 done, phase 2 next). Not ready for everyday use yet.**
-> There is no installer. The browser interface has its first two screens, Organise and Library
-> (`python -m studio serve`). The engine accepts Sony
-> (`.ARW`), Canon (`.CR2`, `.CR3`) and Nikon (`.NEF`) RAW files, but only Sony has been tested with
-> real photos. Nothing has been tested on Windows. See the [roadmap](ROADMAP.md).
+> **Status: under construction (phases 1 and 2 built; phase 3 next). Not ready for everyday use yet.**
+> There is no installer. The browser interface has three screens: Organise, Library and Identify
+> (`python -m studio serve`). The engine accepts Sony (`.ARW`), Canon (`.CR2`, `.CR3`) and Nikon
+> (`.NEF`) RAW files; Sony was tested with real photos, Canon and Nikon with sample files. Nothing
+> has been tested on Windows. See the [roadmap](ROADMAP.md).
 
 Project page: <https://aldreytc.github.io/natviu-studio/> (English) · <https://aldreytc.github.io/natviu-studio/pt/> (Português)
 
@@ -18,7 +18,7 @@ Project page: <https://aldreytc.github.io/natviu-studio/> (English) · <https://
 | Step | What happens |
 |---|---|
 | **Organise** | Reads the card, proposes a folder plan by country › state › place › date (from your itinerary or your eBird checklists), moves only after your OK, and can undo everything |
-| **Identify** | Finds the bird in each frame, groups bursts, and suggests the species only among those on your eBird checklist for that time and place |
+| **Identify** | Finds the bird in each frame, groups bursts, and suggests the species. The species on your eBird checklists of that day weigh more |
 | **Rate** | Stars by sharpness, eye in focus, whole bird and bird size. You fix only the exceptions |
 | **Develop** | Automatic exposure measured on the bird, a crop that never cuts the bird, AI noise reduction from ISO 1600 |
 | **Export** | JPEGs sized for WikiAves (up to 8 MB), eBird or your own use |

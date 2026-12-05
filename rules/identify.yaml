@@ -1,0 +1,16 @@
+# Species suggestion (BioCLIP). The model looks at every species of the country first; then the
+# species on the user's eBird checklists of that day weigh more. The checklists are a reference,
+# not a filter: a species missing from them can still be suggested if the model is sure of it.
+
+# How much more a species on the day's checklists weighs (any checklist of the day, at any time:
+# people often create the checklist later).
+checklist_weight: 20
+
+# Confidence of the top suggestion for the scene
+likely: 0.5        # at or above: likely
+possible: 0.3      # at or above: possible; below: no ID
+
+# The file name takes the suggested species only when the day has eBird checklists, the species is
+# on them and the confidence is at least "possible". Otherwise: species pending, until the user
+# confirms it.
+name_needs_checklist: true

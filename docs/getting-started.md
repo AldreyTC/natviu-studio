@@ -33,6 +33,12 @@ The browser opens at `http://127.0.0.1:8765/`. The server only listens on this c
   give stars, `0` clears, `X` rejects, arrows move between photos. Stars, rejects, species and
   "landscape" are saved in the day's work folder (`review.json`, `species.json`, `subject.json`);
   RAW files and `.xmp` files are never touched.
+- **Identify:** pick a day and press "Identify and rate this day". Studio finds the birds, groups the
+  bursts, suggests the species and gives stars. The first run downloads the models and the species
+  names of the country. Each scene shows the suggestion, whether it is on your eBird checklists of
+  that day, other options and the name the edited photo will get. Confirm, pick another option or
+  type a species. "Write stars and species to the .xmp" writes only new `.xmp` files or ones Studio
+  wrote before; yours are never changed.
 
 The interface saves the expedition sheet in `<data>/expeditions/`. The steps below do the same from
 the command line.
@@ -70,7 +76,7 @@ To put everything back, pass the log that was written:
 .venv/bin/python -m studio undo ~/NatviuStudio/organize_log_<date-time>.csv
 ```
 
-## 5. Process a day (command line, phase 2 and later)
+## 5. Process a day (command line)
 
 ```bash
 .venv/bin/python -m studio ebird-import my-trip.yaml MyEBirdData.csv
@@ -85,7 +91,7 @@ To put everything back, pass the log that was written:
 ```
 
 ```bash
-.venv/bin/python -m studio rate my-trip.yaml --day 2030-01-10
+.venv/bin/python -m studio rate my-trip.yaml --day 2030-01-10 --write
 ```
 
 ```bash
@@ -100,5 +106,6 @@ Export needs `subject.json` and `species.json` in the day's work folder (see `st
 The Library writes `species.json` and marks landscapes in `subject.json`; the bird boxes come from
 triage.
 
-The species list for identification (`species_list` in the sheet) is not bundled yet; see
-[decisions](decisions.md).
+Identification needs the country: Studio takes it from your eBird checklists or from the country
+name. If it does not know the name, type the two-letter code (for example `BR`) as the country, or
+add `country_code: BR` to the sheet.

@@ -26,7 +26,7 @@ def run(sheet_path: str, csv_path: str) -> int:
         if not (start <= r["Date"] <= end) or (region and r["State/Province"] != region):
             continue
         c = lists[r["Date"]].setdefault(r["Submission ID"], dict(
-            subId=r["Submission ID"], time=hour24(r["Time"]), locId=r["Location ID"], place=r["Location"],
+            subId=r["Submission ID"], region=r["State/Province"], time=hour24(r["Time"]), locId=r["Location ID"], place=r["Location"],
             lat=float(r["Latitude"]), lon=float(r["Longitude"]), protocol=r["Protocol"],
             duration_min=r["Duration (Min)"], species=[]))
         c["species"].append(dict(sci=r["Scientific Name"], name=r["Common Name"], count=r["Count"],

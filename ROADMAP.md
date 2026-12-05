@@ -7,7 +7,7 @@ project.
 |---|---|---|
 | 0 | Foundation and risk tests | **Done** (2026-12-04) |
 | 1 | Engine, Organise and Library | **Done** (2026-12-04) |
-| 2 | Identify and rate | Planned |
+| 2 | Identify and rate | **Built, in test** (2026-12-05) |
 | 3 | Develop and export JPEGs | Planned |
 | 3b | Review from a tablet or phone | Planned |
 | 4 | eBird checklists | Planned |
@@ -24,7 +24,8 @@ project.
 
 ## Phase 1 · Engine, Organise and Library — done
 
-- [x] Accept Sony, Canon and Nikon RAW files (Canon and Nikon not yet tested with real files).
+- [x] Accept Sony, Canon and Nikon RAW files. Canon (`.CR2`, `.CR3`) and Nikon (`.NEF`) checked on
+      2026-12-05 with one sample file each from raw.pixls.us: date, camera and preview are read.
 - [x] Build the itinerary from the eBird export between a start and an end date.
 - [x] Engine that opens the interface in the browser (dark theme), in English and Portuguese.
 - [x] Organise: choose the card folder, type or import the itinerary, show the source → destination
@@ -34,19 +35,31 @@ project.
 - **Done when:** a card folder becomes an organised expedition, and undo puts everything back.
   Checked on 2026-12-04 with 20 Sony test photos: organised through the interface, rated in the
   Library, then put back with Undo.
-- Still open: Canon and Nikon with real files; anything on Windows (including the folder chooser).
+- Still open: anything on Windows (including the folder chooser); the Nikon lens name is not read.
 
-## Phase 2 · Identify and rate
+## Phase 2 · Identify and rate — built, in test
 
-- Find the birds, group them into scenes and bursts.
-- Suggest species only among those on the user's eBird checklist for that time and place. With no
-  checklist: species pending.
-- Local copy of the species names, so it works offline.
-- Batch stars by sharpness, eye in focus, whole bird and bird size.
-- Confirm, change, rename files.
+- [x] Find the birds (YOLOv8m), group them into scenes and bursts (a gap over 10 s starts a new scene).
+- [x] Suggest the species with BioCLIP among all the species of the country. The species on the
+      user's eBird checklists of that day weigh more (any checklist of the day, at any time). The
+      checklists are a reference, not a filter. With no checklist: the name stays "species pending"
+      until the user confirms.
+- [x] Local copy of the species names (Natviu API, eBird taxonomy), so it works offline after the
+      first download. Names follow the interface language.
+- [x] Batch stars from four measures: sharpest spot on the bird (stands in for "eye in focus"),
+      sharpness, bird size and whole bird. 4★ for the best of each burst, 5★ for the best of each
+      species at each place of the day.
+- [x] Identify screen: confirm, pick another option, type another species, accept all suggestions,
+      see the name the edited photo will get, write stars and species to the `.xmp`.
 - **Done when:** a full day comes out named and rated, and the user only fixes the exceptions.
+  Checked on 2026-12-05 with the 20 Sony test photos and a test checklist: the checklist moved one
+  suggestion to the right species (a teal), confirm and change worked, the `.xmp` files were written,
+  and a `.xmp` made by the user stayed unchanged.
+- Still open: a real full day (hundreds of photos); measuring the automatic stars against the
+  photographer's own picks; an eye detector.
 - Known limit: without visual AI, stars are less accurate. In the pilot, sharpness alone matched 64%
   of the photographer's picks.
+- The RAW files keep their names. "Rename" means the name the edited JPEG gets in phase 3, shown here.
 
 ## Phase 3 · Develop and export JPEGs
 

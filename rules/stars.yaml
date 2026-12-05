@@ -17,9 +17,22 @@ automatic:
   no_bird_alone: 1
   no_bird_in_burst: 2           # when in doubt, 2 rather than 1
   min_sharpness: 50             # below this, only SUGGEST rejecting; never rejects on its own
-  max_candidates_per_scene: all
   max_4_stars_per_scene: 3
-  suggest_5_per_scene: 1
+
+# Batch stars for photos with a bird (rate.py). Each photo gets a quality score from four measures,
+# each divided by the day's 90th percentile so that days with different light compare fairly.
+quality_weights:
+  focus_peak: 0.40      # sharpest spot on the bird (stands in for "eye in focus")
+  sharpness: 0.25       # the whole bird
+  bird_size: 0.20       # how much of the frame the bird fills
+  whole_bird: 0.15      # the bird is not cut by the edge of the frame
+
+burst:
+  best: 4                       # the best photo of each scene (burst)
+  close_to_best: 0.92           # also 4★ if this close to the best (up to max_4_stars_per_scene)
+  usable: 0.75                  # 3★ from here; below it, 2★
+best_of_species_and_place: 5    # the best photo of each species at each place of the day
+                                # (every bird photographed gets one, even a poor photo)
 
 xmp:
   creator_tool: "Natviu Studio"

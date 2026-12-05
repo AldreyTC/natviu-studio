@@ -19,6 +19,13 @@ older one.
 | — | Species names | The same base as Natviu's Auvis app (eBird taxonomy with names in 9 languages). If something is missing, add an endpoint for Studio to the Natviu API |
 | — | Commit e-mail | `contato@natviu.org` |
 
+## 2026-12-05
+
+| # | Topic | Decision |
+|---|---|---|
+| D7 | Species suggestion | The model looks at all the species of the country first; then the species on the user's eBird checklists of that day weigh more, at any time of the day (the checklist is often created later). The checklists are a reference, not a filter. With no checklist on the day, the name stays "species pending" until the user confirms |
+| D8 | "Rename" in phase 2 | The RAW never changes name. Studio shows the name the edited JPEG will get; the file is named in phase 3 |
+
 ### Notes
 
 - **Species names.** The Natviu API already returns a country's species list with local names

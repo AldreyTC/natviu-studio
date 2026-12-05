@@ -13,7 +13,6 @@ Two screens in phase 1:
 import csv
 import io
 import json
-import os
 import re
 import subprocess
 import sys
@@ -25,21 +24,19 @@ from pathlib import Path
 
 import yaml
 from fastapi import Body, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 
 from .. import i18n
-from ..formats import RAW, exif_cr3
 from ..i18n import _
+from ..library import day_files, day_folders, exif
 from ..organize import clean, describe, segment_at
 from ..paths import DATA, WORK
+from ..species import translate
 
 STATIC = Path(__file__).resolve().parent / "static"
 EXPEDITIONS = DATA / "expeditions"
-PHOTO_EXT = set(RAW) | {".jpg", ".jpeg"}
-DAY_FOLDER = re.compile(r"_(\d{4}-\d{2}-\d{2})$")
-SUBFOLDER = re.compile(r"RAW(-\d+)?|JPG")
 
 app = FastAPI(title="Natviu Studio", docs_url=None, redoc_url=None, openapi_url=None)
 PORT = 8765
@@ -107,7 +104,7 @@ def plain(x):
 
 # ---------- one long task at a time (reading the card, moving files) ----------
 
-JOB = {"kind": "", "running": False, "done": 0, "total": 0, "error": "", "result": None}
+JOB = {"kind": "", "stage": "", "running": False, "done": 0, "total": 0, "error": "", "result": None}
 _job_lock = threading.Lock()
 
 
@@ -115,10 +112,12 @@ def start_job(kind: str, work) -> dict:
     with _job_lock:
         if JOB["running"]:
             raise HTTPException(409, _("Another task is still running. Wait for it to finish."))
-        JOB.update(kind=kind, running=True, done=0, total=0, error="", result=None)
+        JOB.update(kind=kind, stage="", running=True, done=0, total=0, error="", result=None)
 
-    def progress(done, total):
+    def progress(done, total, stage=None):
         JOB["done"], JOB["total"] = done, total
+        if stage is not None:
+            JOB["stage"] = stage
 
     def target():
         try:
@@ -238,11 +237,10 @@ def save_expedition(body: dict = Body(...)):
     sheet.update(
         expedition=name, title=body.get("title") or old.get("title") or name,
         country=body["country"].strip(), state=body["state"].strip(),
-        state_code=body.get("state_code", old.get("state_code", "")),
+        country_code=old.get("country_code", ""),
         ebird_region=body.get("ebird_region") or old.get("ebird_region", ""),
         start=start, end=end, clock_offset_seconds=int(body.get("clock_offset_seconds") or 0),
         destination=str(Path(body["parent"]) / name),
-        species_list=old.get("species_list", ""),
         sources=dict(photos=photos, camera_videos=old.get("sources", {}).get("camera_videos", []),
                      phone=old.get("sources", {}).get("phone", [])),
         ignore=old.get("ignore", []), itinerary=itinerary, ebird_csv=body.get("ebird_csv") or old.get("ebird_csv", ""))
@@ -377,75 +375,6 @@ def undo(body: dict = Body(...)):
 
 # ---------- Library ----------
 
-def photo_key(p: Path) -> str:
-    """Same name rule as the other steps (triage.key): RAW-2/ATC1.ARW is 'ATC1-2'."""
-    m = re.fullmatch(r"RAW-(\d+)", p.parent.name)
-    return p.stem + (f"-{m.group(1)}" if m else "")
-
-
-def day_folders(sheet: dict) -> dict:
-    dest = Path(sheet["destination"])
-    days = {}
-    if dest.is_dir():
-        for d in sorted(dest.iterdir()):
-            m = DAY_FOLDER.search(d.name)
-            if d.is_dir() and m and not d.name.startswith(("_", ".")):
-                days.setdefault(m.group(1), []).append(d)
-    return days
-
-
-def day_files(sheet: dict, day: str) -> dict:
-    """{key: path} of the photos of one day (RAW first; a JPEG with a RAW of the same name is skipped)."""
-    files = {}
-    for folder in day_folders(sheet).get(day, []):
-        for sub in sorted(folder.iterdir()):
-            if not (sub.is_dir() and SUBFOLDER.fullmatch(sub.name)):
-                continue
-            for p in sorted(sub.iterdir()):
-                if p.suffix.lower() in PHOTO_EXT and not p.name.startswith("."):
-                    k = photo_key(p)
-                    if k not in files or (files[k].suffix.lower() in (".jpg", ".jpeg") and p.suffix.lower() in RAW):
-                        files[k] = p
-    return files
-
-
-_exif_cache: dict = {}
-
-
-def exif(p: Path) -> dict:
-    """A few EXIF fields, read once per file (read-only)."""
-    st = p.stat()
-    hit = _exif_cache.get(str(p))
-    if hit and hit[0] == st.st_mtime:
-        return hit[1]
-    try:
-        if p.suffix.lower() == ".cr3":
-            t = exif_cr3(p)
-        else:
-            import exifread
-            with open(p, "rb") as f:
-                t = exifread.process_file(f, details=False)
-    except Exception:
-        t = {}
-    g = lambda *ks: next((str(t[k]) for k in ks if k in t), "")
-    info = dict(datetime=g("EXIF DateTimeOriginal", "Image DateTime"),
-                model=g("Image Model"), make=g("Image Make"), lens=g("EXIF LensModel"),
-                focal=g("EXIF FocalLength"), fnumber=g("EXIF FNumber"), exposure=g("EXIF ExposureTime"),
-                iso=g("EXIF ISOSpeedRatings", "EXIF PhotographicSensitivity"))
-    try:
-        info["datetime"] = datetime.strptime(info["datetime"][:19], "%Y:%m:%d %H:%M:%S").isoformat()
-    except ValueError:
-        info["datetime"] = ""
-    if info["fnumber"] and "/" in info["fnumber"]:
-        a, b = info["fnumber"].split("/")
-        info["fnumber"] = f"{float(a) / float(b):.1f}".rstrip("0").rstrip(".")
-    if info["focal"] and "/" in info["focal"]:
-        a, b = info["focal"].split("/")
-        info["focal"] = f"{float(a) / float(b):.0f}"
-    _exif_cache[str(p)] = (st.st_mtime, info)
-    return info
-
-
 def xmp_stars(p: Path) -> str:
     for ext in (".xmp", ".XMP"):
         x = p.with_suffix(ext)
@@ -482,6 +411,8 @@ def library_day(day: str):
     species = read_json(work / "species.json", {})
     subject = read_json(work / "subject.json", {})
     auto = read_json(work / "ratings.json", {})
+    ids = read_json(work / "ids.json", {})
+    cc, lang = ids.get("country", ""), i18n.language()
     by_dest = {r["destination"]: r for r in plan_rows() if r["action"] == "move"}
     itinerary = {str(d["date"]): d for d in sheet.get("itinerary", [])}
     photos = []
@@ -494,17 +425,23 @@ def library_day(day: str):
         rv = review.get(k, {})
         if "stars" in rv:
             stars, origin = rv["stars"], "you"
-        elif p.name in auto:
-            stars, origin = auto[p.name]["stars"], "automatic"
+        elif k + p.suffix in auto:
+            stars, origin = auto[k + p.suffix]["stars"], "automatic"
         else:
             x = xmp_stars(p)
             stars, origin = (int(x), "xmp") if x not in ("", "-1") else (None, "")
         photos.append(dict(key=k, name=p.name, folder=p.parent.parent.name, time=when[11:19] if when else "",
                            datetime=when, place=place, stars=stars, origin=origin,
                            rejected=bool(rv.get("rejected")), landscape=subject.get(k, {}).get("kind") == "landscape",
-                           species=species.get(k, "")))
+                           species=translate(species.get(k, ""), cc, lang), suggested=suggestion(ids, k)))
     photos.sort(key=lambda x: (x["datetime"] or "9", x["key"]))
     return {"day": day, "photos": photos}
+
+
+def suggestion(ids: dict, key: str) -> str:
+    """The model's suggestion for a photo (empty when it has no idea)."""
+    sc = ids.get("scenes", {}).get(str(ids.get("photos", {}).get(key, "")))
+    return translate(sc["top"][0]["sci"], ids.get("country", ""), i18n.language()) if sc and sc["confidence"] != "no_id" else ""
 
 
 def _find(day: str, key: str) -> Path:
@@ -597,6 +534,167 @@ def mark(day: str, key: str, body: dict = Body(...)):
             sp.pop(key, None)
         (work / "species.json").write_text(json.dumps(sp, ensure_ascii=False, indent=1), encoding="utf-8")
     return {"ok": True}
+
+
+# ---------- Identify: find the birds, suggest the species, batch stars ----------
+
+def _day(day: str) -> str:
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise HTTPException(400)
+    return day
+
+
+def export_name(species: str, place: str, key: str, day: str) -> str:
+    """The name the edited JPEG will get (rules/names.yaml). The RAW keeps its name."""
+    from ..export import localized, tidy
+    import yaml as _yaml
+    from ..paths import RULES
+    names = _yaml.safe_load(open(RULES / "names.yaml", encoding="utf-8"))
+    sp = species or localized(names["species"]["unconfirmed"])
+    return f"{tidy(sp)}_{tidy(place or '')}_{key}_{day[8:10]}{day[5:7]}{day[2:4]}.jpg"
+
+
+@app.post("/api/identify/{day}")
+def identify_day(day: str):
+    """Finds the birds, suggests the species and gives the batch stars (one task, in the background)."""
+    sheet = need_sheet()
+    _day(day)
+    if not day_files(sheet, day):
+        raise HTTPException(400, _("No photo in the folders of {day}.", day=day))
+
+    def work(progress):
+        from ..identify import make as identify
+        from ..rate import make as rate
+        from ..triage import make as triage
+        triage(sheet, day, lambda d, t: progress(d, t, "birds"))
+        progress(0, 0, "species")
+        identify(sheet, day, lambda d, t: progress(d, t, "species"))
+        progress(0, 0, "stars")
+        return {"stars": rate(sheet, day)}
+
+    return start_job("identify", work)
+
+
+@app.get("/api/identify/{day}")
+def identify_view(day: str):
+    sheet = need_sheet()
+    work = Path(sheet["destination"]) / WORK / _day(day)
+    lang = i18n.language()
+    from ..identify import day_checklists
+    lists = day_checklists(day)
+    base = dict(day=day, checklists=len(lists),
+                checklist_species=len({e["sci"] for c in lists for e in c.get("species", [])}),
+                photos=len(day_files(sheet, day)))
+    if not (work / "triage.csv").exists() or not (work / "ids.json").exists():
+        return dict(base, ran=False)
+    tri = list(csv.DictReader(open(work / "triage.csv", encoding="utf-8")))
+    ids = read_json(work / "ids.json", {})
+    auto = read_json(work / "ratings.json", {})
+    review = read_json(work / "review.json", {"photos": {}}).get("photos", {})
+    cc = ids.get("country", "")
+    confirmed = {k: translate(v, cc, lang) for k, v in read_json(work / "species.json", {}).items()}
+    scenes = OrderedDict()
+    for r in tri:
+        k = Path(r["file"]).stem
+        sc = scenes.setdefault(r["scene"], dict(scene=r["scene"], time=r["datetime"][11:19], place=r["place"],
+                                                keys=[], birds=[]))
+        sc["keys"].append(k)
+        if r["bird"] == "yes":
+            sc["birds"].append(k)
+    stars_of = lambda k, f: review.get(k, {}).get("stars", auto.get(f, {}).get("stars"))
+    files = {Path(r["file"]).stem: r["file"] for r in tri}
+    out, counts = [], Counter()
+    for sc in scenes.values():
+        info = ids.get("scenes", {}).get(sc["scene"])
+        best = max(sc["birds"] or sc["keys"], key=lambda k: (stars_of(k, files[k]) or 0, auto.get(files[k], {}).get("score") or 0))
+        names = {confirmed.get(k, "") for k in (sc["birds"] or sc["keys"])}
+        mine = names.pop() if len(names) == 1 else ""
+        top = [dict(name=translate(t["sci"], cc, lang), sci=t["sci"], p=t["p"], on_list=t["on_list"]) for t in (info or {}).get("top", [])]
+        current = mine or (top[0]["name"] if info and info["namable"] else "")
+        status = "confirmed" if mine else ("suggested" if current else ("no_bird" if not sc["birds"] else "pending"))
+        counts[status] += 1
+        out.append(dict(sc, best=best, top=top, confidence=(info or {}).get("confidence", ""),
+                        namable=bool(info and info["namable"]), confirmed=mine, mixed=len(names) > 0,
+                        current=current, status=status, file_name=export_name(current, sc["place"], best, day),
+                        stars={k: stars_of(k, files[k]) for k in sc["keys"]}))
+    species = OrderedDict()
+    for sc in out:
+        if sc["current"]:
+            g = species.setdefault(sc["current"], dict(name=sc["current"], scenes=0, photos=0, best=sc["best"],
+                                                       confirmed=True, on_list=False))
+            g["scenes"] += 1
+            g["photos"] += len(sc["birds"])
+            g["confirmed"] &= sc["status"] == "confirmed"
+            g["on_list"] |= bool(sc["top"] and sc["top"][0]["name"] == sc["current"] and sc["top"][0]["on_list"])
+            if (sc["stars"].get(sc["best"]) or 0) > (sc["stars"].get(g["best"]) or 0):
+                g["best"] = sc["best"]
+    all_stars = Counter()
+    for k, f in files.items():
+        v = review.get(k, {}).get("stars", auto.get(f, {}).get("stars"))
+        all_stars["none" if v is None else str(v)] += 1
+    return dict(base, ran=True, country=ids.get("country", ""), scenes=out,
+                species=sorted(species.values(), key=lambda g: g["name"]),
+                counts=dict(counts), stars=dict(all_stars), with_bird=sum(len(s["birds"]) for s in out))
+
+
+@app.post("/api/identify/{day}/confirm")
+def confirm_species(day: str, body: dict = Body(...)):
+    """Confirms or changes the species of scenes. {scene, species} or {accept_suggestions: true}."""
+    sheet = need_sheet()
+    work = Path(sheet["destination"]) / WORK / _day(day)
+    view = identify_view(day)
+    if not view.get("ran"):
+        raise HTTPException(400, _("Identify the day first."))
+    sp = read_json(work / "species.json", {})
+    if body.get("accept_suggestions"):
+        targets = [(s, s["current"]) for s in view["scenes"] if s["status"] == "suggested"]
+    else:
+        s = next((x for x in view["scenes"] if x["scene"] == str(body.get("scene"))), None)
+        if not s:
+            raise HTTPException(404, _("Scene not found."))
+        targets = [(s, str(body.get("species") or "").strip())]
+    for s, name in targets:
+        for k in s["birds"] or s["keys"]:
+            if name:
+                sp[k] = name
+            else:
+                sp.pop(k, None)
+    (work / "species.json").write_text(json.dumps(sp, ensure_ascii=False, indent=1), encoding="utf-8")
+    from ..rate import make as rate
+    rate(sheet, day)            # the 5★ go to the best photo of each species: recount
+    return {"changed": len(targets)}
+
+
+@app.post("/api/identify/{day}/xmp")
+def write_day_xmp(day: str):
+    sheet = need_sheet()
+    _day(day)
+
+    def work(progress):
+        from ..rate import write_xmp
+        return write_xmp(sheet, day, progress)
+
+    return start_job("xmp", work)
+
+
+@app.get("/api/species")
+def species_names():
+    """Names of the country's species, for the field where the user changes the species."""
+    sheet = need_sheet()
+    from ..species import country_code, load
+    folder = DATA / "ebird_checklists"
+    regions = [c.get("region", "") for f in (sorted(folder.glob("*.json"))[:1] if folder.is_dir() else [])
+               for c in read_json(f, {}).get("checklists", [])]
+    cc = country_code(sheet, regions)
+    if not cc:
+        return {"names": []}
+    try:
+        lst = load(cc, i18n.language())
+    except RuntimeError:
+        return {"names": []}
+    lang = i18n.language()
+    from ..species import display
+    return {"names": [dict(name=display(e, lang), sci=e["sci"]) for e in lst]}
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

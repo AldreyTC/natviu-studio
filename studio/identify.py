@@ -1,13 +1,11 @@
 from __future__ import annotations
-"""Step 4: suggests the species with BioCLIP, only among the species on the user's eBird checklists.
+"""Step 4: suggests the species of each scene with BioCLIP.
 
-The region's species list comes from the file named in `species_list` in the expedition sheet:
-JSON [{"code", "sci", "en", "name", "order", "family", "states"}] ("name" = local name, optional;
-"states" optional). The day's checklists come from `ebird-import`. With no checklist covering the
-photo, the suggestion is only a guess among the state's species.
-Per scene: average of the crops' probabilities. Confidence: ≥0.5 likely; 0.3–0.5 possible;
-< 0.3 no ID. The species is SUGGESTED, never asserted (the user confirms it in review).
-Writes ids_photos.csv and ids_scenes.csv to <destination>/_studio/<day>/.
+The model first looks at every species of the country (local copy, species.py). Then the species on
+the user's eBird checklists of that day weigh more (rules/identify.yaml): the checklists are a
+reference, not a filter. Per scene: average of its crops. The species is SUGGESTED; the user
+confirms it. Without a checklist for the day, the file name says "species pending".
+Writes <destination>/_studio/<day>/ids.json.
 """
 import csv
 import json
@@ -18,8 +16,8 @@ import numpy as np
 import yaml
 
 from .i18n import _, language
-from .organize import clean
-from .paths import DATA, WORK
+from .paths import DATA, RULES, WORK
+from .species import country_code, display, load
 
 TEMPLATES = ["a photo of {sci}.",
              "a photo of Animalia Chordata Aves {order} {family} {sci} with common name {en}."]
@@ -29,39 +27,82 @@ EXCLUDE = {"emu1", "empgoo", "cangoo", "mutswa", "rudshe", "comshe", "recpoc", "
            "rewbul", "eursta", "eurrob1", "zebfin2", "eaywag1", "eurgol", "gragoo", "blkswa", "brnpel"}
 
 
-def label(p):
-    return "likely" if p >= 0.5 else "possible" if p >= 0.3 else "no_id"
+def day_checklists(day: str) -> list:
+    f = DATA / "ebird_checklists" / f"{day}.json"
+    if not f.exists():
+        return []
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))["checklists"]
+    except (ValueError, KeyError):
+        return []
 
 
-def run(sheet_path: str, day: str) -> int:
-    import open_clip
+def confidence(p: float, rules: dict) -> str:
+    return "likely" if p >= rules["likely"] else "possible" if p >= rules["possible"] else "no_id"
+
+
+_MODEL = None
+
+
+def model():
+    global _MODEL
+    if _MODEL is None:
+        import open_clip
+        import torch
+        torch.set_num_threads(4)
+        m, _unused, prep = open_clip.create_model_and_transforms("hf-hub:imageomics/bioclip")
+        m.eval()
+        _MODEL = m, prep, open_clip.get_tokenizer("hf-hub:imageomics/bioclip")
+    return _MODEL
+
+
+def text_vectors(cc: str, species: list) -> np.ndarray:
+    """One vector per species (cached per country: they do not depend on the photos)."""
     import torch
-    from PIL import Image
-    sheet = yaml.safe_load(open(sheet_path, encoding="utf-8"))
-    state_code = sheet.get("state_code", "")
-    out = Path(sheet["destination"]) / WORK / day
-    lines = [r for r in csv.DictReader(open(out / "triage.csv", encoding="utf-8")) if r["crop"]]
-    if not lines:
-        print(_("No crops."))
-        return 1
-    # itinerary place -> eBird hotspot
-    hotspot = {clean(s["place"]): s["hotspot"] for d in sheet["itinerary"] for s in d["segments"] if s.get("hotspot")}
-
-    species = [e for e in json.loads(Path(sheet["species_list"]).expanduser().read_text(encoding="utf-8"))
-               if e["code"] not in EXCLUDE and (not e.get("states") or state_code in e["states"])]
-    print(_("{n} species in the state; {c} crops. Loading BioCLIP…", n=len(species), c=len(lines)), flush=True)
-    torch.set_num_threads(4)
-    model, _unused, prep = open_clip.create_model_and_transforms("hf-hub:imageomics/bioclip")
-    tok = open_clip.get_tokenizer("hf-hub:imageomics/bioclip")
-    model.eval()
+    f = DATA / "species" / f"{cc}_bioclip.npz"
+    codes = [e["code"] for e in species]
+    if f.exists():
+        z = np.load(f, allow_pickle=False)
+        if list(z["codes"]) == codes:
+            return z["v"]
+    m, _prep, tok = model()
     with torch.no_grad():
         vts = []
         for t in TEMPLATES:
             texts = [t.format(**e) for e in species]
-            v = torch.cat([model.encode_text(tok(texts[i:i + 128])) for i in range(0, len(texts), 128)])
+            v = torch.cat([m.encode_text(tok(texts[i:i + 128])) for i in range(0, len(texts), 128)])
             vts.append(v / v.norm(dim=-1, keepdim=True))
         vt = sum(vts)
         vt = (vt / vt.norm(dim=-1, keepdim=True)).numpy()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(f, codes=np.array(codes), v=vt)
+    return vt
+
+
+def make(sheet: dict, day: str, progress=None) -> dict:
+    import torch
+    from PIL import Image
+    rules = yaml.safe_load(open(RULES / "identify.yaml", encoding="utf-8"))
+    out = Path(sheet["destination"]) / WORK / day
+    lines = [r for r in csv.DictReader(open(out / "triage.csv", encoding="utf-8")) if r["crop"]]
+    lists = day_checklists(day)
+    cc = country_code(sheet, [c.get("region", "") for c in lists])
+    if not cc:
+        raise ValueError(_("Studio does not know the country's code. Type the country as a two-letter code "
+                           "(for example BR) in Organise."))
+    lang = language()
+    species = [e for e in load(cc, lang) if e["code"] not in EXCLUDE]
+    on_list_sci = {e["sci"] for c in lists for e in c.get("species", [])}
+    on_list = np.array([e["sci"] in on_list_sci for e in species])
+    need_list = rules.get("name_needs_checklist", True)
+    result = dict(day=day, country=cc, checklists=len(lists), checklist_species=len(on_list_sci),
+                  photos={}, scenes={})
+    if not lines:
+        (out / "ids.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+        return result
+
+    vt = text_vectors(cc, species)
+    m, prep, _tok = model()
 
     def square(im):
         w, h = im.size
@@ -73,87 +114,53 @@ def run(sheet_path: str, day: str) -> int:
     vecs = []
     with torch.no_grad():
         for i in range(0, len(lines), 16):
+            if progress:
+                progress(i, len(lines))
             x = torch.stack([prep(square(Image.open(out / r["crop"]).convert("RGB"))) for r in lines[i:i + 16]])
-            v = model.encode_image(x)
+            v = m.encode_image(x)
             vecs.append(v / v.norm(dim=-1, keepdim=True))
-    logits = 100.0 * torch.cat(vecs).numpy() @ vt.T          # (crops, state species)
-
-    def softmax(l, mask=None):
-        if mask is not None:
-            l = np.where(mask[None, :], l, -1e9)
-        e = np.exp(l - l.max(1, keepdims=True))
-        return e / e.sum(1, keepdims=True)
-
-    # The day's eBird checklists (<data>/ebird_checklists/<day>.json), if any
-    day_file = DATA / "ebird_checklists" / f"{day}.json"
-    day_lists = []   # [(locId, {scientific names}, {codes}, time, duration)]
-    if day_file.exists():
-        for c in json.loads(day_file.read_text(encoding="utf-8"))["checklists"]:
-            sci = {e["sci"] for e in c.get("species", [])}
-            codes = set(c["codes"].split(",")) if c.get("codes") else set()
-            day_lists.append((c["locId"], sci, codes, c.get("time", ""), c.get("duration_min", "")))
-        print("  " + _("eBird checklists for the day: {n} checklist(s), {s} species", n=len(day_lists),
-                       s=len(set().union(*[x[1] for x in day_lists] or [set()]))))
-
-    def minutes(h):
-        a, b = h.split(":")[:2]
-        return int(a) * 60 + int(b)
-
-    def checklist_mask(loc, hhmm=""):
-        """The checklist is the reference. First the checklists covering the time (±20 min);
-        otherwise those at the same place; otherwise none."""
-        covering = []
-        if hhmm:
-            m = minutes(hhmm)
-            covering = [x for x in day_lists if x[3] and minutes(x[3]) - 20 <= m <= minutes(x[3]) + int(float(x[4] or 0)) + 20]
-        ls = covering or [x for x in day_lists if x[0] == loc]
-        if not ls:
-            return None
-        sci = set().union(*[x[1] for x in ls])
-        codes = set().union(*[x[2] for x in ls])
-        return np.array([(e["sci"] in sci) or (e["code"] in codes) for e in species])
-    state_p = softmax(logits)
-    local = language() != "en"
-
-    def name(j):
-        e = species[j]
-        n = ((e.get("name") or e.get("pt")) if local else "") or e["en"]
-        return f"{n[:1].upper()}{n[1:]} ({e['sci']})"
+    if progress:
+        progress(len(lines), len(lines))
+    logits = 100.0 * torch.cat(vecs).numpy() @ vt.T          # (crops, species of the country)
+    if lists:
+        logits = logits + np.log(float(rules["checklist_weight"])) * on_list[None, :]
+    e = np.exp(logits - logits.max(1, keepdims=True))
+    prob = e / e.sum(1, keepdims=True)
 
     per_scene = defaultdict(list)
     for i, r in enumerate(lines):
         per_scene[r["scene"]].append(i)
-    scenes_out, photo_source = [], {}
     for sc, idx in per_scene.items():
-        place = lines[idx[0]]["place"]
-        loc = hotspot.get(place)
-        source, p = "state", state_p[idx].mean(0)
-        hhmm = lines[idx[0]]["datetime"][11:16]
-        m = checklist_mask(loc, hhmm) if day_lists else None
-        if m is not None and m.sum() >= 1:
-            mass = float(p[m].sum())          # informative only: how much the model puts on the checklist unrestricted
-            source, p = f"checklist {loc} (state weight {mass:.2f})", softmax(logits[idx], m).mean(0)
+        p = prob[idx].mean(0)
         top = np.argsort(-p)[:5]
-        scenes_out.append([sc, lines[idx[0]]["file"], lines[idx[-1]]["file"], lines[idx[0]]["datetime"][11:19],
-                           len(idx), place, source, label(p[top[0]])]
-                          + [x for j in top for x in (name(j), f"{p[j]:.2f}")])
+        best = top[0]
+        conf = confidence(float(p[best]), rules)
+        namable = conf != "no_id" and (not need_list or (bool(lists) and bool(on_list[best])))
+        result["scenes"][sc] = dict(
+            photos=[Path(lines[i]["file"]).stem for i in idx], confidence=conf, namable=namable,
+            top=[dict(code=species[j]["code"], sci=species[j]["sci"], en=species[j]["en"],
+                      name=species[j].get("name", ""), p=round(float(p[j]), 3), on_list=bool(on_list[j]))
+                 for j in top])
         for i in idx:
-            photo_source[i] = (source, checklist_mask(loc, lines[i]["datetime"][11:16]) if source.startswith("checklist") else None)
+            result["photos"][Path(lines[i]["file"]).stem] = sc
+    (out / "ids.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+    return result
 
-    head5 = [x for k in range(1, 6) for x in (f"sp{k}", f"p{k}")]
-    with open(out / "ids_scenes.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["scene", "first", "last", "time", "n_crops", "place", "source", "confidence"] + head5)
-        w.writerows(sorted(scenes_out, key=lambda x: int(x[0])))
-    with open(out / "ids_photos.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["file", "scene", "source", "confidence"] + head5)
-        for i, r in enumerate(lines):
-            source, m = photo_source[i]
-            p = softmax(logits[i:i + 1], m)[0]
-            top = np.argsort(-p)[:5]
-            w.writerow([r["file"], r["scene"], source, label(p[top[0]])] + [x for j in top for x in (name(j), f"{p[j]:.2f}")])
-    conf = [x[7] for x in scenes_out]
-    print(_("{n} scenes: likely {a}, possible {b}, no ID {c}. Output: {out}", n=len(scenes_out),
-            a=conf.count("likely"), b=conf.count("possible"), c=conf.count("no_id"), out=out))
+
+def run(sheet_path: str, day: str) -> int:
+    sheet = yaml.safe_load(open(sheet_path, encoding="utf-8"))
+    print(_("Loading BioCLIP…"), flush=True)
+    try:
+        r = make(sheet, day)
+    except ValueError as e:
+        print(e)
+        return 1
+    conf = [s["confidence"] for s in r["scenes"].values()]
+    for sc, s in sorted(r["scenes"].items(), key=lambda x: int(x[0])):
+        t = s["top"][0]
+        print(f"  {sc:>4}  {s['photos'][0]:<14} {display(t, language()):<32} {t['p']:.2f}  "
+              + (_("on your checklist") if t["on_list"] else ""))
+    print(_("{n} scenes: likely {a}, possible {b}, no ID {c}. Output: {out}", n=len(conf),
+            a=conf.count("likely"), b=conf.count("possible"), c=conf.count("no_id"),
+            out=Path(sheet["destination"]) / WORK / day / "ids.json"))
     return 0

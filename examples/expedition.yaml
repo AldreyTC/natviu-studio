@@ -3,15 +3,13 @@ expedition: Brasil_Exemplo_2030-01
 title: "Example trip"
 country: Brasil
 state: Exemplo               # used in folder and file names
-state_code: SP               # filters the species list
+country_code: BR             # optional: Studio finds it from the eBird checklists or the country name
 ebird_region: BR-SP
 start: 2030-01-10
 end: 2030-01-11
 clock_offset_seconds: 0      # camera clock correction (phones are not corrected)
 
 destination: "/path/to/Expeditions/Brasil_Exemplo_2030-01"
-species_list: "/path/to/species.json"
-# JSON: [{"code": "...", "sci": "...", "en": "...", "name": "local name", "order": "...", "family": "...", "states": ["SP"]}]
 
 sources:
   photos: ["/path/to/the/card"]

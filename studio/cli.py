@@ -46,16 +46,15 @@ def main() -> None:
     tri = sub.add_parser("triage", help=_("Step 3: automatic triage of one day (reads the RAW files only)"))
     tri.add_argument("sheet")
     tri.add_argument("--day", required=True, help="YYYY-MM-DD")
-    tri.add_argument("--workers", type=int, default=4)
 
     ide = sub.add_parser("identify", help=_("Step 4: suggests the species (BioCLIP) on a day's crops"))
     ide.add_argument("sheet")
     ide.add_argument("--day", required=True, help="YYYY-MM-DD")
 
-    rat = sub.add_parser("rate", help=_("Step 5: gives the stars (--write writes new .xmp files)"))
+    rat = sub.add_parser("rate", help=_("Step 5: batch stars (--write also writes them to the .xmp files)"))
     rat.add_argument("sheet")
     rat.add_argument("--day", required=True)
-    rat.add_argument("--write", action="store_true", help=_("writes .xmp only for RAW files without one"))
+    rat.add_argument("--write", action="store_true", help=_("writes the .xmp; never changes one you made"))
 
     br = sub.add_parser("brighten", help=_("Basic automatic edit ONLY to see better in review (prev_ed/ and crops_ed/)"))
     br.add_argument("sheet")
@@ -92,7 +91,7 @@ def main() -> None:
         sys.exit(run(a.sheet, a.csv))
     if a.step == "triage":
         from .triage import run
-        sys.exit(run(a.sheet, a.day, a.workers))
+        sys.exit(run(a.sheet, a.day))
     if a.step == "identify":
         from .identify import run
         sys.exit(run(a.sheet, a.day))

@@ -6,7 +6,8 @@ const S = {
   lang: "en", strings: {}, sheet: null, expeditions: [], form: null, plan: null, logs: [],
   job: null, lib: { days: [], day: null, photos: [], sel: 0, place: "", sort: "time",
                     stars: { 5: true, 4: true, 3: true, 2: true, 1: true, 0: true, none: true },
-                    pending: false, rejected: false, info: {} },
+                    pending: false, rejected: false, info: {}, want: "" },
+  idf: { day: null, view: null, filter: "check", names: null },
 };
 
 // ---------- helpers ----------
@@ -69,7 +70,7 @@ const TABS = [
   ["organize", "Organise"], ["library", "Library"], ["identify", "Identify"], ["develop", "Develop"],
   ["publish", "Publish"], ["checklists", "eBird checklists"],
 ];
-const READY = new Set(TABS.slice(0, 2).map(([id]) => id));  // the screens of phase 1
+const READY = new Set(TABS.slice(0, 3).map(([id]) => id));  // the screens of phases 1 and 2
 const screen = () => (location.hash.slice(1) || (S.sheet ? "library" : "organize"));
 
 function frame() {
@@ -102,7 +103,9 @@ async function watchJob(after) {
   if (polling) return;
   polling = true;
   const el = $("#busy");
-  const names = { simulate: t("Reading the files and building the plan…"), run: t("Moving the files…"), undo: t("Putting the files back…") };
+  const names = { simulate: t("Reading the files and building the plan…"), run: t("Moving the files…"), undo: t("Putting the files back…"),
+                  xmp: t("Writing the .xmp files…") };
+  const stages = { birds: t("Finding the birds…"), species: t("Suggesting the species…"), stars: t("Giving the stars…") };
   try {
     for (;;) {
       const j = await api("/api/job");
@@ -110,7 +113,7 @@ async function watchJob(after) {
       if (!j.running) break;
       el.hidden = false;
       const pct = j.total ? Math.round((100 * j.done) / j.total) : 0;
-      el.innerHTML = `<span>${h(names[j.kind] || "")}</span><span class="bar"><i style="width:${pct}%"></i></span><span>${j.total ? `${j.done} / ${j.total}` : ""}</span>`;
+      el.innerHTML = `<span>${h(j.kind === "identify" ? (stages[j.stage] || stages.birds) : (names[j.kind] || ""))}</span><span class="bar"><i style="width:${pct}%"></i></span><span>${j.total ? `${j.done} / ${j.total}` : ""}</span>`;
       await new Promise((r) => setTimeout(r, 500));
     }
   } finally {
@@ -423,7 +426,13 @@ async function loadDay() {
     L.photos = (await api(`/api/library/${L.day}`)).photos;
   } catch (e) { fail(e); L.photos = []; }
   L.sel = 0; L.place = "";
+  if (L.want) {
+    const i = visible().findIndex((p) => p.key === L.want);
+    if (i >= 0) L.sel = i;
+    L.want = "";
+  }
   drawLibrary();
+  speciesNames();
 }
 
 function drawLibrary() {
@@ -468,7 +477,7 @@ function drawLibrary() {
       ${ps.map((p, i) => `<button class="th${i === L.sel ? " on" : ""}${p.rejected ? " rej" : ""}" type="button" data-i="${i}" aria-label="${h(p.name)}">
         <img loading="lazy" src="/api/thumb/${L.day}/${encodeURIComponent(p.key)}" alt="">
         <span class="l1"><span class="stars">${starText(p.stars)}</span><span class="small">${h(p.time.slice(0, 5))}</span></span>
-        <span class="sp${p.species ? "" : " pend"}">${h(p.species || t("Species pending"))}</span>
+        <span class="sp${p.species ? "" : " pend"}">${h(p.species || (p.suggested ? t("{name}?", { name: p.suggested }) : t("Species pending")))}</span>
         <span class="small">${h(p.name)}</span>
       </button>`).join("") || `<div class="empty">${h(t("No photo matches the filters."))}</div>`}
     </main>
@@ -491,7 +500,7 @@ function drawView() {
     </div>
     <div class="small">${p.origin === "you" ? h(t("Your rating")) : p.origin === "automatic" ? h(t("Automatic rating")) : p.origin === "xmp" ? h(t("Rating from the .xmp")) : h(t("Not rated"))}</div>
     <label class="f" style="margin-top:8px">${h(t("Species (name used in the file)"))}
-      <input class="i" id="species" value="${h(p.species)}" placeholder="${h(t("Species pending"))}"></label>
+      <input class="i" id="species" list="spnames" value="${h(p.species)}" placeholder="${h(p.suggested ? t("Suggested: {name}", { name: p.suggested }) : t("Species pending"))}"></label>
     <div class="btns" style="margin:8px 0">
       <button class="b small" type="button" id="reject">${h(p.rejected ? t("Keep") : t("Reject"))}</button>
       <button class="b small" type="button" id="landscape">${h(p.landscape ? t("It is a bird photo") : t("It is a landscape"))}</button>
@@ -573,12 +582,174 @@ document.addEventListener("keydown", (e) => {
   else if (p && (e.key === "x" || e.key === "X")) setMark(p, { rejected: !p.rejected });
 });
 
+// ---------- Identify ----------
+
+async function speciesNames() {
+  // One list of the country's species for every species field (an HTML datalist).
+  if (S.idf.names && S.idf.namesLang === S.lang) return;
+  try {
+    S.idf.names = (await api("/api/species")).names;
+    S.idf.namesLang = S.lang;
+  } catch (e) { S.idf.names = []; }
+  let dl = $("#spnames");
+  if (!dl) { dl = document.createElement("datalist"); dl.id = "spnames"; document.body.appendChild(dl); }
+  dl.innerHTML = S.idf.names.map((n) => `<option value="${h(n.name)}">${h(n.sci)}</option>`).join("");
+}
+
+const pct = (p) => `${Math.round(p * 100)}%`;
+const STATUS = () => ({ confirmed: t("Species confirmed"), suggested: t("Species suggested"), pending: t("Species pending"), no_bird: t("No bird found") });
+
+async function renderIdentify() {
+  if (!S.sheet) {
+    $("#screen").innerHTML = `<div class="main"><div class="empty">${h(t("No expedition yet."))} <a href="#organize">${h(t("Organise one first."))}</a></div></div>`;
+    return;
+  }
+  const L = S.lib, I = S.idf;
+  try {
+    const r = await api("/api/library");
+    L.days = r.days; L.destination = r.destination;
+  } catch (e) { fail(e); return; }
+  if (!L.days.length) {
+    $("#screen").innerHTML = `<div class="main"><div class="empty">${h(t("The expedition folder has no day folders yet."))} <a href="#organize">${h(t("Organise the photos first."))}</a></div></div>`;
+    return;
+  }
+  if (!I.day || !L.days.some((d) => d.day === I.day)) I.day = L.day && L.days.some((d) => d.day === L.day) ? L.day : L.days[0].day;
+  await loadIdentify();
+  speciesNames();
+}
+
+async function loadIdentify() {
+  try { S.idf.view = await api(`/api/identify/${S.idf.day}`); } catch (e) { fail(e); return; }
+  drawIdentify();
+}
+
+function sceneCard(sc) {
+  const I = S.idf;
+  const thumbs = sc.keys.slice(0, 8).map((k) => `<button class="mini${k === sc.best ? " on" : ""}" type="button" data-open="${h(k)}" aria-label="${h(k)}">
+      <img loading="lazy" src="/api/thumb/${I.day}/${encodeURIComponent(k)}" alt=""><span class="stars">${starText(sc.stars[k])}</span></button>`).join("")
+    + (sc.keys.length > 8 ? `<span class="muted small">+${sc.keys.length - 8}</span>` : "");
+  const top = sc.top[0];
+  const badge = (o) => o.on_list ? `<span class="tag ok">${h(t("on your checklist"))}</span>` : `<span class="tag">${h(t("not on your checklists"))}</span>`;
+  const others = sc.top.slice(sc.status === "confirmed" ? 0 : 1, 5).filter((o) => o.name !== sc.current)
+    .map((o) => `<button class="b small" type="button" data-pick-sp="${h(o.name)}" data-scene="${h(sc.scene)}">${h(o.name)} · ${pct(o.p)}</button>`).join("");
+  return `<div class="card scene st-${sc.status}">
+    <div class="l1"><span class="r">${h(t("Scene {n}", { n: sc.scene }))} · ${h(sc.time.slice(0, 5))} · ${h(pretty(sc.place))}</span>
+      <span class="tag st">${h(STATUS()[sc.status])}</span></div>
+    <div class="strip">${thumbs}</div>
+    ${sc.birds.length ? `
+      ${top ? `<div class="sugg"><span class="spname">${h(sc.current || top.name)}</span>
+        ${sc.status !== "confirmed" ? `<span class="muted">${h(top.sci)} · ${pct(top.p)}</span> ${badge(top)}` : ""}</div>` : ""}
+      ${sc.status === "pending" && top ? `<div class="muted small">${h(sc.namable ? "" : (S.idf.view.checklists ? t("Low confidence or not on your checklists: confirm it or choose another.") : t("No eBird checklist for this day: confirm the species to use it in the name.")))}</div>` : ""}
+      ${others ? `<div class="muted small">${h(t("Other options"))}</div><div class="btns">${others}</div>` : ""}
+      <div class="seg">
+        <input class="i" list="spnames" data-sp-input="${h(sc.scene)}" placeholder="${h(t("Type another species"))}" aria-label="${h(t("Species"))}">
+        ${sc.status !== "confirmed" && (sc.current || top) ? `<button class="b small p" type="button" data-confirm="${h(sc.scene)}" data-name="${h(sc.current || top.name)}">${h(t("Confirm"))}</button>` : ""}
+        ${sc.status === "confirmed" ? `<button class="b small" type="button" data-pick-sp="" data-scene="${h(sc.scene)}">${h(t("Undo confirmation"))}</button>` : ""}
+      </div>
+      <div class="small">${h(t("Edited photo name"))}: ${h(sc.file_name)}</div>`
+    : `<div class="muted small">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>`}
+  </div>`;
+}
+
+function drawIdentify() {
+  const L = S.lib, I = S.idf, v = I.view;
+  const day = L.days.find((d) => d.day === I.day);
+  const lists = v.checklists
+    ? t("eBird checklists of the day: {n} ({s} species). Species on them weigh more.", { n: v.checklists, s: v.checklist_species })
+    : t("No eBird checklist for this day. Studio still suggests, but the names stay “species pending” until you confirm.");
+  let side = `<div class="list"><div class="r">${h(t("Expedition days"))}</div>
+      ${L.days.map((d) => `<button class="dayitem${d.day === I.day ? " on" : ""}" type="button" data-iday="${d.day}">${h(fmtDay(d.day))} · ${h(pretty(d.place || d.folders[0]))}</button>`).join("")}
+    </div>
+    <div class="card"><div class="r">${h(t("This day"))}</div>
+      <div class="row"><span class="muted">${h(t("Photos"))}</span><span>${v.photos}</span></div>
+      <div class="muted" style="font-size:15px">${h(lists)}</div>
+      <div class="btns"><button class="b${v.ran ? "" : " p"}" type="button" id="run-id">${h(v.ran ? t("Identify again") : t("Identify and rate this day"))}</button></div>
+      ${v.ran ? "" : `<div class="muted" style="font-size:15px">${h(t("Finds the birds, groups the bursts, suggests the species and gives stars. The first time it downloads the models and the species names."))}</div>`}
+    </div>`;
+  let main;
+  if (!v.ran) {
+    main = `<div class="empty">${h(t("This day has not been identified yet."))}</div>`;
+  } else {
+    const c = v.counts || {};
+    const toCheck = (c.suggested || 0) + (c.pending || 0);
+    side += `<div class="card"><div class="r">${h(t("Result"))}</div>
+      <div class="row"><span class="muted">${h(t("Photos with a bird"))}</span><span>${v.with_bird}</span></div>
+      <div class="row"><span class="muted">${h(t("Scenes (bursts)"))}</span><span>${v.scenes.length}</span></div>
+      <div class="row"><span class="muted">${h(t("Confirmed"))}</span><span>${c.confirmed || 0}</span></div>
+      <div class="row"><span class="muted">${h(t("Suggested"))}</span><span>${c.suggested || 0}</span></div>
+      <div class="row"><span class="muted">${h(t("Species pending"))}</span><span class="${c.pending ? "warn" : ""}">${c.pending || 0}</span></div>
+      <div class="row"><span class="muted">${h(t("Stars"))}</span><span class="stars">${[5, 4, 3, 2, 1].map((n) => `${n}★ ${v.stars[n] || 0}`).join(" · ")}</span></div>
+      <div class="btns">
+        <button class="b" type="button" id="accept-all" ${c.suggested ? "" : "disabled"}>${h(t("Accept all suggestions ({n})", { n: c.suggested || 0 }))}</button>
+        <button class="b" type="button" id="write-xmp">${h(t("Write stars and species to the .xmp"))}</button>
+      </div>
+      <div class="muted" style="font-size:14px">${h(t("Only .xmp files written by Studio, or new ones. Yours are never changed."))}</div>
+    </div>
+    <div class="card"><div class="r">${h(t("Species of the day"))}</div>
+      ${v.species.map((g) => `<div class="row"><span>${g.confirmed ? "✓ " : ""}${h(g.name)}</span><span class="muted">${h(t("{n} photos", { n: g.photos }))}</span></div>`).join("")
+        || `<div class="muted" style="font-size:15px">—</div>`}
+    </div>`;
+    const shown = v.scenes.filter((s) => I.filter === "all" || (I.filter === "check" ? (s.status === "suggested" || s.status === "pending")
+      : I.filter === "confirmed" ? s.status === "confirmed" : s.status === "no_bird"));
+    const tab = (id, label, n) => `<button class="b small${I.filter === id ? " p" : ""}" type="button" data-filter="${id}">${h(label)} (${n})</button>`;
+    main = `<div style="display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px">
+        <div><div class="r">${h(t("Identify and rate"))}</div><h2>${h(t("Check the species of each scene"))}</h2></div>
+        <div class="btns">${tab("check", t("To check"), toCheck)}${tab("confirmed", t("Confirmed"), c.confirmed || 0)}${tab("no_bird", t("No bird"), c.no_bird || 0)}${tab("all", t("All"), v.scenes.length)}</div>
+      </div>
+      <div class="scenes">${shown.map(sceneCard).join("") || `<div class="empty">${h(I.filter === "check" ? t("Nothing left to check on this day.") : t("No scene here."))}</div>`}</div>`;
+  }
+  $("#screen").innerHTML = `<div class="bar2"><div class="crumb">${h(L.destination)} › <b>${h(day.folders.join(" · "))}</b></div></div>
+    <div class="layout"><aside class="lib-side">${side}</aside><main class="main">${main}</main></div>`;
+  $("#foot").innerHTML = `<span>${h(t("The species is a suggestion until you confirm it. The RAW files never change name."))}</span>`;
+  bindIdentify();
+}
+
+async function confirmScene(scene, species) {
+  try {
+    await api(`/api/identify/${S.idf.day}/confirm`, { scene, species });
+    await loadIdentify();
+  } catch (e) { fail(e); }
+}
+
+function bindIdentify() {
+  const I = S.idf;
+  document.querySelectorAll("[data-iday]").forEach((el) => (el.onclick = () => { I.day = el.dataset.iday; loadIdentify(); }));
+  document.querySelectorAll("[data-filter]").forEach((el) => (el.onclick = () => { I.filter = el.dataset.filter; drawIdentify(); }));
+  document.querySelectorAll("[data-confirm]").forEach((el) => (el.onclick = () => confirmScene(el.dataset.confirm, el.dataset.name)));
+  document.querySelectorAll("[data-pick-sp]").forEach((el) => (el.onclick = () => confirmScene(el.dataset.scene, el.dataset.pickSp)));
+  document.querySelectorAll("[data-sp-input]").forEach((el) => (el.onchange = () => { if (el.value.trim()) confirmScene(el.dataset.spInput, el.value.trim()); }));
+  document.querySelectorAll("[data-open]").forEach((el) => (el.onclick = () => { S.lib.day = I.day; S.lib.want = el.dataset.open; location.hash = "#library"; }));
+  $("#run-id").onclick = async () => {
+    try {
+      await api(`/api/identify/${I.day}`, {});
+      await watchJob(async () => { toast(t("Day identified. Check the scenes marked “To check”.")); I.filter = "check"; await loadIdentify(); });
+    } catch (e) { fail(e); }
+  };
+  const acc = $("#accept-all");
+  if (acc) acc.onclick = async () => {
+    if (!confirm(t("Accept the suggested species of {n} scenes?", { n: I.view.counts.suggested }))) return;
+    try {
+      await api(`/api/identify/${I.day}/confirm`, { accept_suggestions: true });
+      await loadIdentify();
+    } catch (e) { fail(e); }
+  };
+  const wx = $("#write-xmp");
+  if (wx) wx.onclick = async () => {
+    if (!confirm(t("Write the stars and species of this day to the .xmp files? Bridge and Lightroom will see them. Your own .xmp files are left as they are."))) return;
+    try {
+      await api(`/api/identify/${I.day}/xmp`, {});
+      await watchJob(async (r) => toast(t("New .xmp: {a}. Studio .xmp updated: {b}. Your .xmp left untouched: {c}.", { a: r.new || 0, b: r.updated || 0, c: r.user_untouched || 0 })));
+    } catch (e) { fail(e); }
+  };
+}
+
 // ---------- start ----------
 
 async function render() {
   frame();
   $("#foot").innerHTML = `<span>${h(t("Photos stay on your computer. Nothing is deleted: rejects go to the _to_delete folder."))}</span>`;
   if (screen() === "library") await renderLibrary();
+  else if (screen() === "identify") await renderIdentify();
   else await renderOrganize();
 }
 

@@ -34,15 +34,15 @@ placeholders differ.
 
 | Step | Command | Module | Reads | Writes |
 |---|---|---|---|---|
-| Interface | `serve` | `app/server.py` | everything below | `<data>/expeditions/*.yaml`, `settings.json`; in the Library `review.json`, `species.json`, `subject.json` |
+| Interface | `serve` | `app/server.py` | everything below | `<data>/expeditions/*.yaml`, `settings.json`; in the Library and Identify `review.json`, `species.json`, `subject.json` |
 | Itinerary from eBird | `itinerary` | `itinerary.py` | `MyEBirdData.csv` | itinerary (YAML) for the expedition sheet |
 | Inventory | `inventory` | `inventory.py` | the card folders (read-only) | `inventory.csv` |
 | Organise | `organize` | `organize.py` | inventory + itinerary | `folder_plan.csv`; with `--run`, moves files and logs `organize_log_*.csv` |
 | Undo | `undo` | `organize.py` | an `organize_log_*.csv` | moves everything back |
 | eBird checklists | `ebird-import` | `ebird_import.py` | `MyEBirdData.csv` | `ebird_checklists/<date>.json` |
-| Triage | `triage` | `triage.py`, `detector.py` | RAW previews | `triage.csv`, crops, sharpness, scenes |
-| Identify | `identify` | `identify.py` | crops + the day's checklists | `ids_scenes.csv`, `ids_photos.csv` |
-| Rate | `rate` | `rate.py` | triage + `manual_ratings.txt` | `rating.csv`, new `.xmp` only where none exists |
+| Triage | `triage` | `triage.py`, `detector.py`, `library.py` | the day folders (RAW previews) | `triage.csv`, crops, scenes, sharpness, sharpest spot, bird size, whole bird |
+| Identify | `identify` | `identify.py`, `species.py` | crops + country species + the day's checklists | `ids.json` (top 5 per scene) |
+| Rate | `rate` | `rate.py` | triage + `ids.json` + `species.json` | `ratings.json`, `rating.csv`; with `--write`, `.xmp` (new or Studio's own only) |
 | Brighten previews | `brighten` | `brighten.py` | previews | brighter previews for review |
 | Edit | `edit` | `edit.py` | ratings + `review.json` | Camera Raw settings in `.xmp` written by Studio |
 | Export | `export` | `export.py` | RAW + settings + `subject.json`, `species.json` | JPEGs in `Edited/` via LightCraft |
@@ -53,7 +53,9 @@ placeholders differ.
   start and end dates, destination folder, source folders and itinerary.
 - **Working data**: `~/NatviuStudio`, or the folder in `STUDIO_DATA`.
 - **Per-day work**: `<destination>/_studio/<date>/`.
-- **Rules**: `rules/*.yaml` (names, stars, editing, export, detector).
+- **Rules**: `rules/*.yaml` (names, stars, identify, editing, export, detector).
+- **Species names**: `<data>/species/<CC>_<locale>.json`, downloaded once from the Natviu API, plus
+  `<CC>_bioclip.npz` (the BioCLIP text vectors, so later runs are faster).
 - **Accepted formats**: `studio/formats.py` (`.ARW`, `.CR2`, `.CR3`, `.NEF`, `.dng`, plus JPEG, HEIC,
   PNG and MP4/MOV video).
 - **Codes, not sentences, in data files.** CSV and JSON files store codes (`move`, `review`,
