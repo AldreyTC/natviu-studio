@@ -4,6 +4,8 @@ from __future__ import annotations
 Listens only on 127.0.0.1. The photos never leave the computer: the browser asks this server for
 thumbnails and the server reads the files from disk.
 
+Review from a tablet (tablet.py) is a second server, off until the user turns it on here.
+
 Two screens in phase 1:
 - Organize: expedition sheet (card folder, dates, itinerary typed or imported from eBird), folder
   plan (simulation), run, undo. Uses inventory.py and organize.py, the same code as the command line.
@@ -104,6 +106,7 @@ def plain(x):
 
 # ---------- one long task at a time (reading the card, moving files) ----------
 
+WRITE = threading.Lock()      # review.json and species.json: the computer and the tablet write them
 JOB = {"kind": "", "stage": "", "running": False, "done": 0, "total": 0, "error": "", "result": None}
 _job_lock = threading.Lock()
 
@@ -501,6 +504,12 @@ def mark(day: str, key: str, body: dict = Body(...)):
     _find(day, key)
     work = Path(need_sheet()["destination"]) / WORK / day
     work.mkdir(parents=True, exist_ok=True)
+    with WRITE:
+        _mark(work, key, body)
+    return {"ok": True}
+
+
+def _mark(work: Path, key: str, body: dict) -> None:
     if "stars" in body or "rejected" in body:
         rv = read_json(work / "review.json", {"photos": {}})
         it = rv.setdefault("photos", {}).setdefault(key, {})
@@ -533,7 +542,6 @@ def mark(day: str, key: str, body: dict = Body(...)):
         else:
             sp.pop(key, None)
         (work / "species.json").write_text(json.dumps(sp, ensure_ascii=False, indent=1), encoding="utf-8")
-    return {"ok": True}
 
 
 # ---------- Identify: find the birds, suggest the species, batch stars ----------
@@ -634,6 +642,7 @@ def identify_view(day: str):
         v = review.get(k, {}).get("stars", auto.get(f, {}).get("stars"))
         all_stars["none" if v is None else str(v)] += 1
     return dict(base, ran=True, country=ids.get("country", ""), scenes=out,
+                approved=read_json(work / "review.json", {}).get("approved") or {},
                 species=sorted(species.values(), key=lambda g: g["name"]),
                 counts=dict(counts), stars=dict(all_stars), with_bird=sum(len(s["birds"]) for s in out))
 
@@ -643,6 +652,11 @@ def confirm_species(day: str, body: dict = Body(...)):
     """Confirms or changes the species of scenes. {scene, species} or {accept_suggestions: true}."""
     sheet = need_sheet()
     work = Path(sheet["destination"]) / WORK / _day(day)
+    with WRITE:
+        return _confirm(sheet, work, day, body)
+
+
+def _confirm(sheet: dict, work: Path, day: str, body: dict) -> dict:
     view = identify_view(day)
     if not view.get("ran"):
         raise HTTPException(400, _("Identify the day first."))
@@ -805,6 +819,23 @@ def develop_engine(body: dict = Body(...)):
         changes["noise_models"] = models
     save_settings(**changes)
     return {"ok": True}
+
+
+# ---------- review from a tablet or phone (tablet.py) ----------
+
+@app.get("/api/tablet")
+def tablet_status():
+    from . import tablet
+    return tablet.status()
+
+
+@app.post("/api/tablet")
+def tablet_switch(body: dict = Body(...)):
+    """{on: true|false} turns the tablet review on or off; {new_code: true} gives a new code."""
+    from . import tablet
+    if body.get("new_code"):
+        return tablet.renew_code()
+    return tablet.start() if body.get("on") else tablet.stop()
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

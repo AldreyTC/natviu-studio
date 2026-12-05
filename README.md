@@ -5,7 +5,7 @@ organise folders, suggest the species, rate, batch-edit, export JPEGs, build che
 you publish. For Mac and Windows, with the interface in your web browser. Your photos never leave
 your computer.
 
-> **Status: under construction (phases 1 to 3 built; phase 3b next). Not ready for everyday use yet.**
+> **Status: under construction (phases 1 to 3b built; phase 4 next). Not ready for everyday use yet.**
 > There is no installer. The browser interface has four screens: Organise, Library, Identify and Develop
 > (`python -m studio serve`). The engine accepts Sony (`.ARW`), Canon (`.CR2`, `.CR3`) and Nikon
 > (`.NEF`) RAW files; Sony was tested with real photos, Canon and Nikon with sample files. Nothing

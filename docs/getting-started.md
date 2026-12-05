@@ -26,6 +26,11 @@ RawNIND noise model is optional (`LIGHTCRAFT_DENOISE_MODELS`, or the field on th
 
 The browser opens at `http://127.0.0.1:8765/`. The server only listens on this computer.
 
+To review from a tablet or phone on the same Wi-Fi, click **Tablet** at the top of the screen and
+then **Turn on**. Scan the QR code with the tablet, or type the address shown and the 6-digit code.
+The first time, the Mac may ask whether Python may accept incoming connections: choose Allow. Turn it
+off when you are done. Use it on your home Wi-Fi, not on a public one.
+
 - **Organise:** the trip (country, state, first and last day), the photo folder, where to keep the
   expedition and the itinerary (typed, or imported from your eBird export). "Save and simulate the
   plan" reads the files and shows where each one goes; nothing moves until "Approve and organise".

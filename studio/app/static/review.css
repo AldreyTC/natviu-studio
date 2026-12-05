@@ -1,0 +1,52 @@
+/* Natviu Studio · review from a tablet or phone. On top of app.css (same colours). Touch targets ≥ 44 px. */
+body.tab { min-height: 100dvh; }
+body.noscroll { overflow: hidden; }
+.tab header.top { position: sticky; top: 0; z-index: 4; gap: 8px 16px; padding: 8px 16px; padding-top: max(8px, env(safe-area-inset-top)); }
+#head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; justify-content: flex-end; }
+#head select.i { width: auto; max-width: 100%; min-height: 44px; }
+.modes { display: flex; gap: 6px; }
+.modes .b { min-height: 44px; padding: 0 16px; font-size: 16px; }
+#screen { padding: 12px 16px 120px; display: flex; flex-direction: column; gap: 12px; }
+
+.login { max-width: 420px; margin: 40px auto; gap: 14px; }
+.login h1 { font-size: 26px; }
+input.code { font-size: 32px; letter-spacing: .3em; text-align: center; min-height: 60px; }
+.login .b { min-height: 52px; justify-content: center; font-size: 18px; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.filters .b.small { min-height: 44px; padding: 0 14px; font-size: 15px; }
+.tab .scenes { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.tab .scene .b.small { min-height: 44px; font-size: 15px; }
+.tab .seg { flex-wrap: wrap; }
+.tab .seg input.i { min-height: 44px; min-width: 180px; }
+.cover { position: relative; padding: 0; border: 0; background: var(--bar); border-radius: 3px; cursor: pointer; display: block; width: 100%; }
+.cover img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; border-radius: 3px; }
+.cover .count { position: absolute; right: 8px; top: 6px; font-size: 14px; background: rgba(15, 14, 11, .75); padding: 2px 8px; border-radius: 10px; }
+.cover .count:empty { display: none; }
+.cover .stars { position: absolute; left: 8px; bottom: 6px; font-size: 16px; text-shadow: 0 0 3px #000; }
+
+.approve { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
+  padding: 12px 16px; padding-bottom: max(12px, env(safe-area-inset-bottom)); background: var(--bar); border-top: 1px solid var(--line); }
+.approve .small { flex: 1 1 240px; font-size: 14px; }
+.approve .b { min-height: 52px; font-size: 17px; }
+
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tgrid .th { border: 0; }
+
+#viewer { position: fixed; inset: 0; z-index: 10; background: var(--bar); display: flex; flex-direction: column; }
+.vtop { display: flex; gap: 12px; align-items: center; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); }
+.vtop .b.small { min-height: 44px; }
+.rejtag { border-color: var(--warn); color: var(--warn); }
+.vpic { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; touch-action: pan-y pinch-zoom; }
+.vpic img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.vbar { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: center; padding: 10px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.vbar .sp { flex-basis: 100%; text-align: center; font-size: 18px; }
+.starbtns.big button { font-size: 40px; min-width: 52px; min-height: 56px; }
+.vbar .b { min-height: 52px; min-width: 52px; justify-content: center; font-size: 18px; }
+.vbar .small { flex-basis: 100%; text-align: center; }
+
+@media (max-width: 560px) {
+  .tab header.top .brand { font-size: 17px; }
+  #head { justify-content: flex-start; }
+  .starbtns.big button { font-size: 34px; min-width: 46px; }
+}

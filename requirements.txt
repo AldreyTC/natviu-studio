@@ -10,3 +10,4 @@ torch
 open_clip_torch
 ultralytics
 transformers>=4.57,<5
+segno

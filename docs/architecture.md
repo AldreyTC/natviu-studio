@@ -6,11 +6,20 @@ Natviu Studio has three parts.
 the models, calls LightCraft, writes files. Python, in `studio/`. Models download on first use.
 
 **2. Interface (in the browser).** Talks only to the engine on the same computer, which serves it.
-Photos never leave the machine. A tablet on the same Wi-Fi can open it for review, with an access code.
+Photos never leave the machine.
 `python -m studio serve` starts it (`studio/app/`: a FastAPI server plus plain HTML, CSS and
 JavaScript, no build step). It listens only on `127.0.0.1`, refuses other host names, and accepts
 changes only with the `X-Studio` header, which other web sites cannot send.
-*Status: Organise and Library done in phase 1; the other screens come with their phases.*
+*Status: Organise, Library, Identify and Develop built; the other screens come with their phases.*
+
+**2b. Review from a tablet (`studio/app/tablet.py`, `static/review.*`).** Off until the user turns it
+on. Then a second server listens on the computer's Wi-Fi address only (port 8766) and offers only the
+review: days, thumbnails, stars, reject, species of the scenes, approve the day. Entry needs the
+6-digit code shown on the computer (also in a QR code); a correct code gives the device a random
+token in an HttpOnly, SameSite=Strict cookie. After 8 wrong codes no code works until the computer
+gives a new one. Host must be the IP address and port; changes need the `X-Studio` header. Both
+servers write `review.json` and `species.json` under one lock. Turning it off stops the server and
+forgets every device.
 
 **3. Browser extension (publishing only).** Fills eBird and WikiAves in the user's own logged-in
 account. Studio never sees the password. *Status: phase 5.*

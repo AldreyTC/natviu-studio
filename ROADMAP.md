@@ -9,7 +9,7 @@ project.
 | 1 | Engine, Organise and Library | **Done** (2026-12-04) |
 | 2 | Identify and rate | **Built, in test** (2026-12-05) |
 | 3 | Develop and export JPEGs | **Built, in test** (2026-12-05) |
-| 3b | Review from a tablet or phone | Planned |
+| 3b | Review from a tablet or phone | **Built, in test** (2026-12-05) |
 | 4 | eBird checklists | Planned |
 | 5 | Publish to eBird and WikiAves | Planned |
 | 6 | Installers and launch | Planned |
@@ -89,10 +89,20 @@ project.
 
 ## Phase 3b · Review from a tablet or phone
 
-- The tablet or phone opens Studio over the same Wi-Fi as the computer.
-- For review only: stars, confirm or change the species, approve the batch.
-- Access protected by a code shown on the computer screen.
+- [x] Off until the user turns it on (Tablet button, top of the screen). Then a second, small server
+      starts on the computer's Wi-Fi address (port 8766) and the screen shows its address, a QR code
+      and a 6-digit code.
+- [x] For review only: stars, reject, confirm or change the species of each scene, approve the day
+      (accepts the remaining suggestions and marks the day as reviewed). Nothing is moved, exported or
+      written to an `.xmp` from there.
+- [x] Access protected by the code. After 8 wrong codes no code works until the computer gives a new
+      one. Turning it off forgets every device. Plain HTTP: home Wi-Fi only.
+- [x] What the tablet marks shows up on the computer within 3 seconds.
 - **Done when:** a full day can be reviewed from a tablet and the ratings show up on the computer.
+  Checked on 2026-12-05 with the real day (225 photos), at tablet and phone sizes in a browser:
+  code, stars, reject, confirm, approve, and the computer's Library and Identify updated by
+  themselves. Not yet tried on a real tablet or with the QR code scanned by a camera.
+- Still open: a "not a bird" button (an iguana scene stays "species pending"); Windows firewall.
 
 ## Phase 4 · eBird checklists
 

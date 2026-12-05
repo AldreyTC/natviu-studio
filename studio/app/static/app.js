@@ -10,6 +10,7 @@ const S = {
   idf: { day: null, view: null, filter: "check", names: null },
   dev: { day: null, view: null, sel: 0, min: 5, before: false, pv: null, busy: 0, clip: null,
          targets: { wikiaves: true, ebird: true, custom: false }, side: 2048, quality: 90 },
+  tab: { on: false, changes: null, open: false, info: null },
 };
 
 // ---------- helpers ----------
@@ -85,6 +86,8 @@ function frame() {
   const s = S.sheet;
   $("#trip").textContent = s ? `${s.country} · ${s.state} · ${fmtDay(String(s.start), true)}` : t("New expedition");
   $("#lang").textContent = S.lang === "pt" ? "English" : "Português";
+  $("#tablet").textContent = S.tab.on ? t("Tablet: on") : t("Tablet");
+  $("#tablet").classList.toggle("p", S.tab.on);
   $("#lang").setAttribute("lang", S.lang === "pt" ? "en" : "pt");
 }
 
@@ -680,6 +683,7 @@ function drawIdentify() {
       <div class="row"><span class="muted">${h(t("Confirmed"))}</span><span>${c.confirmed || 0}</span></div>
       <div class="row"><span class="muted">${h(t("Suggested"))}</span><span>${c.suggested || 0}</span></div>
       <div class="row"><span class="muted">${h(t("Species pending"))}</span><span class="${c.pending ? "warn" : ""}">${c.pending || 0}</span></div>
+      ${v.approved && v.approved.at ? `<div class="row"><span class="muted">${h(t("Approved"))}</span><span>${h(t("on the tablet, {day} at {time}", { day: fmtDay(v.approved.at.slice(0, 10)), time: v.approved.at.slice(11, 16) }))}</span></div>` : ""}
       <div class="row"><span class="muted">${h(t("Stars"))}</span><span class="stars">${[5, 4, 3, 2, 1].map((n) => `${n}★ ${v.stars[n] || 0}`).join(" · ")}</span></div>
       <div class="btns">
         <button class="b" type="button" id="accept-all" ${c.suggested ? "" : "disabled"}>${h(t("Accept all suggestions ({n})", { n: c.suggested || 0 }))}</button>
@@ -967,6 +971,81 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "b" || e.key === "B") toggleBefore();
 });
 
+// ---------- review from a tablet or phone (the server side is tablet.py) ----------
+
+function drawTablet() {
+  const T = S.tab, x = T.info || {};
+  const el = $("#tabpanel");
+  el.hidden = !T.open;
+  if (!T.open) return;
+  const devs = (x.devices || []).map((d) => d || t("device")).join(", ");
+  el.innerHTML = `<div class="card tabcard" role="dialog" aria-modal="true" aria-labelledby="tabtitle">
+    <div class="r">${h(t("Review from a tablet or phone"))}</div>
+    <h2 id="tabtitle">${h(x.on ? t("Open this on the tablet") : t("Review the day from the sofa"))}</h2>
+    ${x.on ? `
+      <div class="tabopen">
+        ${x.qr ? `<div class="qr">${x.qr}</div>` : ""}
+        <div class="tabtext">
+          <div class="muted">${h(t("Scan the QR code with the tablet camera, or type this address in its browser:"))}</div>
+          <div class="tabaddr">${h(x.url)}</div>
+          <div class="muted">${h(t("Code"))}</div>
+          <div class="tabcode">${h(x.code)}</div>
+          <div class="${x.devices.length ? "" : "muted"}">${h(x.devices.length ? t("Devices connected: {list}", { list: devs }) : t("No device connected yet."))}</div>
+          ${x.locked ? `<div class="warn">${h(t("Too many wrong codes were typed. Give a new code to enter again."))}</div>` : ""}
+        </div>
+      </div>
+      <div class="muted small2">${h(t("The tablet must be on the same Wi-Fi as this computer. Use it on your home Wi-Fi, not on a public one. If the computer asks whether Python may accept incoming connections, choose Allow."))}</div>
+      <div class="btns">
+        <button class="b" type="button" id="tab-code">${h(t("New code"))}</button>
+        <button class="b" type="button" id="tab-off">${h(t("Turn off"))}</button>
+        <button class="b p" type="button" id="tab-close">${h(t("Close"))}</button>
+      </div>` : `
+      <p class="lead">${h(t("Give stars, confirm the species and approve the day from a tablet or phone. Only the review: nothing is moved or exported from there. What you mark there shows up here."))}</p>
+      <div class="btns">
+        <button class="b p" type="button" id="tab-on">${h(t("Turn on"))}</button>
+        <button class="b" type="button" id="tab-close">${h(t("Close"))}</button>
+      </div>`}
+  </div>`;
+  const act = async (body) => {
+    try { T.info = await api("/api/tablet", body); T.on = T.info.on; frame(); drawTablet(); } catch (e) { fail(e); }
+  };
+  $("#tab-close").onclick = () => { T.open = false; drawTablet(); $("#tablet").focus(); };
+  if ($("#tab-on")) $("#tab-on").onclick = () => act({ on: true });
+  if ($("#tab-off")) $("#tab-off").onclick = () => act({ on: false });
+  if ($("#tab-code")) $("#tab-code").onclick = () => act({ new_code: true });
+}
+
+$("#tablet").onclick = async () => {
+  try { S.tab.info = await api("/api/tablet"); S.tab.on = S.tab.info.on; } catch (e) { fail(e); return; }
+  S.tab.open = true;
+  drawTablet();
+};
+$("#tabpanel").onclick = (e) => { if (e.target.id === "tabpanel") { S.tab.open = false; drawTablet(); } };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.tab.open) { S.tab.open = false; drawTablet(); } });
+
+let tabTimer = null;
+function tabletWatch() {
+  // Every 3 s: is the tablet on, and did it change something? Then show it here.
+  if (tabTimer) return;
+  tabTimer = setInterval(async () => {
+    let x;
+    try { x = await api("/api/tablet"); } catch (e) { return; }
+    const before = S.tab.changes;
+    S.tab.info = x; S.tab.changes = x.changes;
+    if (S.tab.open) drawTablet();
+    if (x.on !== S.tab.on) { S.tab.on = x.on; frame(); }
+    if (!x.on || before === null || before === x.changes) return;
+    if (document.activeElement && document.activeElement.closest("input, select, textarea")) return;
+    if (screen() === "library" && S.lib.day) {
+      const p = visible()[S.lib.sel];
+      S.lib.want = p ? p.key : "";
+      await loadDay();
+    } else if (screen() === "identify" && S.idf.day) await loadIdentify();
+    else return;
+    toast(t("Changes from the tablet are here."));
+  }, 3000);
+}
+
 // ---------- start ----------
 
 async function render() {
@@ -982,7 +1061,9 @@ window.addEventListener("hashchange", render);
 (async () => {
   try {
     apply(await api("/api/state"));
+    S.tab.on = (await api("/api/tablet")).on;
   } catch (e) { fail(e); return; }
+  tabletWatch();
   await render();
   if (S.job && S.job.running) watchJob(() => render());
 })();

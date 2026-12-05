@@ -25,6 +25,7 @@ older one.
 |---|---|---|
 | D7 | Species suggestion | The model looks at all the species of the country first; then the species on the user's eBird checklists of that day weigh more, at any time of the day (the checklist is often created later). The checklists are a reference, not a filter. With no checklist on the day, the name stays "species pending" until the user confirms |
 | D8 | "Rename" in phase 2 | The RAW never changes name. Studio shows the name the edited JPEG will get; the file is named in phase 3 |
+| D9 | Tablet review | A second server, off by default, with only the review, on the Wi-Fi address, behind a 6-digit code. The main server stays on `127.0.0.1`. Plain HTTP: home Wi-Fi only (a certificate would make every tablet show a warning) |
 
 ### Notes
 

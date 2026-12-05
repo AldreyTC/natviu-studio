@@ -142,4 +142,14 @@ kbd { border: 1px solid var(--edge); border-radius: 3px; padding: 0 5px; font: 1
 .devctl { flex: 1 1 280px; display: flex; flex-direction: column; gap: 10px; }
 .slider input[type=range] { width: 100%; accent-color: var(--accent); min-height: 32px; }
 
+/* Tablet review panel */
+#tabpanel { position: fixed; inset: 0; z-index: 20; background: rgba(15, 14, 11, .7); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.tabcard { max-width: 640px; width: 100%; gap: 12px; }
+.tabopen { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+.qr svg { display: block; width: 210px; height: 210px; }
+.tabtext { flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px; }
+.tabaddr { font-size: 20px; word-break: break-all; }
+.tabcode { font-size: 40px; letter-spacing: .25em; color: var(--accent); font-weight: 600; }
+.small2 { font-size: 14px; }
+
 @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
