@@ -6,6 +6,7 @@ Source: the Natviu API (the same eBird taxonomy and names as Natviu's Auvis app)
 Copy: <data>/species/<CC>_<locale>.json, a list of {"code", "sci", "en", "name", "order", "family"}.
 """
 import json
+import re
 import unicodedata
 import urllib.request
 
@@ -49,8 +50,10 @@ def country_code(sheet: dict, checklist_regions=()) -> str:
 
 
 def fold(s: str) -> str:
-    """Lower case without accents, for searching names."""
-    return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
+    """Lower case without accents, hyphens or apostrophes, for searching names ('Choca-d-agua' finds
+    "choca-d'água")."""
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
+    return " ".join(re.sub(r"[-'’_]", " ", s).split())
 
 
 def load(cc: str, lang: str, download: bool = True) -> list:

@@ -24,11 +24,43 @@ def hour24(t: str) -> str:
     return ""
 
 
-def short_name(place: str, words: int = 4) -> str:
-    """'Park X--Trail Y (-6.1, -50.1)' becomes 'Park-X-Trail-Y'. Fit for folders and files."""
-    s = re.sub(r"\(.*?\)|-?\d+[.,]\d+", " ", place)       # drop coordinates and parentheses
-    s = re.sub(r"--+|[,;/]", " ", s)
-    return clean("-".join(s.split()[:words])) or "Place"
+# Small words a name should not end with ("Trilha da", "Parque Estadual do")
+LINKS = {"de", "da", "do", "das", "dos", "e", "del", "la", "las", "los", "el", "y", "of", "the", "and", "at", "in"}
+# The specific part of a hotspot that says nothing on its own: keep the general part instead
+GENERIC = {"area geral", "área geral", "general area", "geral", "general", "area general", "área general"}
+
+
+def short_name(place: str, words: int = 5) -> str:
+    """An eBird location name → a short place name fit for folders and files.
+
+    Hotspots are written 'Region--Specific place' (also 'City—Place'): the specific part is kept
+    ('PN X--Trilha A' becomes 'Trilha-A'), unless it is one word ('PA-450--Campos' stays whole) or
+    generic ('área geral'). Locations eBird named from a map pin ('Place, City BR-PA -4.43, -56.27',
+    'Hotel—City BR-PA (-1.4,-48.5)') keep their first part, without coordinates, region code or postal
+    code. At most `words` words, never ending in 'de', 'da', 'do'…
+    """
+    s = re.sub(r"\(.*?\)", " ", place)                                         # parentheses
+    s = re.sub(r"-?\d+[.,]\d+\s*,\s*-?\d+[.,]\d+|-?\d+\.\d{3,}", " ", s)       # coordinates
+    pinned = bool(re.search(r"\b[A-Z]{2}-[A-Z]{1,3}\s*$", s.strip()))         # ends in a region code
+    s = re.sub(r"\b[A-Z]{2}-[A-Z]{1,3}\s*$", " ", s.strip())                   # BR-PA
+    s = re.sub(r"\b\d{5}-?\d{3}\b", " ", s)                                     # postal code
+    if pinned:                                     # 'Place, City' or 'Place—City': the place
+        s = next((x for x in re.split(r"\s*(?:—|–|,|;)\s*", s) if x.strip(" -")), s)
+    s = re.sub(r"\s*[—–]\s*", "--", s)               # 'City—Place' reads like 'Region--Place'
+    if "--" in s:
+        general, _sep, specific = s.rpartition("--")
+        specific = re.split(r"[,;]", specific)[0].strip(" -")
+        if specific.lower() in GENERIC or not specific:
+            s = general
+        elif len(specific.split()) == 1:
+            s = f"{general} {specific}"
+        else:
+            s = specific
+    s = re.split(r"\s*[,;/]\s*", s.strip())[0]
+    w = s.replace("--", " ").replace(" - ", " ").split()[:words]
+    while len(w) > 1 and w[-1].lower() in LINKS:
+        w.pop()
+    return clean("-".join(w)) or "Place"
 
 
 def read_checklists(csv_path: str, start: str, end: str) -> dict:

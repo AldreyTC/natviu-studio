@@ -120,6 +120,18 @@ project.
   its 17 photos became one outing and the file came out right; with a species taken off the morning
   checklist, it was listed as missing. **Still to do:** upload one test file on eBird.
 - Species with "species pending" are left out, never guessed.
+- Checked on 2026-12-05 against a real 21-day trip (an eBird export of 807 checklists, 66 of them on
+  the trip, and 760 photos whose species the photographer had confirmed):
+  - itinerary: the 19 days with checklists came out with their times and hotspots; place names now
+    keep the specific part of a hotspot ('Park--Trail A' → 'Trail-A') and drop coordinates, postal
+    codes and region codes, so different trails of one park no longer get the same name;
+  - 83% of the photographed species were on that day's checklists (with one day in a park with
+    captive birds); 80% of the photos fell inside a checklist's time, the rest are outings;
+  - Studio's first suggestion was right for 69% of the photos with the checklists, 52% without them;
+    top 5: 87%. Names written without confirmation: 86% right at confidence 0.3, 90% at 0.5, 93% at
+    0.7 (fewer photos named). The threshold is the user's choice (`rules/identify.yaml`).
+- Species names typed in file-name form ('Choca-d-agua') are now recognised (hyphens and apostrophes
+  are ignored when searching).
 
 ## Phase 5 · Publish
 
