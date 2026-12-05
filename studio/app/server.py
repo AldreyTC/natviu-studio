@@ -631,6 +631,8 @@ def identify_view(day: str):
         top = [dict(name=translate(t["sci"], cc, lang), sci=t["sci"], p=t["p"], on_list=t["on_list"]) for t in (info or {}).get("top", [])]
         current = mine or (top[0]["name"] if info and info["namable"] else "")
         status = "confirmed" if mine else ("suggested" if current else ("no_bird" if not sc["birds"] else "pending"))
+        if all(review.get(k, {}).get("rejected") for k in sc["keys"]):
+            status = "discarded"                   # every photo of the scene discarded: nothing to check
         counts[status] += 1
         ai_group = (info or {}).get("group", "")   # BioCLIP's, only when the scene does not look like a bird
         if mine:                                   # the user's group ('' = a bird)

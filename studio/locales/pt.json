@@ -435,5 +435,6 @@
   "Two species in the scene? Name the scene with one, then this photo with the other.": "Duas espécies na cena? Dê à cena o nome de uma e, depois, a esta foto o nome da outra.",
   "Keys: {stars} stars · {zero} clear · {x} discard · {arrows} photos of the scene · {esc} close": "Teclas: {stars} estrelas · {zero} limpa · {x} descarta · {arrows} fotos da cena · {esc} fecha",
   "Discarded: it stays out of the edited photos. The file is not deleted.": "Descartada: fica fora das editadas. O arquivo não é apagado.",
-  "Kept": "Mantida"
+  "Kept": "Mantida",
+  "Discarded scenes": "Descartadas"
 }

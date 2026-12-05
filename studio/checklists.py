@@ -112,12 +112,15 @@ def compare(sheet: dict, day: str) -> dict:
         return None
 
     not_bird = read_json(out / "groups.json", {})        # reptiles, butterflies…: never on eBird
+    discarded = {k for k, v in read_json(out / "review.json", {}).get("photos", {}).items() if v.get("rejected")}
     photos, others = [], 0
     for r in csv.DictReader(open(out / "triage.csv", encoding="utf-8")):
         if r["bird"] != "yes" or not r["datetime"]:
             continue
         k = Path(r["file"]).stem
         sc = ids.get("scenes", {}).get(str(ids.get("photos", {}).get(k, "")), {})
+        if k in discarded:
+            continue
         if not_bird.get(k) or (not confirmed.get(k) and sc.get("group")):
             others += 1
             continue

@@ -624,7 +624,7 @@ function groupOf(name, hint) {
 }
 
 const pct = (p) => `${Math.round(p * 100)}%`;
-const STATUS = () => ({ confirmed: t("Species confirmed"), suggested: t("Species suggested"), pending: t("Species pending"), no_bird: t("No bird found") });
+const STATUS = () => ({ confirmed: t("Species confirmed"), suggested: t("Species suggested"), pending: t("Species pending"), no_bird: t("No bird found"), discarded: t("Discarded") });
 
 async function renderIdentify() {
   if (!S.sheet) {
@@ -728,11 +728,11 @@ function drawIdentify() {
         || `<div class="muted" style="font-size:15px">—</div>`}
     </div>`;
     const shown = v.scenes.filter((s) => I.filter === "all" || (I.filter === "check" ? (s.status === "suggested" || s.status === "pending")
-      : I.filter === "confirmed" ? s.status === "confirmed" : s.status === "no_bird"));
+      : I.filter === "confirmed" ? s.status === "confirmed" : I.filter === "discarded" ? s.status === "discarded" : s.status === "no_bird"));
     const tab = (id, label, n) => `<button class="b small${I.filter === id ? " p" : ""}" type="button" data-filter="${id}">${h(label)} (${n})</button>`;
     main = `<div style="display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px">
         <div><div class="r">${h(t("Identify and rate"))}</div><h2>${h(t("Check the species of each scene"))}</h2></div>
-        <div class="btns">${tab("check", t("To check"), toCheck)}${tab("confirmed", t("Confirmed"), c.confirmed || 0)}${tab("no_bird", t("No bird"), c.no_bird || 0)}${tab("all", t("All"), v.scenes.length)}</div>
+        <div class="btns">${tab("check", t("To check"), toCheck)}${tab("confirmed", t("Confirmed"), c.confirmed || 0)}${tab("no_bird", t("No bird"), c.no_bird || 0)}${tab("discarded", t("Discarded scenes"), c.discarded || 0)}${tab("all", t("All"), v.scenes.length)}</div>
       </div>
       <div class="scenes">${shown.map(sceneCard).join("") || `<div class="empty">${h(I.filter === "check" ? t("Nothing left to check on this day.") : t("No scene here."))}</div>`}</div>`;
   }

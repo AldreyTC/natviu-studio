@@ -122,7 +122,7 @@ function draw() {
 
 // ---------- Species: one card per scene ----------
 
-const STATUS = () => ({ confirmed: t("Species confirmed"), suggested: t("Species suggested"), pending: t("Species pending"), no_bird: t("No bird found") });
+const STATUS = () => ({ confirmed: t("Species confirmed"), suggested: t("Species suggested"), pending: t("Species pending"), no_bird: t("No bird found"), discarded: t("Discarded") });
 const pct = (p) => `${Math.round(p * 100)}%`;
 const groupTag = (sc) => sc.group && !sc.group_suggested ? ` <span class="tag">${h(sc.group_label)}</span>` : "";
 
