@@ -1,26 +1,13 @@
 from __future__ import annotations
-"""`studio export`: makes the JPEGs of a day's 5★ photos in <expedition>/<Edited>/<day folder>/.
+"""Crop, light and horizon helpers for developing (develop.py), and `studio export` on the command line.
 
 Engine: LightCraft (rules/editing.yaml › lightcraft_export); the RawNIND noise model is optional.
-ALWAYS works on a copy of the RAW and the .xmp. If the .xmp is the user's (or was rewritten by Adobe), its
-crop and light are respected; otherwise the crop comes from the subject marked in _studio/<day>/subject.json
-and the light is measured on the subject itself.
-
-subject.json: {photo: {"kind": "bird" | "landscape", "boxes": [[x1, y1, x2, y2], ...] (the first is the main
-bird), "manual_crop": bool, "no_crop": bool, "angle": degrees, "adjust": {LightCraft control: delta}}}.
-species.json: {photo: name for the file}.
+The crop keeps the camera's aspect ratio and never cuts the bird; the light is measured on the bird.
 """
-import csv
 import io
-import json
 import math
-import os
 import re
-import shutil
-import subprocess
-import tempfile
 import unicodedata
-from datetime import datetime
 from pathlib import Path
 
 import cv2
@@ -30,12 +17,7 @@ import rawpy
 import yaml
 from PIL import Image
 
-from .detector import detect
-from .formats import raws
 from .i18n import _, language
-from .inventory import xmp_info
-from .paths import RULES, WORK
-from .triage import key
 
 
 def tidy(s: str) -> str:
@@ -153,22 +135,6 @@ def straighten(jpg: Path, ang: float):
     r.save(jpg, quality=95, **extra)
 
 
-def xmp_with_crop(text: str, crop) -> str:
-    text = re.sub(r'\s+crs:(Crop(Top|Left|Bottom|Right|Angle|ConstrainToWarp|ConstrainToUnitSquare)|HasCrop)="[^"]*"', "", text)
-    if crop:
-        l, t, r, b = crop
-        new = (f' crs:CropTop="{t:.6f}" crs:CropLeft="{l:.6f}" crs:CropBottom="{b:.6f}" crs:CropRight="{r:.6f}"'
-               ' crs:CropAngle="0" crs:CropConstrainToWarp="0" crs:CropConstrainToUnitSquare="1" crs:HasCrop="True"')
-    else:
-        new = ' crs:HasCrop="False"'
-    return text.replace(' crs:Version=', new + ' crs:Version=', 1)
-
-
-def value(text, k, default):
-    m = re.search(rf'crs:{k}(?:="|>)\+?(-?[\d.]+)', text)
-    return float(m.group(1)) if m else default
-
-
 def measure(jpg: Path, kind, boxes, crop):
     a = np.asarray(Image.open(jpg).convert("RGB"), dtype=np.float32) / 255
     y = a @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
@@ -203,126 +169,17 @@ def adjust_light(cur: dict, tone, high, clipped, frame, kind, rule) -> bool:
     return cur != before
 
 
-def hand_edit_candidate(info, crop, iso, line) -> str:
-    """Worth editing by hand: large bird in the final frame, sharp, little noise."""
-    if info["kind"] != "bird" or not info["boxes"] or iso > 3200:
-        return ""
-    t, b = (crop[1], crop[3]) if crop else (0, 1)
-    height = (info["boxes"][0][3] - info["boxes"][0][1]) / (b - t)
-    return "yes" if height >= 0.28 and float(line.get("sharpness") or 0) >= 200 else ""
-
-
 def run(sheet_path: str, day: str, only=None) -> int:
+    """Command line: the master JPEG of the day's 5★ photos (or only the ones given), as in Develop."""
+    from .develop import export_day, to_develop
     sheet = yaml.safe_load(open(sheet_path, encoding="utf-8"))
-    rules = yaml.safe_load(open(RULES / "editing.yaml", encoding="utf-8"))
-    names = yaml.safe_load(open(RULES / "names.yaml", encoding="utf-8"))
-    engine, crop_rule, light_rule, noise = (rules[k] for k in ("lightcraft_export", "crop", "light", "noise"))
-    dest = Path(sheet["destination"])
-    D = dest / WORK / day
-    tri = {r["file"][:-4]: r for r in csv.DictReader(open(D / "triage.csv", encoding="utf-8"))}
-    subject = json.load(open(D / "subject.json", encoding="utf-8"))
-    species = json.load(open(D / "species.json", encoding="utf-8"))
-    raw_of = {key(p): p for p in raws(dest, f"*_{day}/RAW*")}
-    pending = localized(names["species"]["unconfirmed"])
-    edited = localized(names["edited_folder"])
-    env = dict(os.environ)
-    if engine.get("noise_models"):
-        env["LIGHTCRAFT_DENOISE_MODELS"] = str(Path(engine["noise_models"]).expanduser())
-    cli = os.environ.get("STUDIO_LIGHTCRAFT") or engine["cli"]
-    ddmmyy = datetime.fromisoformat(day).strftime("%d%m%y")
-    lines = []
-    for n, stem in enumerate(sorted(subject), 1):
-        if only and stem not in only:
-            continue
-        raw = raw_of[stem]
-        info = dict(subject[stem])
-        place = tri[stem]["place"]
-        folder = dest / edited / raw.parent.parent.name
-        name = f"{tidy(species.get(stem, pending))}_{tidy(place)}_{stem}_{ddmmyy}.jpg"
-        out = folder / name
-        if out.exists():
-            continue
-        folder.mkdir(parents=True, exist_ok=True)
-        with open(raw, "rb") as fh:
-            iso = int(str(exifread.process_file(fh, details=False).get("EXIF ISOSpeedRatings", 0)) or 0)
-        xmp = raw.with_suffix(".xmp")
-        text = xmp.read_text(encoding="utf-8", errors="replace") if xmp.exists() else ""
-        respect = xmp_info(raw)[1] == "user" or "Adobe XMP Core" in text
-        o = orientation(raw)
-        pv = upright(preview(raw), o)
-        crop, ang = None, 0.0
-        boxes = [rotate_box(c, o) for c in info.get("boxes", [])]
-        with tempfile.TemporaryDirectory(dir=str(dest / WORK)) as w:
-            w = Path(w)
-            shutil.copy2(raw, w / raw.name)
-            if respect:
-                if re.search(r'HasCrop(="|>)True', text):
-                    crop = tuple(value(text, f"Crop{k}", d) for k, d in (("Left", 0), ("Top", 0), ("Right", 1), ("Bottom", 1)))
-                (w / (raw.stem + ".xmp")).write_text(text, encoding="utf-8")
-            else:
-                if info["kind"] == "bird" and boxes and not info.get("manual_crop"):
-                    boxes = add_neighbours(boxes, [c[1:] for c in detect(pv, crop_rule["neighbours_confidence"])],
-                                           crop_rule["neighbours_reach"])
-                crop = None if info.get("no_crop") else crop_frame(info["kind"], boxes, *pv.size, crop_rule)
-                if text:
-                    (w / (raw.stem + ".xmp")).write_text(xmp_with_crop(text, crop), encoding="utf-8")
-                if info["kind"] == "landscape" and crop_rule["landscape"]["straighten_horizon"]:
-                    ang = horizon(pv)
-                    if not 0.15 <= abs(ang) <= 4:
-                        ang = 0.0
-                    ang = info.get("angle", ang)
-            adj = {"light.exposure": value(text, "Exposure2012", 0.5), "light.highlights": value(text, "Highlights2012", -60),
-                   "light.shadows": value(text, "Shadows2012", 95), "light.whites": value(text, "Whites2012", 15)}
-            adj["ceiling"] = adj["light.exposure"] + 0.6      # brighten at most 0.6 beyond the starting point
+    keys = only or to_develop(sheet, day)
 
-            def develop(target, strength, side, lib):
-                cmd = [cli, "run", "--library", str(w / lib), "--import", str(w / raw.name)]
-                if not respect:
-                    for k, v in adj.items():
-                        if k != "ceiling":
-                            cmd += ["develop.set", f"control={k}", f"value={v}"]
-                cmd += ["develop.set", "control=detail.nrLuminance", f"value={noise['plain_luminance_reduction']}"]
-                if strength:
-                    cmd += ["develop.set", "control=enhance.denoise", f"value={strength}"]
-                cmd += ["app.export", f"path={target}", f"longEdge={side}", f"quality={engine['jpeg_quality']}"]
-                r = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=900)
-                if r.returncode:
-                    raise RuntimeError(f"{stem}: {r.stdout[-300:]} {r.stderr[-300:]}")
-
-            if not respect:
-                for attempt in range(3):
-                    try:
-                        develop(w / f"m{attempt}.jpg", 0, 1400, f"libm{attempt}")
-                    except (subprocess.TimeoutExpired, RuntimeError) as ex:
-                        print(_("no light measurement for {stem}: {err}", stem=stem, err=str(ex)[:200]), flush=True)
-                        break
-                    if not adjust_light(adj, *measure(w / f"m{attempt}.jpg", info["kind"], boxes, crop), info["kind"], light_rule):
-                        break
-            for k, v in info.get("adjust", {}).items():                 # asked for in review: added to the measured value
-                lo, hi = (-2, 3) if k == "light.exposure" else (-100, 100)
-                adj[k] = round(float(np.clip(adj[k] + v, lo, hi)), 2)
-            strength = next(f for ceiling, f in noise["ai_strength_by_iso"] if iso <= ceiling)
-            try:
-                develop(out, strength, 0, "lib")
-            except (subprocess.TimeoutExpired, RuntimeError) as ex:      # one stuck photo does not stop the day
-                print(_("FAILED {stem}: {err}", stem=stem, err=str(ex)[:200]), flush=True)
-                continue
-        if ang:
-            straighten(out, ang)
-        mp = Image.open(out).size
-        lines.append(dict(file=stem + raw.suffix, output=str(out.relative_to(dest)), iso=iso, ai_noise=strength,
-                          exposure="from your .xmp" if respect else adj["light.exposure"],
-                          horizon_degrees=round(ang, 2) or "", pixels=f"{mp[0]}x{mp[1]}",
-                          edit_by_hand=hand_edit_candidate(dict(info, boxes=boxes), crop, iso, tri[stem])))
-        print(f"{n}/{len(subject)} {name} iso {iso} ai {strength} exp {lines[-1]['exposure']} {mp[0]}x{mp[1]}"
-              + (f" horizon {ang:+.1f}" if ang else ""), flush=True)
-    if lines:
-        report = D / "export.csv"
-        new = not report.exists()
-        with open(report, "a", newline="", encoding="utf-8") as f:
-            wr = csv.DictWriter(f, list(lines[0].keys()))
-            if new:
-                wr.writeheader()
-            wr.writerows(lines)
-    print(_("DONE {n} JPEG", n=len(lines)))
+    def show(done, total):
+        if done:
+            print(f"  {done}/{total}", flush=True)
+    r = export_day(sheet, day, keys, {}, show)
+    for f in r["failed"]:
+        print(_("FAILED {stem}: {err}", stem=f.split(":")[0], err=f.split(":", 1)[1].strip()), flush=True)
+    print(_("DONE {n} JPEG", n=r["done"]))
     return 0

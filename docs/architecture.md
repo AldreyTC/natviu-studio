@@ -45,7 +45,7 @@ placeholders differ.
 | Rate | `rate` | `rate.py` | triage + `ids.json` + `species.json` | `ratings.json`, `rating.csv`; with `--write`, `.xmp` (new or Studio's own only) |
 | Brighten previews | `brighten` | `brighten.py` | previews | brighter previews for review |
 | Edit | `edit` | `edit.py` | ratings + `review.json` | Camera Raw settings in `.xmp` written by Studio |
-| Export | `export` | `export.py` | RAW + settings + `subject.json`, `species.json` | JPEGs in `Edited/` via LightCraft |
+| Develop and export | `export` | `develop.py`, `export.py` | RAW + `develop.json` + stars + species | full-size JPEG in `Edited/`, copies in `Exported/WikiAves`, `Exported/eBird`, `Exported/Custom`, via LightCraft; replaced JPEGs go to `_to_delete/` |
 
 ## Files and folders
 

@@ -8,7 +8,7 @@ project.
 | 0 | Foundation and risk tests | **Done** (2026-12-04) |
 | 1 | Engine, Organise and Library | **Done** (2026-12-04) |
 | 2 | Identify and rate | **Built, in test** (2026-12-05) |
-| 3 | Develop and export JPEGs | Planned |
+| 3 | Develop and export JPEGs | **Built, in test** (2026-12-05) |
 | 3b | Review from a tablet or phone | Planned |
 | 4 | eBird checklists | Planned |
 | 5 | Publish to eBird and WikiAves | Planned |
@@ -55,21 +55,37 @@ project.
   Checked on 2026-12-05 with the 20 Sony test photos and a test checklist: the checklist moved one
   suggestion to the right species (a teal), confirm and change worked, the `.xmp` files were written,
   and a `.xmp` made by the user stayed unchanged.
-- Still open: a real full day (hundreds of photos); measuring the automatic stars against the
-  photographer's own picks; an eye detector.
+- Real day, 2026-12-05: 225 Sony photos of one park day with 2 eBird checklists (a copy, compared
+  with the photographer's reviewed choices). It took 2 min 14 s on a Mac. A scene (photos less than
+  10 s apart) is now split when the bird changes: one held macaws and then a cormorant, and the
+  average had named the macaws "cormorant". After the split, every species Studio put in a file
+  name was right (18 of 18). Of the 52 photos the photographer chose, the first suggestion was right
+  for 34 and in the top 5 for 39. Right suggestions for captive birds in the park stayed "pending"
+  because they were not on the checklists. Misses include an iguana, butterflies and a turtle.
+  Stars: the same in 120 of 225 photos, at most one star apart in 188. Of the photographer's 52
+  five-star photos, Studio gave 5★ to 21 and 4★ to 14.
+- Still open: an eye detector; telling birds from other animals; more days to tune the stars.
 - Known limit: without visual AI, stars are less accurate. In the pilot, sharpness alone matched 64%
   of the photographer's picks.
 - The RAW files keep their names. "Rename" means the name the edited JPEG gets in phase 3, shown here.
 
-## Phase 3 · Develop and export JPEGs
+## Phase 3 · Develop and export JPEGs — built, in test
 
-- Automatic adjustment (light measured on the bird), a crop that never cuts the bird, noise
-  reduction from ISO 1600.
-- Manual controls beside the photo, before/after, copy settings, apply to the burst.
-- JPEGs for WikiAves (up to 8 MB), for eBird and custom.
+- [x] Automatic adjustment with LightCraft: light measured on the bird (up to three test renders),
+      a crop that keeps the camera's shape and never cuts the bird (nearby birds are kept in), AI
+      noise reduction from ISO 1600. A photo with the user's own `.xmp` keeps the user's light and crop.
+- [x] Develop screen: exposure, highlights, shadows and whites beside the photo, before/after (key B),
+      no-crop option, reset, copy and paste settings, apply to the burst.
+- [x] JPEGs: full size in `Edited/`, plus copies for WikiAves (up to 8 MB), eBird (2400 px) and a
+      custom size. A JPEG that is replaced goes to `_to_delete/`.
+- [x] Settings kept per photo in `_studio/<day>/develop.json`: the automatic part is measured once,
+      so a hand-adjusted photo comes out the same when exported again.
 - **Done when:** a day's batch comes out edited, and a hand-adjusted photo keeps its settings when
-  exported again.
-- Known limit: the preview after moving a slider is not instant (1.3 s measured on a Mac).
+  exported again. Checked on 2026-12-05: the 41 five-star photos of the real day were exported in 9 min 38 s (about 14 s each, none failed), with WikiAves copies of at most 7.7 MB and every bird whole in its crop. A photo adjusted by hand (shadows −40) was
+  exported twice with the same settings.
+- Preview after moving a slider: about 2.8 s on a Mac (1.4 s for LightCraft, plus a short wait so
+  that it does not render on every step of the slider).
+- Still open: a hand-drawn crop; more controls (contrast, colour); Windows.
 
 ## Phase 3b · Review from a tablet or phone
 

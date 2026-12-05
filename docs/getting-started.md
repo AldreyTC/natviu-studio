@@ -15,7 +15,8 @@ python3 -m venv .venv
 ```
 
 Install the [LightCraft](https://github.com/storytold/lightcraft) command-line tool (0.22.0) to
-export JPEGs. If it is not on your `PATH`, set `STUDIO_LIGHTCRAFT` to its location.
+develop and export JPEGs. Give its location on the Develop screen, or set `STUDIO_LIGHTCRAFT`. The
+RawNIND noise model is optional (`LIGHTCRAFT_DENOISE_MODELS`, or the field on the same screen).
 
 ## 2. Open the interface
 
@@ -39,6 +40,11 @@ The browser opens at `http://127.0.0.1:8765/`. The server only listens on this c
   that day, other options and the name the edited photo will get. Confirm, pick another option or
   type a species. "Write stars and species to the .xmp" writes only new `.xmp` files or ones Studio
   wrote before; yours are never changed.
+- **Develop:** the day's 5★ photos (or 4★ and 5★). Studio measures the light on the bird and crops
+  around it; move exposure, highlights, shadows or whites and the photo is rendered again in a few
+  seconds. `B` shows the camera's own image. Copy and paste settings, or apply them to the whole
+  burst. "Export the day" writes the full-size JPEG in `Edited/` and the copies you tick (WikiAves up
+  to 8 MB, eBird 2400 px, custom). About 15 s per photo on a Mac.
 
 The interface saves the expedition sheet in `<data>/expeditions/`. The steps below do the same from
 the command line.

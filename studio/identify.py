@@ -121,15 +121,29 @@ def make(sheet: dict, day: str, progress=None) -> dict:
             vecs.append(v / v.norm(dim=-1, keepdim=True))
     if progress:
         progress(len(lines), len(lines))
-    logits = 100.0 * torch.cat(vecs).numpy() @ vt.T          # (crops, species of the country)
+    img = torch.cat(vecs).numpy()
+    logits = 100.0 * img @ vt.T                              # (crops, species of the country)
     if lists:
         logits = logits + np.log(float(rules["checklist_weight"])) * on_list[None, :]
     e = np.exp(logits - logits.max(1, keepdims=True))
     prob = e / e.sum(1, keepdims=True)
 
-    per_scene = defaultdict(list)
+    by_scene = defaultdict(list)
     for i, r in enumerate(lines):
-        per_scene[r["scene"]].append(i)
+        by_scene[r["scene"]].append(i)
+    per_scene = {}            # a scene with different birds is split: 25, 25.2, 25.3…
+    limit = float(rules.get("same_bird_similarity", 0))
+    for sc, idx in by_scene.items():
+        groups = []
+        for i in idx:
+            if groups:
+                c = img[groups[-1]].mean(0)
+                if float(img[i] @ (c / np.linalg.norm(c))) >= limit:
+                    groups[-1].append(i)
+                    continue
+            groups.append([i])
+        for n, g in enumerate(groups, 1):
+            per_scene[sc if n == 1 else f"{sc}.{n}"] = g
     for sc, idx in per_scene.items():
         p = prob[idx].mean(0)
         top = np.argsort(-p)[:5]
@@ -156,7 +170,7 @@ def run(sheet_path: str, day: str) -> int:
         print(e)
         return 1
     conf = [s["confidence"] for s in r["scenes"].values()]
-    for sc, s in sorted(r["scenes"].items(), key=lambda x: int(x[0])):
+    for sc, s in sorted(r["scenes"].items(), key=lambda x: float(x[0])):
         t = s["top"][0]
         print(f"  {sc:>4}  {s['photos'][0]:<14} {display(t, language()):<32} {t['p']:.2f}  "
               + (_("on your checklist") if t["on_list"] else ""))

@@ -8,6 +8,8 @@ const S = {
                     stars: { 5: true, 4: true, 3: true, 2: true, 1: true, 0: true, none: true },
                     pending: false, rejected: false, info: {}, want: "" },
   idf: { day: null, view: null, filter: "check", names: null },
+  dev: { day: null, view: null, sel: 0, min: 5, before: false, pv: null, busy: 0, clip: null,
+         targets: { wikiaves: true, ebird: true, custom: false }, side: 2048, quality: 90 },
 };
 
 // ---------- helpers ----------
@@ -70,7 +72,7 @@ const TABS = [
   ["organize", "Organise"], ["library", "Library"], ["identify", "Identify"], ["develop", "Develop"],
   ["publish", "Publish"], ["checklists", "eBird checklists"],
 ];
-const READY = new Set(TABS.slice(0, 3).map(([id]) => id));  // the screens of phases 1 and 2
+const READY = new Set(TABS.slice(0, 4).map(([id]) => id));  // the screens of phases 1 to 3
 const screen = () => (location.hash.slice(1) || (S.sheet ? "library" : "organize"));
 
 function frame() {
@@ -104,7 +106,7 @@ async function watchJob(after) {
   polling = true;
   const el = $("#busy");
   const names = { simulate: t("Reading the files and building the plan…"), run: t("Moving the files…"), undo: t("Putting the files back…"),
-                  xmp: t("Writing the .xmp files…") };
+                  xmp: t("Writing the .xmp files…"), export: t("Developing and exporting the JPEGs…") };
   const stages = { birds: t("Finding the birds…"), species: t("Suggesting the species…"), stars: t("Giving the stars…") };
   try {
     for (;;) {
@@ -743,6 +745,228 @@ function bindIdentify() {
   };
 }
 
+// ---------- Develop ----------
+
+const CTRL = () => ({ "light.exposure": t("Exposure"), "light.highlights": t("Highlights"), "light.shadows": t("Shadows"), "light.whites": t("Whites") });
+
+async function renderDevelop() {
+  if (!S.sheet) {
+    $("#screen").innerHTML = `<div class="main"><div class="empty">${h(t("No expedition yet."))} <a href="#organize">${h(t("Organise one first."))}</a></div></div>`;
+    return;
+  }
+  const L = S.lib, D = S.dev;
+  try {
+    const r = await api("/api/library");
+    L.days = r.days; L.destination = r.destination;
+  } catch (e) { fail(e); return; }
+  if (!L.days.length) {
+    $("#screen").innerHTML = `<div class="main"><div class="empty">${h(t("The expedition folder has no day folders yet."))} <a href="#organize">${h(t("Organise the photos first."))}</a></div></div>`;
+    return;
+  }
+  if (!D.day || !L.days.some((d) => d.day === D.day)) D.day = S.idf.day && L.days.some((d) => d.day === S.idf.day) ? S.idf.day : L.days[0].day;
+  await loadDevelop();
+}
+
+async function loadDevelop() {
+  const D = S.dev;
+  try { D.view = await api(`/api/develop/${D.day}?min_stars=${D.min}`); } catch (e) { fail(e); return; }
+  if (D.sel >= D.view.photos.length) D.sel = 0;
+  D.pv = null;
+  drawDevelop();
+  if (D.view.engine && D.view.photos.length) renderPhoto();
+}
+
+function devPhoto() { return S.dev.view && S.dev.view.photos[S.dev.sel]; }
+
+function drawDevelop() {
+  const L = S.lib, D = S.dev, v = D.view;
+  const day = L.days.find((d) => d.day === D.day);
+  const engine = v.engine ? "" : `<div class="card"><div class="r">${h(t("LightCraft"))}</div>
+      <div class="muted" style="font-size:15px">${h(t("Studio develops the RAW files with LightCraft, a free program. Install its command-line tool and give its location here."))}</div>
+      <input class="i" id="lc-path" placeholder="/…/lightcraft-cli" aria-label="${h(t("LightCraft location"))}">
+      <input class="i" id="lc-models" placeholder="${h(t("Noise model folder (optional)"))}" aria-label="${h(t("Noise model folder (optional)"))}">
+      <div class="btns"><button class="b p" type="button" id="lc-save">${h(t("Save"))}</button></div></div>`;
+  const tg = D.targets;
+  const side = `<div class="list"><div class="r">${h(t("Expedition days"))}</div>
+      ${L.days.map((d) => `<button class="dayitem${d.day === D.day ? " on" : ""}" type="button" data-dday="${d.day}">${h(fmtDay(d.day))} · ${h(pretty(d.place || d.folders[0]))}</button>`).join("")}
+    </div>
+    ${engine}
+    <div class="card"><div class="r">${h(t("Photos to develop"))}</div>
+      <label class="row"><span><input type="radio" name="min" value="5" ${D.min === 5 ? "checked" : ""}> ${h(t("5 stars"))}</span></label>
+      <label class="row"><span><input type="radio" name="min" value="4" ${D.min === 4 ? "checked" : ""}> ${h(t("4 and 5 stars"))}</span></label>
+      <div class="muted" style="font-size:14px">${h(t("Your stars count first; rejected photos are left out."))}</div>
+    </div>
+    <div class="card"><div class="r">${h(t("Export"))}</div>
+      <label class="row"><span><input type="checkbox" checked disabled> ${h(t("Full size (Edited folder)"))}</span></label>
+      <label class="row"><span><input type="checkbox" data-tg="wikiaves" ${tg.wikiaves ? "checked" : ""}> ${h(t("WikiAves (up to 8 MB)"))}</span></label>
+      <label class="row"><span><input type="checkbox" data-tg="ebird" ${tg.ebird ? "checked" : ""}> ${h(t("eBird (2400 px)"))}</span></label>
+      <label class="row"><span><input type="checkbox" data-tg="custom" ${tg.custom ? "checked" : ""}> ${h(t("Custom"))}</span></label>
+      ${tg.custom ? `<div class="grid2"><label class="f">${h(t("Long side (px)"))}<input class="i" type="number" min="400" max="12000" step="100" id="c-side" value="${D.side}"></label>
+        <label class="f">${h(t("JPEG quality"))}<input class="i" type="number" min="50" max="100" id="c-q" value="${D.quality}"></label></div>` : ""}
+      <div class="btns">
+        <button class="b p" type="button" id="exp-day" ${v.engine && v.photos.length ? "" : "disabled"}>${h(t("Export the day ({n})", { n: v.photos.length }))}</button>
+        <button class="b" type="button" id="exp-one" ${v.engine && v.photos.length ? "" : "disabled"}>${h(t("Export this photo"))}</button>
+      </div>
+      <div class="muted" style="font-size:14px">${h(t("About 15 s per photo. A JPEG that is replaced goes to _to_delete."))}</div>
+    </div>`;
+  let main;
+  if (!v.ran) main = `<div class="empty">${h(t("Identify and rate this day first."))} <a href="#identify">${h(t("Identify"))}</a></div>`;
+  else if (!v.photos.length) main = `<div class="empty">${h(t("No photo with these stars on this day."))}</div>`;
+  else {
+    const p = devPhoto();
+    main = `<div class="strip film">${v.photos.map((x, i) => `<button class="mini${i === D.sel ? " on" : ""}" type="button" data-dsel="${i}" aria-label="${h(x.key)}">
+        <img loading="lazy" src="/api/thumb/${D.day}/${encodeURIComponent(x.key)}" alt="">${x.exported && x.exported.when ? `<span class="done">✓</span>` : ""}</button>`).join("")}</div>
+      <div class="devwrap">
+        <div class="devpic"><img id="dev-img" alt="${h(p.file_name)}" src="/api/thumb/${D.day}/${encodeURIComponent(p.key)}?size=l">
+          <div id="dev-state" class="devstate">${h(v.engine ? t("Preparing: measuring the light on the bird…") : t("LightCraft was not found. Give its location in Develop."))}</div></div>
+        <aside class="devctl" id="dev-ctl"></aside>
+      </div>`;
+  }
+  $("#screen").innerHTML = `<div class="bar2"><div class="crumb">${h(L.destination)} › <b>${h(day.folders.join(" · "))}</b></div></div>
+    <div class="layout"><aside class="lib-side">${side}</aside><main class="main">${main}</main></div>`;
+  $("#foot").innerHTML = `<span>${h(t("The RAW files and your .xmp files are never changed. Keys: B before/after, arrows next photo."))}</span>`;
+  drawControls();
+  bindDevelop();
+}
+
+function drawControls() {
+  const D = S.dev, p = devPhoto(), el = $("#dev-ctl");
+  if (!el || !p) return;
+  const pv = D.pv || {};
+  const auto = pv.auto || {}, adj = p.adjust || {};
+  const rng = { "light.exposure": [-2, 2, 0.05], "light.highlights": [-100, 100, 5], "light.shadows": [-100, 100, 5], "light.whites": [-100, 100, 5] };
+  el.innerHTML = `<div class="btns"><button class="b small${D.before ? " p" : ""}" type="button" id="dev-ba">${h(D.before ? t("Before (camera)") : t("After"))}</button></div>
+    ${p.respect ? `<div class="muted small">${h(t("This photo has your own .xmp: Studio keeps your light and crop."))}</div>` : ""}
+    ${Object.entries(CTRL()).map(([k, label]) => {
+      const [lo, hi, st] = rng[k];
+      const d = +(adj[k] || 0);
+      const fin = pv.final && k in pv.final ? pv.final[k] : null;
+      return `<label class="f slider">${h(label)} <span class="muted">${fin === null ? "" : h(t("{v} (auto {a}, yours {d})", { v: fin, a: auto[k] ?? 0, d: (d > 0 ? "+" : "") + d }))}</span>
+        <input type="range" min="${lo}" max="${hi}" step="${st}" value="${d}" data-ctl="${k}" ${p.respect ? "disabled" : ""}></label>`;
+    }).join("")}
+    <label class="row"><span><input type="checkbox" id="dev-nocrop" ${p.no_crop ? "checked" : ""} ${p.respect ? "disabled" : ""}> ${h(t("No crop (whole frame)"))}</span></label>
+    <div class="btns">
+      <button class="b small" type="button" id="dev-reset">${h(t("Reset"))}</button>
+      <button class="b small" type="button" id="dev-copy">${h(t("Copy settings"))}</button>
+      <button class="b small" type="button" id="dev-paste" ${D.clip ? "" : "disabled"}>${h(t("Paste"))}</button>
+      <button class="b small" type="button" id="dev-burst">${h(t("Apply to the burst"))}</button>
+    </div>
+    <div class="r" style="margin-top:8px">${h(t("File"))}</div>
+    <div class="small">${h(p.file_name)}</div>
+    ${p.exported && p.exported.when ? `<div class="small">${h(t("Exported on {when}:", { when: p.exported.when }))}<br>${p.exported.files.map(h).join("<br>")}</div>` : `<div class="small">${h(t("Not exported yet."))}</div>`}`;
+  bindControls();
+}
+
+let devTimer;
+async function renderPhoto(change) {
+  const D = S.dev, p = devPhoto();
+  if (!p) return;
+  const n = ++D.busy;
+  const st = $("#dev-state");
+  if (st) { st.hidden = false; st.textContent = p.prepared ? t("Rendering…") : t("Preparing: measuring the light on the bird…"); }
+  try {
+    const r = await api(`/api/develop/${D.day}/${encodeURIComponent(p.key)}/preview`, change || {});
+    if (n !== D.busy || devPhoto() !== p) return;        // an older request: a newer one is coming
+    D.pv = r; p.prepared = true; p.adjust = r.adjust; p.no_crop = r.no_crop; p.respect = r.respect;
+    D.after = r.url;
+    if (!D.before) $("#dev-img").src = r.url;
+    if (st) st.hidden = true;
+    drawControls();
+  } catch (e) { if (st) st.hidden = true; fail(e); }
+}
+
+function changeAdjust() {
+  const D = S.dev, p = devPhoto();
+  const adj = {};
+  document.querySelectorAll("[data-ctl]").forEach((el) => { if (+el.value) adj[el.dataset.ctl] = +el.value; });
+  p.adjust = adj;
+  clearTimeout(devTimer);
+  devTimer = setTimeout(() => renderPhoto({ adjust: adj }), 450);
+}
+
+function toggleBefore() {
+  const D = S.dev, p = devPhoto();
+  if (!p) return;
+  D.before = !D.before;
+  $("#dev-img").src = D.before || !D.after ? `/api/thumb/${D.day}/${encodeURIComponent(p.key)}?size=l` : D.after;
+  const b = $("#dev-ba");
+  if (b) { b.textContent = D.before ? t("Before (camera)") : t("After"); b.classList.toggle("p", D.before); }
+}
+
+function bindControls() {
+  const D = S.dev, p = devPhoto();
+  document.querySelectorAll("[data-ctl]").forEach((el) => (el.oninput = changeAdjust));
+  $("#dev-ba").onclick = toggleBefore;
+  $("#dev-nocrop").onchange = (e) => renderPhoto({ no_crop: e.target.checked });
+  $("#dev-reset").onclick = () => renderPhoto({ adjust: {}, no_crop: false });
+  $("#dev-copy").onclick = () => { D.clip = { adjust: { ...(p.adjust || {}) }, no_crop: !!p.no_crop }; toast(t("Settings copied.")); drawControls(); };
+  $("#dev-paste").onclick = () => D.clip && renderPhoto({ adjust: D.clip.adjust, no_crop: D.clip.no_crop });
+  $("#dev-burst").onclick = async () => {
+    try {
+      const r = await api(`/api/develop/${D.day}/copy`, { from: p.key, to: "burst" });
+      toast(r.copied ? t("Settings applied to {n} photos of the burst.", { n: r.copied }) : t("This burst has only this photo."));
+      const keep = D.sel; await loadDevelop(); D.sel = keep;
+    } catch (e) { fail(e); }
+  };
+}
+
+function devSelect(i) {
+  const D = S.dev;
+  if (!D.view || !D.view.photos.length) return;
+  D.sel = Math.min(Math.max(i, 0), D.view.photos.length - 1);
+  D.pv = null; D.after = null; D.before = false;
+  drawDevelop();
+  renderPhoto();
+}
+
+async function exportKeys(keys) {
+  const D = S.dev;
+  const targets = { ...D.targets };
+  if (targets.custom) targets.custom = { long_side: +D.side, quality: +D.quality };
+  try {
+    await api(`/api/develop/${D.day}/export`, { keys, targets });
+    await watchJob(async (r) => {
+      toast(t("JPEGs exported: {n}.", { n: r.done }) + (r.failed.length ? " " + t("Failed: {n} (see the terminal).", { n: r.failed.length }) : ""), !!r.failed.length);
+      if (r.failed.length) console.warn(r.failed);
+      const keep = D.sel; await loadDevelop(); D.sel = keep;
+    });
+  } catch (e) { fail(e); }
+}
+
+function bindDevelop() {
+  const D = S.dev;
+  document.querySelectorAll("[data-dday]").forEach((el) => (el.onclick = () => { D.day = el.dataset.dday; D.sel = 0; loadDevelop(); }));
+  document.querySelectorAll("input[name=min]").forEach((el) => (el.onchange = () => { D.min = +el.value; D.sel = 0; loadDevelop(); }));
+  document.querySelectorAll("[data-tg]").forEach((el) => (el.onchange = () => {
+    D.targets[el.dataset.tg] = el.checked;
+    drawDevelop();                                   // keeps the rendered photo on screen
+    if (D.after && !D.before) $("#dev-img").src = D.after;
+    if (D.pv && $("#dev-state")) $("#dev-state").hidden = true;
+  }));
+  const cs = $("#c-side"); if (cs) cs.onchange = (e) => (D.side = +e.target.value);
+  const cq = $("#c-q"); if (cq) cq.onchange = (e) => (D.quality = +e.target.value);
+  document.querySelectorAll("[data-dsel]").forEach((el) => (el.onclick = () => devSelect(+el.dataset.dsel)));
+  const save = $("#lc-save");
+  if (save) save.onclick = async () => {
+    try { await api("/api/develop/engine", { path: $("#lc-path").value, noise_models: $("#lc-models").value }); await loadDevelop(); }
+    catch (e) { fail(e); }
+  };
+  const ed = $("#exp-day");
+  if (ed) ed.onclick = () => {
+    if (confirm(t("Develop and export {n} photos? It takes about 15 s per photo.", { n: D.view.photos.length }))) exportKeys(D.view.photos.map((p) => p.key));
+  };
+  const eo = $("#exp-one");
+  if (eo) eo.onclick = () => devPhoto() && exportKeys([devPhoto().key]);
+}
+
+document.addEventListener("keydown", (e) => {
+  if (screen() !== "develop" || !S.dev.view) return;
+  if (e.target.closest("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "ArrowRight") { devSelect(S.dev.sel + 1); e.preventDefault(); }
+  else if (e.key === "ArrowLeft") { devSelect(S.dev.sel - 1); e.preventDefault(); }
+  else if (e.key === "b" || e.key === "B") toggleBefore();
+});
+
 // ---------- start ----------
 
 async function render() {
@@ -750,6 +974,7 @@ async function render() {
   $("#foot").innerHTML = `<span>${h(t("Photos stay on your computer. Nothing is deleted: rejects go to the _to_delete folder."))}</span>`;
   if (screen() === "library") await renderLibrary();
   else if (screen() === "identify") await renderIdentify();
+  else if (screen() === "develop") await renderDevelop();
   else await renderOrganize();
 }
 

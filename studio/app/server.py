@@ -596,7 +596,8 @@ def identify_view(day: str):
     scenes = OrderedDict()
     for r in tri:
         k = Path(r["file"]).stem
-        sc = scenes.setdefault(r["scene"], dict(scene=r["scene"], time=r["datetime"][11:19], place=r["place"],
+        g = str(ids.get("photos", {}).get(k, r["scene"]))
+        sc = scenes.setdefault(g, dict(scene=g, time=r["datetime"][11:19], place=r["place"],
                                                 keys=[], birds=[]))
         sc["keys"].append(k)
         if r["bird"] == "yes":
@@ -695,6 +696,115 @@ def species_names():
     lang = i18n.language()
     from ..species import display
     return {"names": [dict(name=display(e, lang), sci=e["sci"]) for e in lst]}
+
+
+# ---------- Develop: adjust, preview and export the JPEGs ----------
+
+def _dev_raw(sheet: dict, day: str, key: str) -> Path:
+    p = day_files(sheet, _day(day)).get(key)
+    if not p or p.suffix.lower() in (".jpg", ".jpeg"):
+        raise HTTPException(404, _("Photo not found."))
+    return p
+
+
+@app.get("/api/develop/{day}")
+def develop_view(day: str, min_stars: int = 5):
+    from .. import develop as dv
+    sheet = need_sheet()
+    _day(day)
+    cli, _env = dv.engine()
+    data = dv.load(sheet, day)
+    tri = dv.triage_rows(sheet, day)
+    photos = []
+    for k in dv.to_develop(sheet, day, min_stars):
+        info = data.get(k, {})
+        photos.append(dict(key=k, scene=tri.get(k, {}).get("scene", ""), file_name=dv.file_name(sheet, day, k),
+                           adjust=info.get("adjust", {}), no_crop=bool(info.get("no_crop")),
+                           respect=bool(info.get("respect")), prepared="auto" in info,
+                           exported=info.get("exported", {})))
+    _ed, ex = dv.rules()
+    return dict(day=day, engine=cli, ran=(Path(sheet["destination"]) / WORK / day / "ratings.json").exists(),
+                photos=photos, controls={k: list(v) for k, v in dv.CONTROLS.items()},
+                custom=ex["targets"]["custom"])
+
+
+@app.post("/api/develop/{day}/{key}/preview")
+def develop_preview(day: str, key: str, body: dict = Body(...)):
+    """Saves the sliders of one photo and renders it as it will come out (a few seconds)."""
+    from .. import develop as dv
+    sheet = need_sheet()
+    raw = _dev_raw(sheet, day, key)
+    if "adjust" in body or "no_crop" in body:
+        dv.set_adjust(sheet, day, key, body.get("adjust"), body.get("no_crop"))
+    try:
+        out = dv.render_preview(sheet, day, key, raw)
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+    info = dv.load(sheet, day).get(key, {})
+    return dict(url=f"/api/develop/{day}/{key}/image/{out.stem.split('_')[-1]}", auto=info.get("auto", {}),
+                adjust=info.get("adjust", {}), final=dv.final_values(info), no_crop=bool(info.get("no_crop")),
+                respect=bool(info.get("respect")))
+
+
+@app.get("/api/develop/{day}/{key}/image/{h}")
+def develop_image(day: str, key: str, h: str):
+    sheet = need_sheet()
+    _dev_raw(sheet, day, key)
+    f = Path(sheet["destination"]) / WORK / day / "develop" / f"{key}_{h}.jpg"
+    if not re.fullmatch(r"[0-9a-f]{10}", h) or not f.exists():
+        raise HTTPException(404)
+    return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+
+@app.post("/api/develop/{day}/copy")
+def develop_copy(day: str, body: dict = Body(...)):
+    """Copies the sliders of one photo to others: {"from": key, "to": [keys]} or {"from": key, "to": "burst"}."""
+    from .. import develop as dv
+    sheet = need_sheet()
+    src = str(body.get("from") or "")
+    _dev_raw(sheet, day, src)
+    to = body.get("to")
+    if to == "burst":
+        tri = dv.triage_rows(sheet, day)
+        groups = read_json(Path(sheet["destination"]) / WORK / day / "ids.json", {}).get("photos", {})
+        group = lambda k: str(groups.get(k, tri.get(k, {}).get("scene")))     # the same bird, as in Identify
+        to = [k for k in tri if group(k) == group(src)]
+    if not isinstance(to, list):
+        raise HTTPException(400)
+    return {"copied": dv.copy_settings(sheet, day, src, [str(k) for k in to])}
+
+
+@app.post("/api/develop/{day}/export")
+def develop_export(day: str, body: dict = Body(...)):
+    """Exports the JPEGs (one task in the background). {"keys": [...], "targets": {"wikiaves": true, …}}."""
+    from .. import develop as dv
+    sheet = need_sheet()
+    _day(day)
+    if not dv.engine()[0]:
+        raise HTTPException(400, _("LightCraft was not found. Give its location in Develop."))
+    keys = [str(k) for k in (body.get("keys") or [])] or dv.to_develop(sheet, day)
+    targets = {k: v for k, v in (body.get("targets") or {}).items() if k in ("wikiaves", "ebird", "custom") and v}
+
+    def work(progress):
+        return dv.export_day(sheet, day, keys, targets, progress)
+
+    return start_job("export", work)
+
+
+@app.post("/api/develop/engine")
+def develop_engine(body: dict = Body(...)):
+    """Saves where LightCraft (and, optionally, the noise model) are on this computer."""
+    path = str(body.get("path") or "").strip()
+    if not Path(path).is_file():
+        raise HTTPException(400, _("File not found: {path}", path=path))
+    changes = {"lightcraft": path}
+    models = str(body.get("noise_models") or "").strip()
+    if models:
+        if not Path(models).is_dir():
+            raise HTTPException(400, _("Folder not found: {path}", path=models))
+        changes["noise_models"] = models
+    save_settings(**changes)
+    return {"ok": True}
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

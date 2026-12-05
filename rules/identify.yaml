@@ -6,6 +6,11 @@
 # people often create the checklist later).
 checklist_weight: 20
 
+# A scene (photos less than 10 s apart) can hold different birds. A photo whose bird looks too
+# different from the photos before it (BioCLIP image similarity below this) starts a new group.
+# Measured 2026-12-05: macaws vs a cormorant 0.34; the same bird on another background 0.67.
+same_bird_similarity: 0.55
+
 # Confidence of the top suggestion for the scene
 likely: 0.5        # at or above: likely
 possible: 0.3      # at or above: possible; below: no ID

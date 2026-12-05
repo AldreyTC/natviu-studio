@@ -131,4 +131,15 @@ kbd { border: 1px solid var(--edge); border-radius: 3px; padding: 0 5px; font: 1
 .st-pending .tag.st { border-color: var(--warn); color: var(--warn); }
 .seg input.i { flex: 1; }
 
+/* Develop */
+.film { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+.film .mini { flex: 0 0 92px; }
+.mini .done { position: absolute; right: 4px; top: 2px; color: var(--primary); font-weight: 700; text-shadow: 0 0 3px #000; }
+.devwrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: start; }
+.devpic { position: relative; flex: 999 1 520px; min-width: 0; background: var(--bar); padding: 8px; border-radius: 3px; }
+.devpic img { width: 100%; max-height: 72vh; object-fit: contain; display: block; }
+.devstate { position: absolute; left: 16px; bottom: 16px; background: var(--pick); border: 1px solid var(--accent); padding: 6px 10px; border-radius: 3px; font-size: 14px; }
+.devctl { flex: 1 1 280px; display: flex; flex-direction: column; gap: 10px; }
+.slider input[type=range] { width: 100%; accent-color: var(--accent); min-height: 32px; }
+
 @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }

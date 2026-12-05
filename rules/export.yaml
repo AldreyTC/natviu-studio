@@ -29,3 +29,18 @@ social_formats:
 
 wikiaves:
   max_mb: 8
+
+# Copies made from the master JPEG (Edited/<day folder>/) by the Develop screen. Same file name.
+targets:
+  wikiaves:
+    folder: {en: "Exported/WikiAves", pt: "Exportadas/WikiAves"}
+    max_mb: 8                  # WikiAves limit; quality goes down first, then the size
+    quality: 95
+  ebird:
+    folder: {en: "Exported/eBird", pt: "Exportadas/eBird"}
+    long_side_px: 2400         # eBird takes larger files; this keeps the upload quick
+    quality: 90
+  custom:
+    folder: {en: "Exported/Custom", pt: "Exportadas/Personalizado"}
+    long_side_px: 2048         # the Develop screen can change it
+    quality: 90

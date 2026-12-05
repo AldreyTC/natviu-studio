@@ -84,9 +84,9 @@ def make(sheet: dict, day: str) -> dict:
             stars[r["file"]] = (int(r["auto_stars"]), r["reason"])
         elif r["bird"] != "yes":
             stars[r["file"]] = (0, "not_read")         # the photo could not be opened
-    by_scene = defaultdict(list)
+    by_scene = defaultdict(list)          # the same bird: the scene, or its part with that bird (identify)
     for r in birds:
-        by_scene[r["scene"]].append(r)
+        by_scene[str(ids["photos"].get(Path(r["file"]).stem, r["scene"]))].append(r)
     for rs in by_scene.values():
         rs.sort(key=lambda r: -r["score"])
         best, fours = rs[0]["score"] or 1.0, 0
@@ -110,7 +110,7 @@ def make(sheet: dict, day: str) -> dict:
         k = Path(r["file"]).stem
         sc = ids["scenes"].get(str(ids["photos"].get(k, "")), {})
         sp = confirmed.get(k) or (translate(sc["top"][0]["sci"], cc, "en") if sc and sc["confidence"] != "no_id"
-                                  else f"scene{r['scene']}")
+                                  else f"scene{ids['photos'].get(k, r['scene'])}")
         groups[(sp, r["place"])].append(r)
     for rs in groups.values():
         best = max(rs, key=lambda r: r["score"])
