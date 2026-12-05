@@ -250,7 +250,7 @@ function drawViewer() {
     </div>
     <div class="vpic" id="vpic"><img src="${thumb(p.key, true)}" alt="${h(p.species || p.name)}"></div>
     <div class="vbar">
-      <div class="sp${p.species ? "" : " pend"}">${h(p.species || (p.suggested ? t("{name}?", { name: p.suggested }) : t("Species pending")))}</div>
+      ${speciesBlock(p)}
       <div class="starbtns big" role="group" aria-label="${h(t("Stars"))}">
         ${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-set="${n}" class="${(p.stars || 0) >= n ? "on" : ""}" aria-label="${h(t("{n} stars", { n }))}">★</button>`).join("")}
       </div>
@@ -266,6 +266,7 @@ function drawViewer() {
   $("#vnext").onclick = () => step(1);
   $("#vrej").onclick = () => setMark(p, { rejected: !p.rejected });
   document.querySelectorAll("#viewer [data-set]").forEach((el) => (el.onclick = () => setMark(p, { stars: +el.dataset.set === p.stars ? null : +el.dataset.set })));
+  bindSpecies(p);
   const pic = $("#vpic");
   let x0 = null;
   pic.ontouchstart = (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; };
@@ -277,6 +278,53 @@ function drawViewer() {
   };
   const next = V.keys[V.i + 1];
   if (next) new Image().src = thumb(next, true);   // ready before the swipe
+}
+
+// The species of the photo's scene, in the large view: all the options and a field to type another.
+function sceneOf(key) {
+  return R.view && R.view.scenes ? R.view.scenes.find((s) => s.keys.includes(key)) : null;
+}
+
+function speciesBlock(p) {
+  const sc = sceneOf(p.key);
+  const name = p.species || (sc && sc.current) || "";
+  if (!sc || !sc.birds.length) {
+    return `<div class="sp${name ? "" : " pend"}">${h(name || t("Species pending"))}</div>`;
+  }
+  const opts = sc.top.filter((o) => o.name !== sc.confirmed)
+    .map((o) => `<button class="b small" type="button" data-vpick="${h(o.name)}">${h(o.name)} · ${pct(o.p)}${o.on_list ? " ✓" : ""}</button>`).join("");
+  return `<div class="vsp">
+      <div><span class="sp${sc.status === "confirmed" ? "" : " pend"}">${h(sc.confirmed || (sc.current ? t("{name}?", { name: sc.current }) : t("Species pending")))}</span>
+        <span class="tag st">${h(STATUS()[sc.status])}</span></div>
+      ${opts ? `<div class="btns">${opts}</div>` : ""}
+      <div class="seg">
+        <input class="i" list="spnames" id="vtype" placeholder="${h(t("Type the right species"))}" aria-label="${h(t("Species"))}">
+        <button class="b p" type="button" id="vok">${h(t("Save"))}</button>
+        ${sc.status === "confirmed" ? `<button class="b small" type="button" data-vpick="">${h(t("Undo confirmation"))}</button>` : ""}
+      </div>
+      <div class="small">${h(sc.keys.length > 1 ? t("Applies to the {n} photos of this scene.", { n: sc.keys.length }) : t("Applies to this photo."))} ✓ = ${h(t("on your checklist"))}</div>
+    </div>`;
+}
+
+function bindSpecies(p) {
+  const sc = sceneOf(p.key);
+  if (!sc) return;
+  const save = async (name) => {
+    try {
+      await api(`/api/confirm/${R.day}`, { scene: sc.scene, species: name });
+      const [v, ph] = await Promise.all([api(`/api/scenes/${R.day}`), api(`/api/day/${R.day}`)]);
+      R.view = v;
+      R.photos = ph.photos;
+      R.byKey = Object.fromEntries(R.photos.map((x) => [x.key, x]));
+      toast(name ? t("Saved: {name}", { name }) : t("Confirmation undone"));
+      drawViewer();
+    } catch (e) { fail(e); }
+  };
+  document.querySelectorAll("#viewer [data-vpick]").forEach((el) => (el.onclick = () => save(el.dataset.vpick)));
+  const ok = $("#vok");
+  if (ok) ok.onclick = () => { const v = $("#vtype").value.trim(); if (v) save(v); };
+  const ty = $("#vtype");
+  if (ty) ty.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); ok.click(); } };
 }
 
 function step(d) {

@@ -638,7 +638,7 @@ function sceneCard(sc) {
   const badge = (o) => o.on_list ? `<span class="tag ok">${h(t("on your checklist"))}</span>` : `<span class="tag">${h(t("not on your checklists"))}</span>`;
   const others = sc.top.slice(sc.status === "confirmed" ? 0 : 1, 5).filter((o) => o.name !== sc.current)
     .map((o) => `<button class="b small" type="button" data-pick-sp="${h(o.name)}" data-scene="${h(sc.scene)}">${h(o.name)} · ${pct(o.p)}</button>`).join("");
-  return `<div class="card scene st-${sc.status}">
+  return `<div class="card scene st-${sc.status}" data-sc="${h(sc.scene)}">
     <div class="l1"><span class="r">${h(t("Scene {n}", { n: sc.scene }))} · ${h(sc.time.slice(0, 5))} · ${h(pretty(sc.place))}</span>
       <span class="tag st">${h(STATUS()[sc.status])}</span></div>
     <div class="strip">${thumbs}</div>
@@ -725,7 +725,10 @@ function bindIdentify() {
   document.querySelectorAll("[data-confirm]").forEach((el) => (el.onclick = () => confirmScene(el.dataset.confirm, el.dataset.name)));
   document.querySelectorAll("[data-pick-sp]").forEach((el) => (el.onclick = () => confirmScene(el.dataset.scene, el.dataset.pickSp)));
   document.querySelectorAll("[data-sp-input]").forEach((el) => (el.onchange = () => { if (el.value.trim()) confirmScene(el.dataset.spInput, el.value.trim()); }));
-  document.querySelectorAll("[data-open]").forEach((el) => (el.onclick = () => { S.lib.day = I.day; S.lib.want = el.dataset.open; location.hash = "#library"; }));
+  document.querySelectorAll("[data-open]").forEach((el) => (el.onclick = () => {
+    const sc = el.closest("[data-sc]") && I.view.scenes.find((x) => x.scene === el.closest("[data-sc]").dataset.sc);
+    if (sc) openSceneView(sc.scene, Math.max(0, sc.keys.indexOf(el.dataset.open)));
+  }));
   $("#run-id").onclick = async () => {
     try {
       await api(`/api/identify/${I.day}`, {});
@@ -749,6 +752,91 @@ function bindIdentify() {
     } catch (e) { fail(e); }
   };
 }
+
+// Large view of a scene's photos, with the species: all the options and a field to type another.
+function openSceneView(scene, i) {
+  S.idf.sv = { scene, i };
+  let el = $("#idview");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "idview";
+    document.body.appendChild(el);
+    el.onclick = (e) => { if (e.target.id === "idview") closeSceneView(); };
+  }
+  el.hidden = false;
+  drawSceneView();
+}
+
+function closeSceneView() {
+  S.idf.sv = null;
+  const el = $("#idview");
+  if (el) el.hidden = true;
+}
+
+function drawSceneView() {
+  const I = S.idf, V = I.sv;
+  const sc = V && I.view.scenes.find((x) => x.scene === V.scene);
+  if (!sc) { closeSceneView(); return; }
+  V.i = Math.min(Math.max(V.i, 0), sc.keys.length - 1);
+  const k = sc.keys[V.i];
+  const opts = sc.top.filter((o) => o.name !== sc.confirmed)
+    .map((o) => `<button class="b small" type="button" data-svpick="${h(o.name)}">${h(o.name)} · ${pct(o.p)}${o.on_list ? " ✓" : ""}</button>`).join("");
+  $("#idview").innerHTML = `<div class="svbox" role="dialog" aria-modal="true" aria-label="${h(t("Scene {n}", { n: sc.scene }))}">
+    <div class="svpic"><img src="/api/thumb/${I.day}/${encodeURIComponent(k)}?size=l" alt="${h(k)}">
+      <div class="svnav">
+        <button class="b small" type="button" id="sv-prev" ${V.i ? "" : "disabled"} aria-label="${h(t("Previous photo"))}">‹</button>
+        <span class="small">${V.i + 1} / ${sc.keys.length} · ${h(k)} <span class="stars">${starText(sc.stars[k])}</span></span>
+        <button class="b small" type="button" id="sv-next" ${V.i < sc.keys.length - 1 ? "" : "disabled"} aria-label="${h(t("Next photo"))}">›</button>
+      </div>
+    </div>
+    <div class="svside">
+      <div class="l1"><span class="r">${h(t("Scene {n}", { n: sc.scene }))} · ${h(sc.time.slice(0, 5))} · ${h(pretty(sc.place))}</span>
+        <button class="b small" type="button" id="sv-close">${h(t("Close"))}</button></div>
+      <div><span class="spname">${h(sc.confirmed || sc.current || t("Species pending"))}</span> <span class="tag st">${h(STATUS()[sc.status])}</span></div>
+      ${sc.birds.length ? `
+        <div class="muted small2">${h(t("Options from Studio (✓ = on your checklist):"))}</div>
+        <div class="btns">${opts}</div>
+        <div class="seg">
+          <input class="i" list="spnames" id="sv-type" placeholder="${h(t("Type the right species"))}" aria-label="${h(t("Species"))}">
+          <button class="b p" type="button" id="sv-ok">${h(t("Save"))}</button>
+        </div>
+        ${sc.status === "confirmed" ? `<div class="btns"><button class="b small" type="button" data-svpick="">${h(t("Undo confirmation"))}</button></div>` : ""}
+        <div class="muted small2">${h(sc.keys.length > 1 ? t("Applies to the {n} photos of this scene.", { n: sc.keys.length }) : t("Applies to this photo."))}</div>
+        <div class="small">${h(t("Edited photo name"))}: ${h(sc.file_name)}</div>`
+      : `<div class="muted small2">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>`}
+      <div class="btns"><button class="b small" type="button" id="sv-lib">${h(t("Open in the Library"))}</button></div>
+      <div class="keys">${t("Keys: {arrows} photos of the scene · {esc} close", { arrows: "<kbd>←</kbd> <kbd>→</kbd>", esc: "<kbd>Esc</kbd>" })}</div>
+    </div>
+  </div>`;
+  const save = async (name) => {
+    try {
+      await api(`/api/identify/${I.day}/confirm`, { scene: sc.scene, species: name });
+      I.view = await api(`/api/identify/${I.day}`);
+      toast(name ? t("Saved: {name}", { name }) : t("Confirmation undone"));
+      drawIdentify();
+      drawSceneView();
+    } catch (e) { fail(e); }
+  };
+  $("#sv-close").onclick = closeSceneView;
+  $("#sv-prev").onclick = () => { V.i -= 1; drawSceneView(); };
+  $("#sv-next").onclick = () => { V.i += 1; drawSceneView(); };
+  $("#sv-lib").onclick = () => { closeSceneView(); S.lib.day = I.day; S.lib.want = k; location.hash = "#library"; };
+  document.querySelectorAll("#idview [data-svpick]").forEach((b) => (b.onclick = () => save(b.dataset.svpick)));
+  const ok = $("#sv-ok");
+  if (ok) {
+    ok.onclick = () => { const v = $("#sv-type").value.trim(); if (v) save(v); };
+    $("#sv-type").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); ok.click(); } };
+  }
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!S.idf.sv || screen() !== "identify") return;
+  if (e.key === "Escape") { closeSceneView(); return; }
+  if (e.target.closest("input, select, textarea")) return;
+  if (e.key === "ArrowRight") { S.idf.sv.i += 1; drawSceneView(); e.preventDefault(); }
+  else if (e.key === "ArrowLeft") { S.idf.sv.i -= 1; drawSceneView(); e.preventDefault(); }
+});
+window.addEventListener("hashchange", closeSceneView);
 
 // ---------- Develop ----------
 

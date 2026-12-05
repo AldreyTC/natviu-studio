@@ -43,10 +43,15 @@ input.code { font-size: 32px; letter-spacing: .3em; text-align: center; min-heig
 .vbar .sp { flex-basis: 100%; text-align: center; font-size: 18px; }
 .starbtns.big button { font-size: 40px; min-width: 52px; min-height: 56px; }
 .vbar .b { min-height: 52px; min-width: 52px; justify-content: center; font-size: 18px; }
-.vbar .small { flex-basis: 100%; text-align: center; }
+.vbar > .small { flex-basis: 100%; text-align: center; }
 
 @media (max-width: 560px) {
   .tab header.top .brand { font-size: 17px; }
   #head { justify-content: flex-start; }
   .starbtns.big button { font-size: 34px; min-width: 46px; }
 }
+.vsp { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; max-width: 900px; }
+.vsp .btns, .vsp > div { width: 100%; justify-content: center; }
+.vsp .b.small { min-height: 40px; font-size: 15px; }
+.vsp .seg { width: 100%; max-width: 520px; }
+.vsp .sp { font-size: 20px; margin-right: 8px; }

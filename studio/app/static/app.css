@@ -149,6 +149,16 @@ h3 { margin: 8px 0 0; font-size: 19px; font-weight: 400; }
 label.l1 { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
 ol.steps { margin: 4px 0 0; padding-left: 22px; line-height: 1.6; }
 
+/* Identify: large view of a scene */
+#idview { position: fixed; inset: 0; z-index: 15; background: rgba(15, 14, 11, .85); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.svbox { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; display: flex; flex-wrap: wrap; width: min(1400px, 100%); max-height: 100%; overflow: auto; }
+.svpic { flex: 999 1 560px; min-width: 0; background: var(--bar); display: flex; flex-direction: column; }
+.svpic img { width: 100%; max-height: 78vh; object-fit: contain; display: block; }
+.svnav { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px; }
+.svside { flex: 1 1 320px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.svside > .l1 { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.svside > .l1 .b { white-space: nowrap; }
+
 /* Tablet review panel */
 #tabpanel { position: fixed; inset: 0; z-index: 20; background: rgba(15, 14, 11, .7); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .tabcard { max-width: 640px; width: 100%; gap: 12px; }

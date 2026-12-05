@@ -411,5 +411,11 @@
   "Your eBird data was read again.": "Seus dados do eBird foram lidos de novo.",
   "1 photo": "1 foto",
   "Build the eBird file (1 checklist)": "Gerar o arquivo do eBird (1 lista)",
-  "Checklists: {n}. Species lines: {r}.": "Listas: {n}. Linhas de espécie: {r}."
+  "Checklists: {n}. Species lines: {r}.": "Listas: {n}. Linhas de espécie: {r}.",
+  "Options from Studio (✓ = on your checklist):": "Opções do Estúdio (✓ = está na sua lista):",
+  "Type the right species": "Digite a espécie certa",
+  "Applies to the {n} photos of this scene.": "Vale para as {n} fotos desta cena.",
+  "Applies to this photo.": "Vale para esta foto.",
+  "Open in the Library": "Abrir na Biblioteca",
+  "Keys: {arrows} photos of the scene · {esc} close": "Teclas: {arrows} fotos da cena · {esc} fecha"
 }
