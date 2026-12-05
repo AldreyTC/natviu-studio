@@ -13,7 +13,8 @@ quotes) for the chosen outings, in <destination>/_studio/<day>/. The user upload
 recognise. Studio never sends anything to eBird by itself.
 
 Species of a photo: the user's confirmation, else the suggestion fit for the file name (same rule as
-the file names). Photos with the species pending are counted, never guessed.
+the file names). Photos with the species pending are counted, never guessed. Photos of another group
+(reptile, butterfly…, groups.py), chosen by the user or suggested by BioCLIP, are left out.
 """
 import csv
 import json
@@ -110,11 +111,16 @@ def compare(sheet: dict, day: str) -> dict:
                 return c["subId"]
         return None
 
-    photos = []
+    not_bird = read_json(out / "groups.json", {})        # reptiles, butterflies…: never on eBird
+    photos, others = [], 0
     for r in csv.DictReader(open(out / "triage.csv", encoding="utf-8")):
         if r["bird"] != "yes" or not r["datetime"]:
             continue
         k = Path(r["file"]).stem
+        sc = ids.get("scenes", {}).get(str(ids.get("photos", {}).get(k, "")), {})
+        if not_bird.get(k) or (not confirmed.get(k) and sc.get("group")):
+            others += 1
+            continue
         name, sure = species_for(k, ids, confirmed, lang)
         e = entry(name, cc) if name else None
         seg = segment_at(itinerary, r["datetime"][11:16]) if itinerary else {}
@@ -183,7 +189,7 @@ def compare(sheet: dict, day: str) -> dict:
                         pending=sum(1 for p in ps if not p["sp"]), species=species_of(ps),
                         built=built.get(oid, "")))
     return dict(day=day, ran=True, country=cc, region=region(sheet), checklists=mine, outings=new,
-                covered=sum(1 for p in photos if p["checklist"]), with_bird=len(photos))
+                covered=sum(1 for p in photos if p["checklist"]), with_bird=len(photos), not_bird=others)
 
 
 def clean(s, ascii_only: bool = True) -> str:

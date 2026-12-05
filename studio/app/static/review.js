@@ -98,7 +98,7 @@ async function loadNames() {
   try {
     const r = await api("/api/species");
     $("#spnames").innerHTML = r.names.map((n) => `<option value="${h(n.name)}">${h(n.sci)}</option>`).join("");
-    R.names = true;
+    R.names = r.names;
   } catch (e) { /* the field still accepts typed names */ }
 }
 
@@ -123,6 +123,15 @@ function draw() {
 
 const STATUS = () => ({ confirmed: t("Species confirmed"), suggested: t("Species suggested"), pending: t("Species pending"), no_bird: t("No bird found") });
 const pct = (p) => `${Math.round(p * 100)}%`;
+const groupTag = (sc) => sc.group && !sc.group_suggested ? ` <span class="tag">${h(sc.group_label)}</span>` : "";
+
+/** The group of a typed name: a name of a group list wins; a bird name is a bird; else the hint. */
+function groupOf(name, hint) {
+  const n = (Array.isArray(R.names) ? R.names : []).find((x) => x.name.toLowerCase() === name.toLowerCase() || x.sci.toLowerCase() === name.toLowerCase());
+  if (n) return n.group || "bird";
+  return hint || "";
+}
+const hintOf = (sc) => (sc.group_suggested || (sc.status === "confirmed" && sc.group) ? sc.group : "");
 
 function sceneCard(sc) {
   const top = sc.top[0];
@@ -135,8 +144,13 @@ function sceneCard(sc) {
       <span class="count">${sc.keys.length > 1 ? h(t("{n} photos", { n: sc.keys.length })) : ""}</span>
       <span class="stars">${starText(sc.stars[sc.best])}</span>
     </button>
-    <div class="l1"><span class="small">${h(sc.time.slice(0, 5))} · ${h(pretty(sc.place))}</span><span class="tag st">${h(STATUS()[sc.status])}</span></div>
-    ${sc.birds.length ? `
+    <div class="l1"><span class="small">${h(sc.time.slice(0, 5))} · ${h(pretty(sc.place))}</span><span class="tag st">${h(STATUS()[sc.status])}</span>${groupTag(sc)}</div>
+    ${sc.group_suggested ? `
+      <div class="sugg"><span class="spname">${h(t("Looks like: {group}", { group: sc.group_label.toLowerCase() }))}</span> <span class="muted small">${pct(sc.group_p)}</span></div>
+      <div class="btns">${(sc.group_top || []).slice(0, 3).map((o) => `<button class="b small" type="button" data-pick="${h(o.name)}" data-group="${h(sc.group)}" data-scene="${h(sc.scene)}">${h(o.name)} · ${pct(o.p)}</button>`).join("")}
+        <button class="b small" type="button" data-pick="" data-group="${h(sc.group)}" data-scene="${h(sc.scene)}">${h(t("Just “{group}”", { group: sc.group_label }))}</button></div>
+      <div class="muted small">${h(t("Not a bird: it stays out of eBird. Choose the name or type it."))}</div>`
+    : sc.birds.length ? `
       <div class="sugg"><span class="spname">${h(name || t("Species pending"))}</span>
         ${top && sc.status !== "confirmed" ? `<span class="muted small">${pct(top.p)}${top.on_list ? " · " + h(t("on your checklist")) : ""}</span>` : ""}</div>
       ${others ? `<div class="btns">${others}</div>` : ""}
@@ -170,8 +184,11 @@ function drawSpecies() {
       <button class="b p" type="button" id="approve">${h(ap.at ? t("Approve again") : t("Approve the day"))}</button>
     </div>`;
   document.querySelectorAll("[data-filter]").forEach((el) => (el.onclick = () => { R.filter = el.dataset.filter; drawSpecies(); }));
-  document.querySelectorAll("[data-pick]").forEach((el) => (el.onclick = () => confirmScene(el.dataset.scene, el.dataset.pick)));
-  document.querySelectorAll("[data-type]").forEach((el) => (el.onchange = () => { if (el.value.trim()) confirmScene(el.dataset.type, el.value.trim()); }));
+  document.querySelectorAll("[data-pick]").forEach((el) => (el.onclick = () => confirmScene(el.dataset.scene, el.dataset.pick, el.dataset.group)));
+  document.querySelectorAll("[data-type]").forEach((el) => (el.onchange = () => {
+    const v = el.value.trim(), sc = R.view.scenes.find((s) => s.scene === el.dataset.type);
+    if (v) confirmScene(el.dataset.type, v, groupOf(v, sc ? hintOf(sc) : ""));
+  }));
   document.querySelectorAll("[data-scene-open]").forEach((el) => (el.onclick = () => {
     const sc = v.scenes.find((s) => s.scene === el.dataset.sceneOpen);
     openViewer(sc.keys.filter((k) => R.byKey[k]), Math.max(0, sc.keys.indexOf(sc.best)));
@@ -179,12 +196,13 @@ function drawSpecies() {
   $("#approve").onclick = approveDay;
 }
 
-async function confirmScene(scene, species) {
+async function confirmScene(scene, species, group) {
   try {
-    await api(`/api/confirm/${R.day}`, { scene, species });
+    await api(`/api/confirm/${R.day}`, group ? { scene, species, group } : { scene, species });
     R.view = await api(`/api/scenes/${R.day}`);
     drawSpecies();
-    toast(species ? t("Saved: {name}", { name: species }) : t("Confirmation undone"));
+    const label = species || ((R.view.groups || []).find((g) => g.id === group) || {}).label;
+    toast(label ? t("Saved: {name}", { name: label }) : t("Confirmation undone"));
   } catch (e) { fail(e); }
 }
 
@@ -288,20 +306,28 @@ function sceneOf(key) {
 function speciesBlock(p) {
   const sc = sceneOf(p.key);
   const name = p.species || (sc && sc.current) || "";
-  if (!sc || !sc.birds.length) {
+  if (!sc) {
     return `<div class="sp${name ? "" : " pend"}">${h(name || t("Species pending"))}</div>`;
   }
   const opts = sc.top.filter((o) => o.name !== sc.confirmed)
-    .map((o) => `<button class="b small" type="button" data-vpick="${h(o.name)}">${h(o.name)} · ${pct(o.p)}${o.on_list ? " ✓" : ""}</button>`).join("");
+    .map((o) => `<button class="b small" type="button" data-vpick="${h(o.name)}" data-group="bird">${h(o.name)} · ${pct(o.p)}${o.on_list ? " ✓" : ""}</button>`).join("");
+  const gopts = (sc.group_top || []).filter((o) => o.name !== sc.confirmed)
+    .map((o) => `<button class="b small" type="button" data-vpick="${h(o.name)}" data-group="${h(sc.ai_group)}">${h(o.name)} · ${pct(o.p)}</button>`).join("");
+  const chips = (R.view.groups || []).map((g) => `<button class="b small${sc.group === g.id && !sc.group_suggested ? " p" : ""}" type="button" data-vpick="" data-group="${h(g.id)}">${h(g.label)}</button>`).join("");
+  const shown = sc.confirmed || (sc.current ? t("{name}?", { name: sc.current })
+    : sc.group_suggested ? t("Looks like: {group}", { group: sc.group_label.toLowerCase() }) + ` (${pct(sc.group_p)})` : t("Species pending"));
   return `<div class="vsp">
-      <div><span class="sp${sc.status === "confirmed" ? "" : " pend"}">${h(sc.confirmed || (sc.current ? t("{name}?", { name: sc.current }) : t("Species pending")))}</span>
-        <span class="tag st">${h(STATUS()[sc.status])}</span></div>
-      ${opts ? `<div class="btns">${opts}</div>` : ""}
+      <div><span class="sp${sc.status === "confirmed" ? "" : " pend"}">${h(shown)}</span>
+        <span class="tag st">${h(STATUS()[sc.status])}</span>${groupTag(sc)}</div>
+      ${gopts ? `<div class="btns">${gopts}</div>` : ""}
+      ${opts && !sc.group ? `<div class="btns">${opts}</div>` : ""}
       <div class="seg">
-        <input class="i" list="spnames" id="vtype" placeholder="${h(t("Type the right species"))}" aria-label="${h(t("Species"))}">
+        <input class="i" list="spnames" id="vtype" placeholder="${h(t("Type the right name"))}" aria-label="${h(t("Name"))}">
         <button class="b p" type="button" id="vok">${h(t("Save"))}</button>
-        ${sc.status === "confirmed" ? `<button class="b small" type="button" data-vpick="">${h(t("Undo confirmation"))}</button>` : ""}
+        ${sc.status === "confirmed" ? `<button class="b small" type="button" data-vpick="" data-group="">${h(t("Undo confirmation"))}</button>` : ""}
       </div>
+      <div class="small">${h(t("Not a bird? Choose the group (it stays out of eBird):"))}</div>
+      <div class="btns">${chips}</div>
       <div class="small">${h(sc.keys.length > 1 ? t("Applies to the {n} photos of this scene.", { n: sc.keys.length }) : t("Applies to this photo."))} ✓ = ${h(t("on your checklist"))}</div>
     </div>`;
 }
@@ -309,20 +335,21 @@ function speciesBlock(p) {
 function bindSpecies(p) {
   const sc = sceneOf(p.key);
   if (!sc) return;
-  const save = async (name) => {
+  const save = async (name, group) => {
     try {
-      await api(`/api/confirm/${R.day}`, { scene: sc.scene, species: name });
+      await api(`/api/confirm/${R.day}`, group ? { scene: sc.scene, species: name, group } : { scene: sc.scene, species: name });
       const [v, ph] = await Promise.all([api(`/api/scenes/${R.day}`), api(`/api/day/${R.day}`)]);
       R.view = v;
       R.photos = ph.photos;
       R.byKey = Object.fromEntries(R.photos.map((x) => [x.key, x]));
-      toast(name ? t("Saved: {name}", { name }) : t("Confirmation undone"));
+      const label = name || ((R.view.groups || []).find((g) => g.id === group) || {}).label;
+      toast(label ? t("Saved: {name}", { name: label }) : t("Confirmation undone"));
       drawViewer();
     } catch (e) { fail(e); }
   };
-  document.querySelectorAll("#viewer [data-vpick]").forEach((el) => (el.onclick = () => save(el.dataset.vpick)));
+  document.querySelectorAll("#viewer [data-vpick]").forEach((el) => (el.onclick = () => save(el.dataset.vpick, el.dataset.group)));
   const ok = $("#vok");
-  if (ok) ok.onclick = () => { const v = $("#vtype").value.trim(); if (v) save(v); };
+  if (ok) ok.onclick = () => { const v = $("#vtype").value.trim(); if (v) save(v, groupOf(v, hintOf(sc))); };
   const ty = $("#vtype");
   if (ty) ty.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); ok.click(); } };
 }

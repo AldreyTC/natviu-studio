@@ -64,7 +64,10 @@ placeholders differ.
 - **Per-day work**: `<destination>/_studio/<date>/`.
 - **Rules**: `rules/*.yaml` (names, stars, identify, editing, export, detector).
 - **Species names**: `<data>/species/<CC>_<locale>.json`, downloaded once from the Natviu API, plus
-  `<CC>_bioclip.npz` (the BioCLIP text vectors, so later runs are faster).
+  `<CC>_bioclip.npz` (the BioCLIP text vectors, so later runs are faster). Other groups (reptiles,
+  butterflies, mammals, amphibians): `<data>/species/groups/<CC>-<group>.json`, `.vet` (BioCLIP
+  vectors) and names, downloaded once from Natviu's Auvis lists. The user's group per photo:
+  `<destination>/_studio/<date>/groups.json` (a photo not in it is a bird).
 - **Accepted formats**: `studio/formats.py` (`.ARW`, `.CR2`, `.CR3`, `.NEF`, `.dng`, plus JPEG, HEIC,
   PNG and MP4/MOV video).
 - **Codes, not sentences, in data files.** CSV and JSON files store codes (`move`, `review`,

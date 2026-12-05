@@ -5,6 +5,8 @@ The model first looks at every species of the country (local copy, species.py). 
 the user's eBird checklists of that day weigh more (rules/identify.yaml): the checklists are a
 reference, not a filter. Per scene: average of its crops. The species is SUGGESTED; the user
 confirms it. Without a checklist for the day, the file name says "species pending".
+The same crops are also compared with reptiles, butterflies, mammals and amphibians (groups.py): a
+scene that looks like another group gets that group and its species as suggestions, never a bird name.
 Writes <destination>/_studio/<day>/ids.json.
 """
 import csv
@@ -123,6 +125,12 @@ def make(sheet: dict, day: str, progress=None) -> dict:
         progress(len(lines), len(lines))
     img = torch.cat(vecs).numpy()
     logits = 100.0 * img @ vt.T                              # (crops, species of the country)
+    from . import groups as G
+    try:
+        other = G.score(img, logits, cc)                     # reptiles, butterflies…: share of each group
+    except Exception:                                        # no lists for the country, or offline
+        other = [dict(shares={}, logits={}) for _i in range(len(lines))]
+    min_share = float(G.rules().get("suggest_min_share", 0.5))
     if lists:
         logits = logits + np.log(float(rules["checklist_weight"])) * on_list[None, :]
     e = np.exp(logits - logits.max(1, keepdims=True))
@@ -151,11 +159,18 @@ def make(sheet: dict, day: str, progress=None) -> dict:
         conf = confidence(float(p[best]), rules)
         namable = (float(p[best]) >= float(rules.get("name_min_confidence", rules["possible"]))
                    and (not need_list or (bool(lists) and bool(on_list[best]))))
+        shares = {g: float(np.mean([other[i]["shares"].get(g, 0) for i in idx])) for g in other[idx[0]]["shares"]}
+        group = max((g for g in shares if g != "bird"), key=shares.get, default="")
+        extra = {}
+        if group and shares[group] >= min_share:             # not a bird: suggest the group, never a bird name
+            namable = False
+            extra = dict(group=group, group_p=round(shares[group], 3),
+                         group_top=G.suggest(cc, group, np.mean([other[i]["logits"][group] for i in idx], 0), lang))
         result["scenes"][sc] = dict(
             photos=[Path(lines[i]["file"]).stem for i in idx], confidence=conf, namable=namable,
             top=[dict(code=species[j]["code"], sci=species[j]["sci"], en=species[j]["en"],
                       name=species[j].get("name", ""), p=round(float(p[j]), 3), on_list=bool(on_list[j]))
-                 for j in top])
+                 for j in top], **extra)
         for i in idx:
             result["photos"][Path(lines[i]["file"]).stem] = sc
     (out / "ids.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -1,0 +1,31 @@
+# Photos that are not of a bird: reptiles, butterflies, mammals, amphibians, landscapes, fungi…
+# The user names them in the review (a group button or any name typed). They get a file name like a
+# bird, but stay out of the eBird checklists.
+
+# Groups shown as buttons in the review. "auvis" = the group's list in Natviu's Auvis app (species
+# of the country from iNaturalist, with the BioCLIP vectors), used to suggest the group and the species.
+groups:
+  reptile:   {en: Reptile,   pt: Réptil,    auvis: repteis}
+  butterfly: {en: Butterfly, pt: Borboleta, auvis: borboletas}
+  mammal:    {en: Mammal,    pt: Mamífero,  auvis: mamiferos}
+  amphibian: {en: Amphibian, pt: Anfíbio,   auvis: anfibios}
+  landscape: {en: Landscape, pt: Paisagem}
+  fungus:    {en: Fungus,    pt: Fungo}
+  plant:     {en: Plant,     pt: Planta}
+  other:     {en: Other,     pt: Outro}
+
+# Where the lists come from (downloaded once per country, then read from <data>/species/groups/).
+# Countries with lists today: BR, UY. Elsewhere, groups can still be chosen by hand.
+source: https://cdn.auvis.app/grupos/v1
+
+# BioCLIP compares each scene with the birds and with the species of every group. When the share of
+# another group reaches this, the scene is shown as "looks like a reptile" and is not named as a bird.
+# Measured on 2026-12-05 on a real 21-day trip: of 760 bird photos confirmed by the photographer, 1
+# was taken for another group (0.84); of 31 photos of other animals, 23 were found (iguana, jabuti,
+# caiman, butterflies, river dolphin, monkeys, bat). Missed: a snake, a turtle, buffalo (domestic,
+# not on the lists), an insect. 0.7 finds one fewer animal and still has the same bird.
+suggest_min_share: 0.5
+
+# How much the number of iNaturalist records weighs in the order of a group's species (0.5, the value
+# measured in Auvis on 2026-12-01). Snakes are never named from a photo.
+records_weight: 0.5

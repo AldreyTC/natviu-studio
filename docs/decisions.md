@@ -27,6 +27,7 @@ older one.
 | D8 | "Rename" in phase 2 | The RAW never changes name. Studio shows the name the edited JPEG will get; the file is named in phase 3 |
 | D9 | Tablet review | A second server, off by default, with only the review, on the Wi-Fi address, behind a 6-digit code. The main server stays on `127.0.0.1`. Plain HTTP: home Wi-Fi only (a certificate would make every tablet show a warning) |
 | D10 | Checklists from photos | Protocol Incidental and "all observations reported" N: a list of photographed species is not a complete count. Studio writes the eBird import file and the user uploads it; nothing is sent to eBird automatically. Species pending stay out |
+| D11 | Photos that are not of a bird | BioCLIP suggests the group (reptile, butterfly, mammal, amphibian) with the Auvis lists; the user can also pick landscape, fungus, plant or other, or type any name. Never named as a bird; never on eBird. Snakes: the group, never the species |
 
 ### Notes
 

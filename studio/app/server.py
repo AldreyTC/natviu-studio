@@ -604,6 +604,8 @@ def identify_view(day: str):
     review = read_json(work / "review.json", {"photos": {}}).get("photos", {})
     cc = ids.get("country", "")
     confirmed = {k: translate(v, cc, lang) for k, v in read_json(work / "species.json", {}).items()}
+    from .. import groups as G
+    chosen_group = read_json(work / "groups.json", {})
     scenes = OrderedDict()
     for r in tri:
         k = Path(r["file"]).stem
@@ -625,7 +627,16 @@ def identify_view(day: str):
         current = mine or (top[0]["name"] if info and info["namable"] else "")
         status = "confirmed" if mine else ("suggested" if current else ("no_bird" if not sc["birds"] else "pending"))
         counts[status] += 1
+        ai_group = (info or {}).get("group", "")   # BioCLIP's, only when the scene does not look like a bird
+        if mine:                                   # the user's group ('' = a bird)
+            gs = {chosen_group.get(k, "") for k in (sc["birds"] or sc["keys"])}
+            group = gs.pop() if len(gs) == 1 else ""
+        else:
+            group = ai_group
         out.append(dict(sc, best=best, top=top, confidence=(info or {}).get("confidence", ""),
+                        group=group, group_label=G.label(group, lang) if group else "", group_suggested=bool(group and not mine),
+                        ai_group=ai_group, ai_group_label=G.label(ai_group, lang) if ai_group else "",
+                        group_p=(info or {}).get("group_p"), group_top=(info or {}).get("group_top", []),
                         namable=bool(info and info["namable"]), confirmed=mine, mixed=len(names) > 0,
                         current=current, status=status, file_name=export_name(current, sc["place"], best, day),
                         stars={k: stars_of(k, files[k]) for k in sc["keys"]}))
@@ -644,7 +655,7 @@ def identify_view(day: str):
     for k, f in files.items():
         v = review.get(k, {}).get("stars", auto.get(f, {}).get("stars"))
         all_stars["none" if v is None else str(v)] += 1
-    return dict(base, ran=True, country=ids.get("country", ""), scenes=out,
+    return dict(base, ran=True, country=ids.get("country", ""), scenes=out, groups=G.labels(lang),
                 approved=read_json(work / "review.json", {}).get("approved") or {},
                 species=sorted(species.values(), key=lambda g: g["name"]),
                 counts=dict(counts), stars=dict(all_stars), with_bird=sum(len(s["birds"]) for s in out))
@@ -671,13 +682,41 @@ def _confirm(sheet: dict, work: Path, day: str, body: dict) -> dict:
         if not s:
             raise HTTPException(404, _("Scene not found."))
         targets = [(s, str(body.get("species") or "").strip())]
+    from .. import groups as G
+    from ..species import entry
+    gj = read_json(work / "groups.json", {})
+    sj = read_json(work / "subject.json", {})
+    cc = view.get("country", "")
+    asked = str(body.get("group") or "")
+    if asked and asked != "bird" and asked not in G.rules()["groups"]:
+        raise HTTPException(400, _("Unknown group."))
     for s, name in targets:
+        if asked == "bird" or (not asked and name and entry(name, cc)):
+            group = ""
+        elif asked:
+            group = asked
+        elif name:                 # a name Studio does not know as a bird: its group, else the scene's, else other
+            group = G.find(name, cc) or (s["group"] if s["status"] == "confirmed" and s["group"] else "") or "other"
+        else:
+            group = ""
+        if group and not name:
+            name = G.label(group)
         for k in s["birds"] or s["keys"]:
+            if gj.get(k) == "landscape" and group != "landscape" and sj.get(k, {}).get("kind") == "landscape":
+                sj[k].pop("kind")           # was set here, from the group: undo it with the group
             if name:
                 sp[k] = name
             else:
                 sp.pop(k, None)
+            if name and group:
+                gj[k] = group
+            else:
+                gj.pop(k, None)
+            if group == "landscape":
+                sj.setdefault(k, {})["kind"] = "landscape"
     (work / "species.json").write_text(json.dumps(sp, ensure_ascii=False, indent=1), encoding="utf-8")
+    (work / "groups.json").write_text(json.dumps(gj, ensure_ascii=False, indent=1), encoding="utf-8")
+    (work / "subject.json").write_text(json.dumps(sj, ensure_ascii=False, indent=1), encoding="utf-8")
     from ..rate import make as rate
     rate(sheet, day)            # the 5★ go to the best photo of each species: recount
     return {"changed": len(targets)}
@@ -712,7 +751,13 @@ def species_names():
         return {"names": []}
     lang = i18n.language()
     from ..species import display
-    return {"names": [dict(name=display(e, lang), sci=e["sci"]) for e in lst]}
+    names = [dict(name=display(e, lang), sci=e["sci"]) for e in lst]
+    from .. import groups as G
+    for g in G.rules()["groups"]:          # other groups, when their list was already downloaded
+        other = G.species(cc, g, lang, download=False)
+        names += [dict(name=G.display(e, lang), sci=e["sci"], group=g) for e in (other or {}).get("list", [])
+                  if not e["snake"]]
+    return {"names": names}
 
 
 # ---------- Develop: adjust, preview and export the JPEGs ----------

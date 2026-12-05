@@ -413,9 +413,17 @@
   "Build the eBird file (1 checklist)": "Gerar o arquivo do eBird (1 lista)",
   "Checklists: {n}. Species lines: {r}.": "Listas: {n}. Linhas de espécie: {r}.",
   "Options from Studio (✓ = on your checklist):": "Opções do Estúdio (✓ = está na sua lista):",
-  "Type the right species": "Digite a espécie certa",
   "Applies to the {n} photos of this scene.": "Vale para as {n} fotos desta cena.",
   "Applies to this photo.": "Vale para esta foto.",
   "Open in the Library": "Abrir na Biblioteca",
-  "Keys: {arrows} photos of the scene · {esc} close": "Teclas: {arrows} fotos da cena · {esc} fecha"
+  "Keys: {arrows} photos of the scene · {esc} close": "Teclas: {arrows} fotos da cena · {esc} fecha",
+  "Looks like: {group}": "Parece: {group}",
+  "Not a bird: it stays out of eBird. Choose the name or type it.": "Não é ave: fica fora do eBird. Escolha o nome ou digite.",
+  "Type the name": "Digite o nome",
+  "Name": "Nome",
+  "Just “{group}”": "Só “{group}”",
+  "Not a bird? Options from Studio ({group}, {p}):": "Não é ave? Opções do Estúdio ({group}, {p}):",
+  "Type the right name": "Digite o nome certo",
+  "Not a bird? Choose the group (it stays out of eBird):": "Não é ave? Escolha o grupo (fica fora do eBird):",
+  "Unknown group.": "Grupo desconhecido."
 }

@@ -46,6 +46,12 @@ project.
       until the user confirms.
 - [x] Local copy of the species names (Natviu API, eBird taxonomy), so it works offline after the
       first download. Names follow the interface language.
+- [x] Photos that are not of a bird (`rules/groups.yaml`): the same crops are compared with the
+      reptiles, butterflies, mammals and amphibians of the country (lists of Natviu's Auvis app, from
+      iNaturalist). A scene that looks like another group shows "looks like: reptile" and that group's
+      species. The user can also pick a group (landscape, fungus, plant, other…) or type any name. These
+      photos get a file name and stars, but stay out of the eBird checklists. On the real 21-day trip:
+      1 of 760 bird photos taken for another group; 23 of 31 photos of other animals found.
 - [x] Batch stars from four measures: sharpest spot on the bird (stands in for "eye in focus"),
       sharpness, bird size and whole bird. 4★ for the best of each burst, 5★ for the best of each
       species at each place of the day.

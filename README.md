@@ -83,6 +83,7 @@ Working files (inventory, folder plan, logs, eBird checklists) go to `~/NatviuSt
 | Develop the RAW | LightCraft | MIT or Apache-2.0 |
 | Noise reduction (optional) | RawNIND model | GPL-3.0 |
 | Species names | eBird taxonomy with names in 9 languages, served by the Natviu API | Terms to be checked before release |
+| Other groups (reptiles, butterflies…) | iNaturalist species lists and names, prepared for Natviu's Auvis app | Terms to be checked before release |
 
 Models are downloaded on first use. None is stored in this repository.
 
