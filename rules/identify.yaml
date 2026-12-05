@@ -16,6 +16,12 @@ likely: 0.5        # at or above: likely
 possible: 0.3      # at or above: possible; below: no ID
 
 # The file name takes the suggested species only when the day has eBird checklists, the species is
-# on them and the confidence is at least "possible". Otherwise: species pending, until the user
-# confirms it.
+# on them and the confidence is at least name_min_confidence. Otherwise: species pending, until the
+# user confirms it.
 name_needs_checklist: true
+
+# Changed from 0.3 to 0.5 on 2026-12-05 (maintainer's decision). On a real 21-day trip (760 photos
+# confirmed by the photographer), names written without confirmation were 86% right at 0.3 (526
+# photos named, 74 wrong) and 90% right at 0.5 (483 named, 48 wrong). A wrong name reaches the file
+# and can be published; a pending one is seen and fixed in one tap.
+name_min_confidence: 0.5

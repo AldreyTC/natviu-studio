@@ -129,7 +129,7 @@ project.
     captive birds); 80% of the photos fell inside a checklist's time, the rest are outings;
   - Studio's first suggestion was right for 69% of the photos with the checklists, 52% without them;
     top 5: 87%. Names written without confirmation: 86% right at confidence 0.3, 90% at 0.5, 93% at
-    0.7 (fewer photos named). The threshold is the user's choice (`rules/identify.yaml`).
+    0.7 (fewer photos named). Set to 0.5 (`name_min_confidence` in `rules/identify.yaml`).
 - Species names typed in file-name form ('Choca-d-agua') are now recognised (hyphens and apostrophes
   are ignored when searching).
 

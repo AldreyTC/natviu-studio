@@ -149,7 +149,8 @@ def make(sheet: dict, day: str, progress=None) -> dict:
         top = np.argsort(-p)[:5]
         best = top[0]
         conf = confidence(float(p[best]), rules)
-        namable = conf != "no_id" and (not need_list or (bool(lists) and bool(on_list[best])))
+        namable = (float(p[best]) >= float(rules.get("name_min_confidence", rules["possible"]))
+                   and (not need_list or (bool(lists) and bool(on_list[best]))))
         result["scenes"][sc] = dict(
             photos=[Path(lines[i]["file"]).stem for i in idx], confidence=conf, namable=namable,
             top=[dict(code=species[j]["code"], sci=species[j]["sci"], en=species[j]["en"],
