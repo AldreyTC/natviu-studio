@@ -509,6 +509,9 @@ def mark(day: str, key: str, body: dict = Body(...)):
     work.mkdir(parents=True, exist_ok=True)
     with WRITE:
         _mark(work, key, body)
+        if "rejected" in body and (work / "ids.json").exists() and (work / "triage.csv").exists():
+            from ..rate import make as rate
+            rate(need_sheet(), day)     # a discarded photo gives its 4★/5★ to the next best one
     return {"ok": True}
 
 

@@ -66,6 +66,9 @@ def make(sheet: dict, day: str) -> dict:
     confirmed = {k: translate(v, cc, "en") for k, v in read_json(out / "species.json", {}).items()}
 
     birds = [r for r in rows if r["bird"] == "yes"]
+    # photos the user discarded never take the 4★/5★ of their scene or species
+    discarded = {k for k, v in read_json(out / "review.json", {}).get("photos", {}).items() if v.get("rejected")}
+    out_of_play = lambda r: Path(r["file"]).stem in discarded
 
     def p90(k, f=lambda v: v):
         v = [f(num(r[k])) for r in birds if num(r[k]) > 0]
@@ -88,7 +91,7 @@ def make(sheet: dict, day: str) -> dict:
     for r in birds:
         by_scene[str(ids["photos"].get(Path(r["file"]).stem, r["scene"]))].append(r)
     for rs in by_scene.values():
-        rs.sort(key=lambda r: -r["score"])
+        rs.sort(key=lambda r: (out_of_play(r), -r["score"]))
         best, fours = rs[0]["score"] or 1.0, 0
         for i, r in enumerate(rs):
             if i == 0:
@@ -113,7 +116,7 @@ def make(sheet: dict, day: str) -> dict:
                                   else f"scene{ids['photos'].get(k, r['scene'])}")
         groups[(sp, r["place"])].append(r)
     for rs in groups.values():
-        best = max(rs, key=lambda r: r["score"])
+        best = max(rs, key=lambda r: (not out_of_play(r), r["score"]))
         stars[best["file"]] = (rules["best_of_species_and_place"], "best_of_species_here")
 
     lines = []
