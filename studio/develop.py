@@ -266,6 +266,19 @@ def keep_old(dest: Path, f: Path) -> None:
         shutil.move(str(f), str(old))
 
 
+def keep_renamed(dest: Path, f: Path) -> None:
+    """An older JPEG of the same original under another name (the species was confirmed or changed
+    since: "Especie-pendente_..._ATC06087_030926.jpg" → "Arara-azul_..._ATC06087_030926.jpg") also
+    goes to _to_delete/, so a folder never holds two versions of one photo."""
+    parts = f.stem.split("_")
+    if len(parts) < 3 or not f.parent.is_dir():
+        return
+    tail = "_" + "_".join(parts[-2:]) + f.suffix
+    for old in f.parent.glob("*" + tail):
+        if old.name != f.name and old.name.endswith(tail):
+            keep_old(dest, old)
+
+
 def save_jpeg(src: Image.Image, extra: dict, f: Path, long_side: int | None, quality: int, max_mb: float | None):
     im = src
     if long_side and max(im.size) > long_side:
@@ -346,6 +359,7 @@ def export_day(sheet: dict, day: str, keys: list, targets: dict, progress=None) 
                 if info.get("angle") and not info.get("respect"):
                     straighten(tmp, info["angle"])
                 keep_old(dest, master)
+                keep_renamed(dest, master)
                 master.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(tmp), str(master))
             im = Image.open(master)
@@ -358,6 +372,7 @@ def export_day(sheet: dict, day: str, keys: list, targets: dict, progress=None) 
                     continue
                 f = dest / localized(rule["folder"]) / raw.parent.parent.name / name
                 keep_old(dest, f)
+                keep_renamed(dest, f)
                 side = on.get("long_side") if isinstance(on, dict) else rule.get("long_side_px")
                 q = on.get("quality") if isinstance(on, dict) else rule.get("quality", 92)
                 save_jpeg(im, extra, f, side, int(q or 92), rule.get("max_mb"))
