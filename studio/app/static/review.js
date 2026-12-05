@@ -99,6 +99,7 @@ async function loadNames() {
     const r = await api("/api/species");
     $("#spnames").innerHTML = r.names.map((n) => `<option value="${h(n.name)}">${h(n.sci)}</option>`).join("");
     R.names = r.names;
+    R.spl = null;
   } catch (e) { /* the field still accepts typed names */ }
 }
 
@@ -127,10 +128,19 @@ const groupTag = (sc) => sc.group && !sc.group_suggested ? ` <span class="tag">$
 
 /** The group of a typed name: a name of a group list wins; a bird name is a bird; else the hint. */
 function groupOf(name, hint) {
-  const n = (Array.isArray(R.names) ? R.names : []).find((x) => x.name.toLowerCase() === name.toLowerCase() || x.sci.toLowerCase() === name.toLowerCase());
+  const f = spFold(name);
+  const n = (Array.isArray(R.names) ? R.names : []).find((x) => spFold(x.name) === f || spFold(x.sci) === f);
   if (n) return n.group || "bird";
   return hint || "";
 }
+function spAll() {
+  const groups = (R.view && R.view.groups) || [];
+  if (!R.spl || R.splGroups !== groups.length) { R.spl = spSearchList(Array.isArray(R.names) ? R.names : [], groups); R.splGroups = groups.length; }
+  return R.spl;
+}
+const groupLabel = (id) => (((R.view && R.view.groups) || []).find((g) => g.id === id) || {}).label || id;
+const groupSelect = (sc) => ((R.view && R.view.groups) || []).length ? `<select class="i grp" data-grp="${h(sc.scene)}" aria-label="${h(t("Not a bird? Choose the group"))}">
+    <option value="">${h(t("Not a bird?"))}</option>${R.view.groups.map((g) => `<option value="${h(g.id)}">${h(g.label)}</option>`).join("")}</select>` : "";
 const hintOf = (sc) => (sc.group_suggested || (sc.status === "confirmed" && sc.group) ? sc.group : "");
 
 function sceneCard(sc) {
@@ -155,11 +165,12 @@ function sceneCard(sc) {
         ${top && sc.status !== "confirmed" ? `<span class="muted small">${pct(top.p)}${top.on_list ? " · " + h(t("on your checklist")) : ""}</span>` : ""}</div>
       ${others ? `<div class="btns">${others}</div>` : ""}
       <div class="seg">
-        <input class="i" list="spnames" data-type="${h(sc.scene)}" placeholder="${h(t("Type another species"))}" aria-label="${h(t("Species"))}">
+        <input class="i" data-type="${h(sc.scene)}" placeholder="${h(t("Type another species"))}" aria-label="${h(t("Species"))}">
         ${sc.status !== "confirmed" && name ? `<button class="b p" type="button" data-pick="${h(name)}" data-scene="${h(sc.scene)}">${h(t("Confirm"))}</button>` : ""}
         ${sc.status === "confirmed" ? `<button class="b small" type="button" data-pick="" data-scene="${h(sc.scene)}">${h(t("Undo confirmation"))}</button>` : ""}
       </div>`
     : `<div class="muted small">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>`}
+    ${sc.group_suggested ? "" : `<div class="seg">${groupSelect(sc)}</div>`}
   </div>`;
 }
 
@@ -185,10 +196,14 @@ function drawSpecies() {
     </div>`;
   document.querySelectorAll("[data-filter]").forEach((el) => (el.onclick = () => { R.filter = el.dataset.filter; drawSpecies(); }));
   document.querySelectorAll("[data-pick]").forEach((el) => (el.onclick = () => confirmScene(el.dataset.scene, el.dataset.pick, el.dataset.group)));
-  document.querySelectorAll("[data-type]").forEach((el) => (el.onchange = () => {
-    const v = el.value.trim(), sc = R.view.scenes.find((s) => s.scene === el.dataset.type);
-    if (v) confirmScene(el.dataset.type, v, groupOf(v, sc ? hintOf(sc) : ""));
-  }));
+  document.querySelectorAll("[data-type]").forEach((el) => {
+    spAttach(el, spAll, (name, group) => confirmScene(el.dataset.type, name, group), groupLabel);
+    el.addEventListener("keydown", (e) => {
+      const v = el.value.trim(), sc = R.view.scenes.find((s) => s.scene === el.dataset.type);
+      if (e.key === "Enter" && v) { e.preventDefault(); confirmScene(el.dataset.type, v, groupOf(v, sc ? hintOf(sc) : "")); }
+    });
+  });
+  document.querySelectorAll("[data-grp]").forEach((el) => (el.onchange = () => { if (el.value) confirmScene(el.dataset.grp, "", el.value); }));
   document.querySelectorAll("[data-scene-open]").forEach((el) => (el.onclick = () => {
     const sc = v.scenes.find((s) => s.scene === el.dataset.sceneOpen);
     openViewer(sc.keys.filter((k) => R.byKey[k]), Math.max(0, sc.keys.indexOf(sc.best)));
@@ -245,6 +260,7 @@ function drawStars() {
 function openViewer(keys, i) {
   if (!keys.length) return;
   R.viewer = { keys, i };
+  R.only = false;
   $("#viewer").hidden = false;
   document.body.classList.add("noscroll");
   drawViewer();
@@ -314,21 +330,28 @@ function speciesBlock(p) {
   const gopts = (sc.group_top || []).filter((o) => o.name !== sc.confirmed)
     .map((o) => `<button class="b small" type="button" data-vpick="${h(o.name)}" data-group="${h(sc.ai_group)}">${h(o.name)} · ${pct(o.p)}</button>`).join("");
   const chips = (R.view.groups || []).map((g) => `<button class="b small${sc.group === g.id && !sc.group_suggested ? " p" : ""}" type="button" data-vpick="" data-group="${h(g.id)}">${h(g.label)}</button>`).join("");
+  const own = sc.names[p.key] || "";
+  const split = new Set(Object.values(sc.names)).size > 1;
   const shown = sc.confirmed || (sc.current ? t("{name}?", { name: sc.current })
     : sc.group_suggested ? t("Looks like: {group}", { group: sc.group_label.toLowerCase() }) + ` (${pct(sc.group_p)})` : t("Species pending"));
   return `<div class="vsp">
       <div><span class="sp${sc.status === "confirmed" ? "" : " pend"}">${h(shown)}</span>
         <span class="tag st">${h(STATUS()[sc.status])}</span>${groupTag(sc)}</div>
+      ${split ? `<div class="small">${h(t("This photo: {name}", { name: own || t("Species pending") }))}</div>` : ""}
       ${gopts ? `<div class="btns">${gopts}</div>` : ""}
       ${opts && !sc.group ? `<div class="btns">${opts}</div>` : ""}
       <div class="seg">
-        <input class="i" list="spnames" id="vtype" placeholder="${h(t("Type the right name"))}" aria-label="${h(t("Name"))}">
+        <input class="i" id="vtype" placeholder="${h(t("Type the right name"))}" aria-label="${h(t("Name"))}">
         <button class="b p" type="button" id="vok">${h(t("Save"))}</button>
         ${sc.status === "confirmed" ? `<button class="b small" type="button" data-vpick="" data-group="">${h(t("Undo confirmation"))}</button>` : ""}
       </div>
       <div class="small">${h(t("Not a bird? Choose the group (it stays out of eBird):"))}</div>
       <div class="btns">${chips}</div>
-      <div class="small">${h(sc.keys.length > 1 ? t("Applies to the {n} photos of this scene.", { n: sc.keys.length }) : t("Applies to this photo."))} ✓ = ${h(t("on your checklist"))}</div>
+      ${sc.keys.length > 1 ? `<div class="btns"><span class="small">${h(t("Applies to:"))}</span>
+        <button class="b small${R.only ? "" : " p"}" type="button" data-only="0">${h(t("the {n} photos of the scene", { n: sc.keys.length }))}</button>
+        <button class="b small${R.only ? " p" : ""}" type="button" data-only="1">${h(t("only this photo"))}</button></div>`
+      : `<div class="small">${h(t("Applies to this photo."))}</div>`}
+      <div class="small">✓ = ${h(t("on your checklist"))}</div>
     </div>`;
 }
 
@@ -337,7 +360,10 @@ function bindSpecies(p) {
   if (!sc) return;
   const save = async (name, group) => {
     try {
-      await api(`/api/confirm/${R.day}`, group ? { scene: sc.scene, species: name, group } : { scene: sc.scene, species: name });
+      const body = { scene: sc.scene, species: name };
+      if (group) body.group = group;
+      if (R.only && sc.keys.length > 1) body.keys = [p.key];
+      await api(`/api/confirm/${R.day}`, body);
       const [v, ph] = await Promise.all([api(`/api/scenes/${R.day}`), api(`/api/day/${R.day}`)]);
       R.view = v;
       R.photos = ph.photos;
@@ -348,6 +374,8 @@ function bindSpecies(p) {
     } catch (e) { fail(e); }
   };
   document.querySelectorAll("#viewer [data-vpick]").forEach((el) => (el.onclick = () => save(el.dataset.vpick, el.dataset.group)));
+  document.querySelectorAll("#viewer [data-only]").forEach((el) => (el.onclick = () => { R.only = el.dataset.only === "1"; drawViewer(); }));
+  if ($("#vtype")) spAttach($("#vtype"), spAll, (name, group) => save(name, group), groupLabel);
   const ok = $("#vok");
   if (ok) ok.onclick = () => { const v = $("#vtype").value.trim(); if (v) save(v, groupOf(v, hintOf(sc))); };
   const ty = $("#vtype");

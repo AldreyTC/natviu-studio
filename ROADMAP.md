@@ -52,6 +52,10 @@ project.
       species. The user can also pick a group (landscape, fungus, plant, other…) or type any name. These
       photos get a file name and stars, but stay out of the eBird checklists. On the real 21-day trip:
       1 of 760 bird photos taken for another group; 23 of 31 photos of other animals found.
+- [x] Review details asked by the photographer on 2026-12-05: stars and "discard" in the large scene
+      view (keys 1–5, 0, X); a species search like the one in Natviu's Auvis app (no accents, words in
+      any order: "rolinha p", "choca d agua"); "only this photo" to name two species inside one scene;
+      a "Not a bird?" group list on every scene card.
 - [x] Batch stars from four measures: sharpest spot on the bird (stands in for "eye in focus"),
       sharpness, bird size and whole bird. 4★ for the best of each burst, 5★ for the best of each
       species at each place of the day.

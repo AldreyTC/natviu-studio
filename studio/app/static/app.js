@@ -506,7 +506,7 @@ function drawView() {
     </div>
     <div class="small">${p.origin === "you" ? h(t("Your rating")) : p.origin === "automatic" ? h(t("Automatic rating")) : p.origin === "xmp" ? h(t("Rating from the .xmp")) : h(t("Not rated"))}</div>
     <label class="f" style="margin-top:8px">${h(t("Species (name used in the file)"))}
-      <input class="i" id="species" list="spnames" value="${h(p.species)}" placeholder="${h(p.suggested ? t("Suggested: {name}", { name: p.suggested }) : t("Species pending"))}"></label>
+      <input class="i" id="species" value="${h(p.species)}" placeholder="${h(p.suggested ? t("Suggested: {name}", { name: p.suggested }) : t("Species pending"))}"></label>
     <div class="btns" style="margin:8px 0">
       <button class="b small" type="button" id="reject">${h(p.rejected ? t("Keep") : t("Reject"))}</button>
       <button class="b small" type="button" id="landscape">${h(p.landscape ? t("It is a bird photo") : t("It is a landscape"))}</button>
@@ -522,7 +522,8 @@ function drawView() {
   v.querySelectorAll("[data-set]").forEach((el) => (el.onclick = () => setMark(p, { stars: +el.dataset.set === p.stars ? null : +el.dataset.set })));
   $("#reject").onclick = () => setMark(p, { rejected: !p.rejected });
   $("#landscape").onclick = () => setMark(p, { landscape: !p.landscape });
-  $("#species").onchange = (e) => setMark(p, { species: e.target.value.trim() });
+  spAttach($("#species"), spAll, (name) => setMark(p, { species: name }), groupLabel);
+  $("#species").onchange = (e) => { if (e.target.value.trim() !== (p.species || "")) setMark(p, { species: e.target.value.trim() }); };
   loadInfo(p);
 }
 
@@ -596,16 +597,28 @@ async function speciesNames() {
   try {
     S.idf.names = (await api("/api/species")).names;
     S.idf.namesLang = S.lang;
+    S.idf.spl = null;
   } catch (e) { S.idf.names = []; }
   let dl = $("#spnames");
   if (!dl) { dl = document.createElement("datalist"); dl.id = "spnames"; document.body.appendChild(dl); }
   dl.innerHTML = S.idf.names.map((n) => `<option value="${h(n.name)}">${h(n.sci)}</option>`).join("");
 }
 
+/** The list the species search looks in (search.js): species, other groups' species, and the groups. */
+function spAll() {
+  const I = S.idf, groups = (I.view && I.view.groups) || [];
+  if (!I.spl || I.splGroups !== groups.length) { I.spl = spSearchList(I.names || [], groups); I.splGroups = groups.length; }
+  return I.spl;
+}
+const groupLabel = (id) => (((S.idf.view && S.idf.view.groups) || []).find((g) => g.id === id) || {}).label || id;
+const groupSelect = (sc) => (S.idf.view.groups || []).length ? `<select class="i grp" data-grp="${h(sc.scene)}" aria-label="${h(t("Not a bird? Choose the group"))}">
+    <option value="">${h(t("Not a bird?"))}</option>${S.idf.view.groups.map((g) => `<option value="${h(g.id)}">${h(g.label)}</option>`).join("")}</select>` : "";
+
 /** The group of a typed name: a known name of a group list wins; a bird name is a bird; else the hint
  * (the scene's group), else none and the server decides. */
 function groupOf(name, hint) {
-  const n = (S.idf.names || []).find((x) => x.name.toLowerCase() === name.toLowerCase() || x.sci.toLowerCase() === name.toLowerCase());
+  const f = spFold(name);
+  const n = (S.idf.names || []).find((x) => spFold(x.name) === f || spFold(x.sci) === f);
   if (n) return n.group || "bird";
   return hint || "";
 }
@@ -656,7 +669,7 @@ function sceneCard(sc) {
       <div class="muted small">${h(t("Not a bird: it stays out of eBird. Choose the name or type it."))}</div>
       ${gtop ? `<div class="btns">${gtop}</div>` : ""}
       <div class="seg">
-        <input class="i" list="spnames" data-sp-input="${h(sc.scene)}" data-group="${h(sc.group)}" placeholder="${h(t("Type the name"))}" aria-label="${h(t("Name"))}">
+        <input class="i" data-sp-input="${h(sc.scene)}" data-group="${h(sc.group)}" placeholder="${h(t("Type the name"))}" aria-label="${h(t("Name"))}">
         <button class="b small" type="button" data-pick-sp="" data-group="${h(sc.group)}" data-scene="${h(sc.scene)}">${h(t("Just “{group}”", { group: sc.group_label }))}</button>
       </div>`
     : sc.birds.length ? `
@@ -665,12 +678,13 @@ function sceneCard(sc) {
       ${sc.status === "pending" && top ? `<div class="muted small">${h(sc.namable ? "" : (S.idf.view.checklists ? t("Low confidence or not on your checklists: confirm it or choose another.") : t("No eBird checklist for this day: confirm the species to use it in the name.")))}</div>` : ""}
       ${others ? `<div class="muted small">${h(t("Other options"))}</div><div class="btns">${others}</div>` : ""}
       <div class="seg">
-        <input class="i" list="spnames" data-sp-input="${h(sc.scene)}" placeholder="${h(t("Type another species"))}" aria-label="${h(t("Species"))}">
+        <input class="i" data-sp-input="${h(sc.scene)}" placeholder="${h(t("Type another species"))}" aria-label="${h(t("Species"))}">
         ${sc.status !== "confirmed" && (sc.current || top) ? `<button class="b small p" type="button" data-confirm="${h(sc.scene)}" data-name="${h(sc.current || top.name)}">${h(t("Confirm"))}</button>` : ""}
         ${sc.status === "confirmed" ? `<button class="b small" type="button" data-pick-sp="" data-scene="${h(sc.scene)}">${h(t("Undo confirmation"))}</button>` : ""}
       </div>
       <div class="small">${h(t("Edited photo name"))}: ${h(sc.file_name)}</div>`
     : `<div class="muted small">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>`}
+    ${sc.group_suggested ? "" : `<div class="seg">${groupSelect(sc)}</div>`}
   </div>`;
 }
 
@@ -743,7 +757,14 @@ function bindIdentify() {
   document.querySelectorAll("[data-filter]").forEach((el) => (el.onclick = () => { I.filter = el.dataset.filter; drawIdentify(); }));
   document.querySelectorAll("[data-confirm]").forEach((el) => (el.onclick = () => confirmScene(el.dataset.confirm, el.dataset.name)));
   document.querySelectorAll("[data-pick-sp]").forEach((el) => (el.onclick = () => confirmScene(el.dataset.scene, el.dataset.pickSp, el.dataset.group)));
-  document.querySelectorAll("[data-sp-input]").forEach((el) => (el.onchange = () => { if (el.value.trim()) confirmScene(el.dataset.spInput, el.value.trim(), groupOf(el.value.trim(), el.dataset.group)); }));
+  document.querySelectorAll("[data-sp-input]").forEach((el) => {
+    spAttach(el, spAll, (name, group) => confirmScene(el.dataset.spInput, name, group), groupLabel);
+    el.addEventListener("keydown", (e) => {
+      const v = el.value.trim();
+      if (e.key === "Enter" && v) { e.preventDefault(); confirmScene(el.dataset.spInput, v, groupOf(v, el.dataset.group)); }
+    });
+  });
+  document.querySelectorAll("[data-grp]").forEach((el) => (el.onchange = () => { if (el.value) confirmScene(el.dataset.grp, "", el.value); }));
   document.querySelectorAll("[data-open]").forEach((el) => (el.onclick = () => {
     const sc = el.closest("[data-sc]") && I.view.scenes.find((x) => x.scene === el.closest("[data-sc]").dataset.sc);
     if (sc) openSceneView(sc.scene, Math.max(0, sc.keys.indexOf(el.dataset.open)));
@@ -774,7 +795,7 @@ function bindIdentify() {
 
 // Large view of a scene's photos, with the species: all the options and a field to type another.
 function openSceneView(scene, i) {
-  S.idf.sv = { scene, i };
+  S.idf.sv = { scene, i, only: false };
   let el = $("#idview");
   if (!el) {
     el = document.createElement("div");
@@ -798,6 +819,9 @@ function drawSceneView() {
   if (!sc) { closeSceneView(); return; }
   V.i = Math.min(Math.max(V.i, 0), sc.keys.length - 1);
   const k = sc.keys[V.i];
+  const rej = sc.rejected.includes(k);
+  const own = sc.names[k] || "";              // this photo's own name, when the scene has two species
+  const split = new Set(Object.values(sc.names)).size > 1;
   const opts = sc.top.filter((o) => o.name !== sc.confirmed)
     .map((o) => `<button class="b small" type="button" data-svpick="${h(o.name)}" data-group="bird">${h(o.name)} · ${pct(o.p)}${o.on_list ? " ✓" : ""}</button>`).join("");
   const gopts = (sc.group_top || []).filter((o) => o.name !== sc.confirmed)
@@ -807,14 +831,21 @@ function drawSceneView() {
     <div class="svpic"><img src="/api/thumb/${I.day}/${encodeURIComponent(k)}?size=l" alt="${h(k)}">
       <div class="svnav">
         <button class="b small" type="button" id="sv-prev" ${V.i ? "" : "disabled"} aria-label="${h(t("Previous photo"))}">‹</button>
-        <span class="small">${V.i + 1} / ${sc.keys.length} · ${h(k)} <span class="stars">${starText(sc.stars[k])}</span></span>
+        <span class="small">${V.i + 1} / ${sc.keys.length} · ${h(k)}${rej ? ` <span class="tag rejtag">${h(t("Discarded"))}</span>` : ""}</span>
         <button class="b small" type="button" id="sv-next" ${V.i < sc.keys.length - 1 ? "" : "disabled"} aria-label="${h(t("Next photo"))}">›</button>
+      </div>
+      <div class="svmark">
+        <div class="starbtns" role="group" aria-label="${h(t("Stars"))}">
+          ${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-svstar="${n}" class="${(sc.stars[k] || 0) >= n ? "on" : ""}" aria-label="${h(t("{n} stars", { n }))}">★</button>`).join("")}
+        </div>
+        <button class="b small" type="button" id="sv-rej">${h(rej ? t("Keep") : t("Discard"))}</button>
       </div>
     </div>
     <div class="svside">
       <div class="l1"><span class="r">${h(t("Scene {n}", { n: sc.scene }))} · ${h(sc.time.slice(0, 5))} · ${h(pretty(sc.place))}</span>
         <button class="b small" type="button" id="sv-close">${h(t("Close"))}</button></div>
       <div><span class="spname">${h(sc.confirmed || sc.current || (sc.group_suggested ? t("Looks like: {group}", { group: sc.group_label.toLowerCase() }) : t("Species pending")))}</span> <span class="tag st">${h(STATUS()[sc.status])}</span>${groupTag(sc)}</div>
+      ${split ? `<div class="small">${h(t("This photo: {name}", { name: own || t("Species pending") }))}</div>` : ""}
       ${gopts ? `<div class="muted small2">${h(t("Not a bird? Options from Studio ({group}, {p}):", { group: sc.ai_group_label.toLowerCase(), p: pct(sc.group_p || 0) }))}</div>
         <div class="btns">${gopts}</div>` : ""}
       ${sc.group ? "" : sc.birds.length ? `
@@ -822,21 +853,29 @@ function drawSceneView() {
         <div class="btns">${opts}</div>`
       : `<div class="muted small2">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>`}
         <div class="seg">
-          <input class="i" list="spnames" id="sv-type" placeholder="${h(t("Type the right name"))}" aria-label="${h(t("Name"))}">
+          <input class="i" id="sv-type" placeholder="${h(t("Type the right name"))}" aria-label="${h(t("Name"))}">
           <button class="b p" type="button" id="sv-ok">${h(t("Save"))}</button>
         </div>
         <div class="muted small2">${h(t("Not a bird? Choose the group (it stays out of eBird):"))}</div>
         <div class="btns">${chips}</div>
         ${sc.status === "confirmed" ? `<div class="btns"><button class="b small" type="button" data-svpick="" data-group="">${h(t("Undo confirmation"))}</button></div>` : ""}
-        <div class="muted small2">${h(sc.keys.length > 1 ? t("Applies to the {n} photos of this scene.", { n: sc.keys.length }) : t("Applies to this photo."))}</div>
+        ${sc.keys.length > 1 ? `<div class="btns"><span class="muted small2">${h(t("Applies to:"))}</span>
+          <button class="b small${V.only ? "" : " p"}" type="button" data-only="0">${h(t("the {n} photos of the scene", { n: sc.keys.length }))}</button>
+          <button class="b small${V.only ? " p" : ""}" type="button" data-only="1">${h(t("only this photo"))}</button></div>
+          ${V.only ? `<div class="muted small2">${h(t("Two species in the scene? Name the scene with one, then this photo with the other."))}</div>` : ""}`
+        : `<div class="muted small2">${h(t("Applies to this photo."))}</div>`}
         ${sc.current || sc.confirmed ? `<div class="small">${h(t("Edited photo name"))}: ${h(sc.file_name)}</div>` : ""}
       <div class="btns"><button class="b small" type="button" id="sv-lib">${h(t("Open in the Library"))}</button></div>
-      <div class="keys">${t("Keys: {arrows} photos of the scene · {esc} close", { arrows: "<kbd>←</kbd> <kbd>→</kbd>", esc: "<kbd>Esc</kbd>" })}</div>
+      <div class="keys">${t("Keys: {stars} stars · {zero} clear · {x} discard · {arrows} photos of the scene · {esc} close", {
+        stars: "<kbd>1</kbd>–<kbd>5</kbd>", zero: "<kbd>0</kbd>", x: "<kbd>X</kbd>", arrows: "<kbd>←</kbd> <kbd>→</kbd>", esc: "<kbd>Esc</kbd>" })}</div>
     </div>
   </div>`;
   const save = async (name, group) => {
     try {
-      await api(`/api/identify/${I.day}/confirm`, group ? { scene: sc.scene, species: name, group } : { scene: sc.scene, species: name });
+      const body = { scene: sc.scene, species: name };
+      if (group) body.group = group;
+      if (V.only && sc.keys.length > 1) body.keys = [k];
+      await api(`/api/identify/${I.day}/confirm`, body);
       I.view = await api(`/api/identify/${I.day}`);
       const label = name || ((I.view.groups || []).find((g) => g.id === group) || {}).label;
       toast(label ? t("Saved: {name}", { name: label }) : t("Confirmation undone"));
@@ -849,6 +888,10 @@ function drawSceneView() {
   $("#sv-next").onclick = () => { V.i += 1; drawSceneView(); };
   $("#sv-lib").onclick = () => { closeSceneView(); S.lib.day = I.day; S.lib.want = k; location.hash = "#library"; };
   document.querySelectorAll("#idview [data-svpick]").forEach((b) => (b.onclick = () => save(b.dataset.svpick, b.dataset.group)));
+  document.querySelectorAll("#idview [data-only]").forEach((b) => (b.onclick = () => { V.only = b.dataset.only === "1"; drawSceneView(); }));
+  document.querySelectorAll("#idview [data-svstar]").forEach((b) => (b.onclick = () => markInView(k, { stars: +b.dataset.svstar === sc.stars[k] ? null : +b.dataset.svstar })));
+  $("#sv-rej").onclick = () => markInView(k, { rejected: !rej });
+  spAttach($("#sv-type"), spAll, (name, group) => save(name, group), groupLabel);
   const ok = $("#sv-ok");
   if (ok) {
     ok.onclick = () => { const v = $("#sv-type").value.trim(); if (v) save(v, groupOf(v, sc.group_suggested || (sc.status === "confirmed" && sc.group) ? sc.group : "")); };
@@ -856,10 +899,25 @@ function drawSceneView() {
   }
 }
 
+/** Stars or discard for one photo, from the scene view (same as the Library). */
+async function markInView(key, change) {
+  const I = S.idf;
+  try {
+    await api(`/api/library/${I.day}/${encodeURIComponent(key)}`, change);
+    I.view = await api(`/api/identify/${I.day}`);
+    if ("rejected" in change) toast(change.rejected ? t("Discarded: it stays out of the edited photos. The file is not deleted.") : t("Kept"));
+    drawIdentify();
+    drawSceneView();
+  } catch (e) { fail(e); }
+}
+
 document.addEventListener("keydown", (e) => {
   if (!S.idf.sv || screen() !== "identify") return;
   if (e.key === "Escape") { closeSceneView(); return; }
   if (e.target.closest("input, select, textarea")) return;
+  const V = S.idf.sv, sc = S.idf.view.scenes.find((x) => x.scene === V.scene), k = sc && sc.keys[V.i];
+  if (k && /^[0-5]$/.test(e.key)) { markInView(k, { stars: e.key === "0" ? null : +e.key }); e.preventDefault(); return; }
+  if (k && (e.key === "x" || e.key === "X")) { markInView(k, { rejected: !sc.rejected.includes(k) }); e.preventDefault(); return; }
   if (e.key === "ArrowRight") { S.idf.sv.i += 1; drawSceneView(); e.preventDefault(); }
   else if (e.key === "ArrowLeft") { S.idf.sv.i -= 1; drawSceneView(); e.preventDefault(); }
 });

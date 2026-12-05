@@ -621,15 +621,20 @@ def identify_view(day: str):
     for sc in scenes.values():
         info = ids.get("scenes", {}).get(sc["scene"])
         best = max(sc["birds"] or sc["keys"], key=lambda k: (stars_of(k, files[k]) or 0, auto.get(files[k], {}).get("score") or 0))
-        names = {confirmed.get(k, "") for k in (sc["birds"] or sc["keys"])}
+        whose = sc["birds"] or sc["keys"]
+        per_photo = {k: confirmed[k] for k in sc["keys"] if confirmed.get(k)}
+        names = {confirmed.get(k, "") for k in whose}
         mine = names.pop() if len(names) == 1 else ""
+        if not mine and "" not in names:           # every photo confirmed, with different names
+            mine = " + ".join(sorted(names))
+            names = set()
         top = [dict(name=translate(t["sci"], cc, lang), sci=t["sci"], p=t["p"], on_list=t["on_list"]) for t in (info or {}).get("top", [])]
         current = mine or (top[0]["name"] if info and info["namable"] else "")
         status = "confirmed" if mine else ("suggested" if current else ("no_bird" if not sc["birds"] else "pending"))
         counts[status] += 1
         ai_group = (info or {}).get("group", "")   # BioCLIP's, only when the scene does not look like a bird
         if mine:                                   # the user's group ('' = a bird)
-            gs = {chosen_group.get(k, "") for k in (sc["birds"] or sc["keys"])}
+            gs = {chosen_group.get(k, "") for k in whose}
             group = gs.pop() if len(gs) == 1 else ""
         else:
             group = ai_group
@@ -638,19 +643,25 @@ def identify_view(day: str):
                         ai_group=ai_group, ai_group_label=G.label(ai_group, lang) if ai_group else "",
                         group_p=(info or {}).get("group_p"), group_top=(info or {}).get("group_top", []),
                         namable=bool(info and info["namable"]), confirmed=mine, mixed=len(names) > 0,
-                        current=current, status=status, file_name=export_name(current, sc["place"], best, day),
+                        current=current, status=status,
+                        file_name=export_name(per_photo.get(best) or current, sc["place"], best, day),
+                        names=per_photo, photo_groups={k: chosen_group[k] for k in sc["keys"] if chosen_group.get(k)},
+                        rejected=[k for k in sc["keys"] if review.get(k, {}).get("rejected")],
                         stars={k: stars_of(k, files[k]) for k in sc["keys"]}))
     species = OrderedDict()
     for sc in out:
-        if sc["current"]:
-            g = species.setdefault(sc["current"], dict(name=sc["current"], scenes=0, photos=0, best=sc["best"],
-                                                       confirmed=True, on_list=False))
+        split = len(set(sc["names"].values())) > 1 and sc["status"] == "confirmed"
+        for name in (sorted(set(sc["names"].values())) if split else [sc["current"]] if sc["current"] else []):
+            g = species.setdefault(name, dict(name=name, scenes=0, photos=0, best=sc["best"],
+                                              confirmed=True, on_list=False))
             g["scenes"] += 1
-            g["photos"] += len(sc["birds"])
+            g["photos"] += sum(1 for k in sc["birds"] if not split or sc["names"].get(k) == name)
             g["confirmed"] &= sc["status"] == "confirmed"
-            g["on_list"] |= bool(sc["top"] and sc["top"][0]["name"] == sc["current"] and sc["top"][0]["on_list"])
-            if (sc["stars"].get(sc["best"]) or 0) > (sc["stars"].get(g["best"]) or 0):
-                g["best"] = sc["best"]
+            g["on_list"] |= bool(sc["top"] and sc["top"][0]["name"] == name and sc["top"][0]["on_list"])
+            mine_best = max((k for k in sc["keys"] if not split or sc["names"].get(k) == name),
+                            key=lambda k: sc["stars"].get(k) or 0, default=sc["best"])
+            if (sc["stars"].get(mine_best) or 0) > (sc["stars"].get(g["best"]) or 0):
+                g["best"] = mine_best
     all_stars = Counter()
     for k, f in files.items():
         v = review.get(k, {}).get("stars", auto.get(f, {}).get("stars"))
@@ -663,7 +674,8 @@ def identify_view(day: str):
 
 @app.post("/api/identify/{day}/confirm")
 def confirm_species(day: str, body: dict = Body(...)):
-    """Confirms or changes the species of scenes. {scene, species} or {accept_suggestions: true}."""
+    """Confirms or changes the species of scenes. {scene, species, group?, keys?} or {accept_suggestions: true}.
+    keys: only these photos of the scene (two species in one scene)."""
     sheet = need_sheet()
     work = Path(sheet["destination"]) / WORK / _day(day)
     with WRITE:
@@ -677,11 +689,17 @@ def _confirm(sheet: dict, work: Path, day: str, body: dict) -> dict:
     sp = read_json(work / "species.json", {})
     if body.get("accept_suggestions"):
         targets = [(s, s["current"]) for s in view["scenes"] if s["status"] == "suggested"]
+        only = None
     else:
         s = next((x for x in view["scenes"] if x["scene"] == str(body.get("scene"))), None)
         if not s:
             raise HTTPException(404, _("Scene not found."))
         targets = [(s, str(body.get("species") or "").strip())]
+        only = body.get("keys")                    # one photo (or some) of the scene, not the whole scene
+        if only is not None:
+            if not isinstance(only, list) or not only or any(str(k) not in s["keys"] for k in only):
+                raise HTTPException(400, _("Photo not found."))
+            only = [str(k) for k in only]
     from .. import groups as G
     from ..species import entry
     gj = read_json(work / "groups.json", {})
@@ -701,7 +719,10 @@ def _confirm(sheet: dict, work: Path, day: str, body: dict) -> dict:
             group = ""
         if group and not name:
             name = G.label(group)
-        for k in s["birds"] or s["keys"]:
+        keys = only or s["birds"] or s["keys"]
+        if body.get("accept_suggestions"):        # never over a photo the user named apart
+            keys = [k for k in keys if not sp.get(k)]
+        for k in keys:
             if gj.get(k) == "landscape" and group != "landscape" and sj.get(k, {}).get("kind") == "landscape":
                 sj[k].pop("kind")           # was set here, from the group: undo it with the group
             if name:
@@ -751,11 +772,11 @@ def species_names():
         return {"names": []}
     lang = i18n.language()
     from ..species import display
-    names = [dict(name=display(e, lang), sci=e["sci"]) for e in lst]
+    names = [dict(name=display(e, lang), sci=e["sci"], en=e.get("en", "")) for e in lst]
     from .. import groups as G
     for g in G.rules()["groups"]:          # other groups, when their list was already downloaded
         other = G.species(cc, g, lang, download=False)
-        names += [dict(name=G.display(e, lang), sci=e["sci"], group=g) for e in (other or {}).get("list", [])
+        names += [dict(name=G.display(e, lang), sci=e["sci"], en=e["en"], group=g) for e in (other or {}).get("list", [])
                   if not e["snake"]]
     return {"names": names}
 

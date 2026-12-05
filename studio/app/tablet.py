@@ -124,7 +124,7 @@ def renew_code() -> dict:
 # ---------- the small server the tablet talks to ----------
 
 lan = FastAPI(title="Natviu Studio review", docs_url=None, redoc_url=None, openapi_url=None)
-OPEN = {"/", "/api/hello", "/api/login", "/static/app.css", "/static/review.css", "/static/review.js"}
+OPEN = {"/", "/api/hello", "/api/login", "/static/app.css", "/static/review.css", "/static/review.js", "/static/search.js"}
 
 
 @lan.middleware("http")
@@ -145,7 +145,7 @@ def page():
 
 @lan.get("/static/{name}")
 def static(name: str):
-    if name not in ("app.css", "review.css", "review.js"):
+    if name not in ("app.css", "review.css", "review.js", "search.js"):
         raise HTTPException(404)
     return FileResponse(S.STATIC / name, headers={"Cache-Control": "no-store"})
 

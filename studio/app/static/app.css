@@ -170,3 +170,16 @@ ol.steps { margin: 4px 0 0; padding-left: 22px; line-height: 1.6; }
 .small2 { font-size: 14px; }
 
 @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+/* species search menu (search.js) */
+.spwrap { position: relative; }
+.spmenu { position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 2px; max-height: 320px; overflow-y: auto;
+  background: var(--bar); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+.spopt { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; padding: 8px 10px; background: none; border: 0;
+  border-bottom: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
+.spopt:last-child { border-bottom: 0; }
+.spopt .muted { font-style: italic; font-size: 13px; }
+.spopt .tag { margin-left: auto; }
+.spopt.on, .spopt:hover { background: rgba(255, 255, 255, .07); }
+select.i.grp { width: auto; max-width: 100%; }
+.svmark { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 0 8px 10px; }
+.rejtag { border-color: var(--warn); color: var(--warn); }
