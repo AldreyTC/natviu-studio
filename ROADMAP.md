@@ -10,7 +10,7 @@ project.
 | 2 | Identify and rate | **Built, in test** (2026-12-05) |
 | 3 | Develop and export JPEGs | **Built, in test** (2026-12-05) |
 | 3b | Review from a tablet or phone | **Built, in test** (2026-12-05) |
-| 4 | eBird checklists | Planned |
+| 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | Planned |
 | 6 | Installers and launch | Planned |
 
@@ -106,9 +106,20 @@ project.
 
 ## Phase 4 · eBird checklists
 
-- Group photos by place and time, compare with the user's existing checklists.
-- Build the eBird import file for new checklists.
-- **Done when:** eBird accepts the file of a test checklist.
+- [x] Compare the day's photos with the user's checklists (from the "My eBird Data" export): a photo
+      is inside a checklist when it was taken between its start and end, 20 minutes either side.
+- [x] For each checklist: the species photographed but missing from it, with a link to open it on
+      eBird and add them.
+- [x] Photos with no checklist are grouped into outings (gap of 60 minutes or a new place).
+- [x] eBird import file (eBird Record Format, no header row, no accents) for the outings the user
+      ticks: protocol Incidental, "all observations reported" N, count = most birds in one photo.
+      Studio never sends it: the user uploads it on eBird, which asks to confirm place and species.
+- [x] eBird checklists screen; `studio checklists <sheet> --day … [--build]` on the command line.
+- **Done when:** eBird accepts the file of a test checklist. Built and checked on 2026-12-05 with
+  the real day: every photo fell inside the user's two checklists. With the evening checklist hidden,
+  its 17 photos became one outing and the file came out right; with a species taken off the morning
+  checklist, it was listed as missing. **Still to do:** upload one test file on eBird.
+- Species with "species pending" are left out, never guessed.
 
 ## Phase 5 · Publish
 

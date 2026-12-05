@@ -50,6 +50,11 @@ off when you are done. Use it on your home Wi-Fi, not on a public one.
   seconds. `B` shows the camera's own image. Copy and paste settings, or apply them to the whole
   burst. "Export the day" writes the full-size JPEG in `Edited/` and the copies you tick (WikiAves up
   to 8 MB, eBird 2400 px, custom). About 15 s per photo on a Mac.
+- **eBird checklists:** compares the day's photos with your eBird checklists ("My eBird Data"
+  export; "Read again" after you download it again). For each checklist it lists the species you
+  photographed but did not report, with a link to open it on eBird. Photos outside every checklist
+  are grouped into outings: tick them and "Build the eBird file". Upload the file yourself on eBird
+  (Submit › Import data › eBird Record Format); eBird asks you to confirm the place and the species.
 
 The interface saves the expedition sheet in `<data>/expeditions/`. The steps below do the same from
 the command line.

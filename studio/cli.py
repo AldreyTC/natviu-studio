@@ -56,6 +56,12 @@ def main() -> None:
     rat.add_argument("--day", required=True)
     rat.add_argument("--write", action="store_true", help=_("writes the .xmp; never changes one you made"))
 
+    chk = sub.add_parser("checklists", help=_("Step 6: compares the day's photos with your eBird checklists "
+                                              "(--build writes the eBird import file for the outings with no checklist)"))
+    chk.add_argument("sheet")
+    chk.add_argument("--day", required=True)
+    chk.add_argument("--build", action="store_true", help=_("writes the eBird import file"))
+
     br = sub.add_parser("brighten", help=_("Basic automatic edit ONLY to see better in review (prev_ed/ and crops_ed/)"))
     br.add_argument("sheet")
     br.add_argument("--day", required=True)
@@ -98,6 +104,9 @@ def main() -> None:
     if a.step == "rate":
         from .rate import run
         sys.exit(run(a.sheet, a.day, a.write))
+    if a.step == "checklists":
+        from .checklists import run
+        sys.exit(run(a.sheet, a.day, a.build))
     if a.step == "brighten":
         from .brighten import run
         sys.exit(run(a.sheet, a.day))

@@ -10,7 +10,7 @@ Photos never leave the machine.
 `python -m studio serve` starts it (`studio/app/`: a FastAPI server plus plain HTML, CSS and
 JavaScript, no build step). It listens only on `127.0.0.1`, refuses other host names, and accepts
 changes only with the `X-Studio` header, which other web sites cannot send.
-*Status: Organise, Library, Identify and Develop built; the other screens come with their phases.*
+*Status: Organise, Library, Identify, Develop and eBird checklists built; Publish comes with phase 5.*
 
 **2b. Review from a tablet (`studio/app/tablet.py`, `static/review.*`).** Off until the user turns it
 on. Then a second server listens on the computer's Wi-Fi address only (port 8766) and offers only the

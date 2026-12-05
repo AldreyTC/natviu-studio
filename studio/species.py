@@ -89,6 +89,15 @@ def display(e: dict, lang: str) -> str:
 _INDEX: dict = {}
 
 
+def entry(name: str, cc: str) -> dict | None:
+    """The species entry ({code, sci, en, name, …}) for a name in any language, or None."""
+    if not name or not cc:
+        return None
+    translate(name, cc, "en")
+    idx, here = _INDEX[(cc, "en")]
+    return here.get(idx.get(fold(name.strip())))
+
+
 def translate(name: str, cc: str, lang: str) -> str:
     """A species name typed or confirmed in any language → its name in the current language.
     Names Studio does not know stay as typed."""

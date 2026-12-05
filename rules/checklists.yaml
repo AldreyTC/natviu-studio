@@ -1,0 +1,28 @@
+# eBird checklists from the photos (phase 4). The user's own checklists come from the "My eBird Data"
+# export (studio ebird-import, or the button on the eBird checklists screen).
+
+# A photo is covered by one of the user's checklists when it was taken between the checklist's start
+# and its end (start + duration), with this margin on each side. People often start the checklist a
+# few minutes after the first photo, or stop it before the last one.
+tolerance_minutes: 20
+
+# Photos with no checklist are grouped into outings. A gap longer than this between two photos, or a
+# change of place in the itinerary, starts a new outing.
+gap_minutes: 60
+
+# The eBird file (eBird Record Format, no header row, 19 columns). A checklist built from photos is
+# not a complete count: protocol Incidental and "all observations reported" = N, as eBird asks.
+protocol: Incidental
+all_reported: N
+observers: 1
+
+# How many birds of each species: the most birds the detector found in one photo of that species.
+# "X" (present, not counted) is also accepted by eBird but discouraged.
+count: max_in_one_photo        # or: X
+
+# Write the file without accents (ç → c, ã → a). eBird's import is documented for plain text; set to
+# false if a test file with accents goes through.
+ascii_only: true
+
+comment: {en: "Built from my photos with Natviu Studio. Only the species I photographed.",
+          pt: "Feita a partir das minhas fotos com o Natviu Studio. Só as espécies que fotografei."}

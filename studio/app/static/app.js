@@ -11,6 +11,7 @@ const S = {
   dev: { day: null, view: null, sel: 0, min: 5, before: false, pv: null, busy: 0, clip: null,
          targets: { wikiaves: true, ebird: true, custom: false }, side: 2048, quality: 90 },
   tab: { on: false, changes: null, open: false, info: null },
+  chk: { day: null, view: null, pick: {}, built: null },
 };
 
 // ---------- helpers ----------
@@ -71,9 +72,9 @@ function daysBetween(a, b) {
 
 const TABS = [
   ["organize", "Organise"], ["library", "Library"], ["identify", "Identify"], ["develop", "Develop"],
-  ["publish", "Publish"], ["checklists", "eBird checklists"],
+  ["checklists", "eBird checklists"], ["publish", "Publish"],
 ];
-const READY = new Set(TABS.slice(0, 4).map(([id]) => id));  // the screens of phases 1 to 3
+const READY = new Set(TABS.slice(0, 5).map(([id]) => id));  // the screens of phases 1 to 4
 const screen = () => (location.hash.slice(1) || (S.sheet ? "library" : "organize"));
 
 function frame() {
@@ -971,6 +972,118 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "b" || e.key === "B") toggleBefore();
 });
 
+// ---------- eBird checklists from the photos (the server side is checklists.py) ----------
+
+async function renderChecklists() {
+  if (!S.sheet) {
+    $("#screen").innerHTML = `<div class="main"><div class="empty">${h(t("No expedition yet."))} <a href="#organize">${h(t("Organise one first."))}</a></div></div>`;
+    return;
+  }
+  const L = S.lib, C = S.chk;
+  try {
+    const r = await api("/api/library");
+    L.days = r.days; L.destination = r.destination;
+  } catch (e) { fail(e); return; }
+  if (!L.days.length) {
+    $("#screen").innerHTML = `<div class="main"><div class="empty">${h(t("The expedition folder has no day folders yet."))} <a href="#organize">${h(t("Organise the photos first."))}</a></div></div>`;
+    return;
+  }
+  if (!C.day || !L.days.some((d) => d.day === C.day)) C.day = S.idf.day && L.days.some((d) => d.day === S.idf.day) ? S.idf.day : L.days[0].day;
+  await loadChecklists();
+}
+
+async function loadChecklists() {
+  const C = S.chk;
+  try { C.view = await api(`/api/checklists/${C.day}`); } catch (e) { fail(e); return; }
+  C.pick = {};
+  (C.view.outings || []).forEach((o) => { C.pick[o.id] = o.species.length > 0 && !o.built; });
+  C.built = null;
+  drawChecklists();
+}
+
+function spList(list) {
+  return list.map((s) => `<div class="row"><span>${h(s.name)} ${s.confirmed ? "" : `<span class="tag">${h(t("suggested"))}</span>`}</span><span class="muted">${h(s.photos === 1 ? t("1 photo") : t("{n} photos", { n: s.photos }))} · ${h(t("count {n}", { n: s.count }))}</span></div>`).join("");
+}
+
+function drawChecklists() {
+  const L = S.lib, C = S.chk, v = C.view;
+  const day = L.days.find((d) => d.day === C.day);
+  const side = `<div class="list"><div class="r">${h(t("Expedition days"))}</div>
+      ${L.days.map((d) => `<button class="dayitem${d.day === C.day ? " on" : ""}" type="button" data-cday="${d.day}">${h(fmtDay(d.day))} · ${h(pretty(d.place || d.folders[0]))}</button>`).join("")}
+    </div>
+    <div class="card"><div class="r">${h(t("Your eBird data"))}</div>
+      <div class="path small">${h(v.ebird_csv || t("No file yet."))}</div>
+      <div class="btns">
+        ${v.ebird_csv ? `<button class="b small" type="button" id="eb-again">${h(t("Read again"))}</button>` : ""}
+        <button class="b small" type="button" id="eb-pick">${h(t("Choose the file"))}</button>
+      </div>
+      <div class="muted small2">${t("Download it on eBird: {link}. After importing new checklists there, download it again and read it here.", { link: `<a href="https://ebird.org/downloadMyData" target="_blank" rel="noopener">${h(t("My eBird › Download my data"))}</a>` })}</div>
+    </div>`;
+  let main;
+  if (!v.ran) {
+    main = `<div class="empty">${h(t("Identify this day first."))} <a href="#identify">${h(t("Identify"))}</a></div>`;
+  } else {
+    const mine = v.checklists.map((c) => `<div class="card">
+        <div class="l1"><span class="r">${h(c.time)} · ${h(c.place)}</span><a class="small" href="https://ebird.org/checklist/${encodeURIComponent(c.subId)}" target="_blank" rel="noopener">${h(c.subId)}</a></div>
+        <div class="muted small2">${h(t("{d} min · {s} species on the checklist · {n} photos with a bird inside its time", { d: c.duration, s: c.species_count, n: c.photos }))}</div>
+        ${c.missing.length
+          ? `<div>${h(t("Photographed but not on this checklist:"))}</div>${spList(c.missing)}
+             <div class="btns"><a class="b small" href="https://ebird.org/checklist/${encodeURIComponent(c.subId)}" target="_blank" rel="noopener">${h(t("Open the checklist on eBird to add them"))}</a></div>`
+          : `<div class="muted small2">${h(t("Every species you photographed is on it."))}</div>`}
+        ${c.pending ? `<div class="warn small2">${h(t("{n} photos have the species pending and were not compared. Confirm them in Identify.", { n: c.pending }))}</div>` : ""}
+      </div>`).join("") || `<div class="muted">${h(t("No eBird checklist of yours on this day."))}</div>`;
+    const outs = v.outings.map((o) => `<div class="card${C.pick[o.id] ? " picked" : ""}">
+        <label class="l1"><span><input type="checkbox" data-out="${h(o.id)}" ${C.pick[o.id] ? "checked" : ""} ${o.species.length ? "" : "disabled"}>
+          <b>${h(o.start)}–${h(o.end)}</b> · ${h(pretty(o.place))}</span><span class="muted small2">${h(o.photos === 1 ? t("1 photo") : t("{n} photos", { n: o.photos }))}</span></label>
+        ${spList(o.species) || `<div class="muted small2">${h(t("No species named yet."))}</div>`}
+        ${o.pending ? `<div class="warn small2">${h(t("{n} photos have the species pending and stay out. Confirm them in Identify.", { n: o.pending }))}</div>` : ""}
+        <div class="muted small2">${h(o.lat !== null ? t("Place: {name} (coordinates from {source}).", { name: o.location, source: o.location_source === "gps" ? t("the photos' GPS") : t("your eBird hotspot") }) : t("Place: {name}. eBird will ask you to choose it on the map.", { name: o.location }))}</div>
+        ${o.built ? `<div class="small">${h(t("File already built: {when}", { when: o.built }))}</div>` : ""}
+      </div>`).join("");
+    const n = Object.values(C.pick).filter(Boolean).length;
+    main = `<div><div class="r">${h(t("eBird checklists"))}</div><h2>${h(t("Your checklists and your photos"))}</h2>
+        <p class="lead">${h(t("{a} of {b} photos with a bird are inside one of your checklists.", { a: v.covered, b: v.with_bird }))}</p></div>
+      <h3>${h(t("Your checklists of the day"))}</h3><div class="scenes">${mine}</div>
+      <h3>${h(t("Photos with no checklist"))}</h3>
+      ${v.outings.length ? `<div class="muted small2">${h(t("Each group of photos can become a new checklist (protocol Incidental: only the species photographed, not a complete count)."))}</div>
+        <div class="scenes">${outs}</div>
+        <div class="btns"><button class="b p" type="button" id="eb-build" ${n ? "" : "disabled"}>${h(n === 1 ? t("Build the eBird file (1 checklist)") : t("Build the eBird file ({n} checklists)", { n }))}</button></div>`
+        : `<div class="muted">${h(t("Every photo with a bird is inside one of your checklists."))}</div>`}
+      ${C.built ? `<div class="card names">
+        <div class="r">${h(t("eBird file ready"))}</div>
+        <div><a href="/api/checklists/${C.day}/file/${encodeURIComponent(C.built.name)}" download>${h(C.built.name)}</a> · ${h(t("Checklists: {n}. Species lines: {r}.", { n: C.built.checklists, r: C.built.rows }))}</div>
+        <div class="path small">${h(C.built.file)}</div>
+        <ol class="steps">
+          <li>${t("On eBird, open {link}.", { link: `<a href="https://ebird.org/import/upload.form" target="_blank" rel="noopener">${h(t("Submit › Import data"))}</a>` })}</li>
+          <li>${h(t("Choose “eBird Record Format” and the file above."))}</li>
+          <li>${h(t("eBird asks you to confirm the place and any species it does not know. Click “Apply fixes”."))}</li>
+          <li>${h(t("Then download your eBird data again and click “Read again”: these photos will show inside the new checklists."))}</li>
+        </ol></div>` : ""}`;
+  }
+  $("#screen").innerHTML = `<div class="bar2"><div class="crumb">${h(L.destination)} › <b>${h(day.folders.join(" · "))}</b></div></div>
+    <div class="layout"><aside class="lib-side">${side}</aside><main class="main">${main}</main></div>`;
+  $("#foot").innerHTML = `<span>${h(t("Studio never sends anything to eBird. You upload the file yourself, and eBird shows everything before saving."))}</span>`;
+  document.querySelectorAll("[data-cday]").forEach((el) => (el.onclick = () => { C.day = el.dataset.cday; loadChecklists(); }));
+  document.querySelectorAll("[data-out]").forEach((el) => (el.onchange = () => { C.pick[el.dataset.out] = el.checked; drawChecklists(); }));
+  const refresh = async (csv) => {
+    try { await api("/api/checklists/refresh", { csv }); apply(await api("/api/state")); toast(t("Your eBird data was read again.")); await loadChecklists(); } catch (e) { fail(e); }
+  };
+  if ($("#eb-again")) $("#eb-again").onclick = () => refresh("");
+  $("#eb-pick").onclick = async () => {
+    try { const r = await api("/api/pick", { kind: "file" }); if (r.path) await refresh(r.path); } catch (e) { fail(e); }
+  };
+  const b = $("#eb-build");
+  if (b) b.onclick = async () => {
+    try {
+      C.built = await api(`/api/checklists/${C.day}/build`, { outings: Object.keys(C.pick).filter((k) => C.pick[k]) });
+      const keep = C.built;
+      await loadChecklists();
+      C.built = keep;
+      drawChecklists();
+    } catch (e) { fail(e); }
+  };
+}
+
 // ---------- review from a tablet or phone (the server side is tablet.py) ----------
 
 function drawTablet() {
@@ -1054,6 +1167,7 @@ async function render() {
   if (screen() === "library") await renderLibrary();
   else if (screen() === "identify") await renderIdentify();
   else if (screen() === "develop") await renderDevelop();
+  else if (screen() === "checklists") await renderChecklists();
   else await renderOrganize();
 }
 

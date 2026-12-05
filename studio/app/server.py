@@ -53,7 +53,10 @@ async def local_only(request: Request, call_next):
         return JSONResponse({"error": "host"}, status_code=403)   # blocks DNS rebinding
     if request.method != "GET" and request.headers.get("x-studio") != "1":
         return JSONResponse({"error": "origin"}, status_code=403)  # other sites cannot send this header
-    return await call_next(request)
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"   # after an update the browser gets the new screens
+    return response
 
 
 # ---------- settings and the current expedition ----------
@@ -818,6 +821,59 @@ def develop_engine(body: dict = Body(...)):
             raise HTTPException(400, _("Folder not found: {path}", path=models))
         changes["noise_models"] = models
     save_settings(**changes)
+    return {"ok": True}
+
+
+# ---------- eBird checklists from the photos (checklists.py) ----------
+
+@app.get("/api/checklists/{day}")
+def checklists_view(day: str):
+    sheet = need_sheet()
+    from ..checklists import compare
+    v = compare(sheet, _day(day))
+    v["ebird_csv"] = sheet.get("ebird_csv", "")
+    return v
+
+
+@app.post("/api/checklists/{day}/build")
+def checklists_build(day: str, body: dict = Body(...)):
+    """Writes the eBird import file for the chosen outings ({outings: [id, …]})."""
+    sheet = need_sheet()
+    from ..checklists import build_file
+    try:
+        r = build_file(sheet, _day(day), [str(x) for x in body.get("outings") or []])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    r["name"] = Path(r["file"]).name
+    return r
+
+
+@app.get("/api/checklists/{day}/file/{name}")
+def checklists_file(day: str, name: str):
+    if not re.fullmatch(r"ebird_import_\d{4}-\d{2}-\d{2}_\d{6}\.csv", name):
+        raise HTTPException(404)
+    f = Path(need_sheet()["destination"]) / WORK / _day(day) / name
+    if not f.is_file():
+        raise HTTPException(404)
+    return FileResponse(f, media_type="text/csv", filename=name)
+
+
+@app.post("/api/checklists/refresh")
+def checklists_refresh(body: dict = Body(...)):
+    """Reads the user's eBird export again (MyEBirdData.csv), so new checklists are seen."""
+    sheet = need_sheet()
+    f = str(body.get("csv") or sheet.get("ebird_csv") or "")
+    if not Path(f).is_file():
+        raise HTTPException(400, _("eBird file not found."))
+    from ..ebird_import import run as split_checklists
+    try:
+        split_checklists(str(sheet_file(sheet["expedition"])), f)
+    except KeyError:
+        raise HTTPException(400, _("This file does not look like the eBird export (MyEBirdData.csv)."))
+    if f != sheet.get("ebird_csv"):
+        sheet["ebird_csv"] = f
+        sheet_file(sheet["expedition"]).write_text(yaml.safe_dump(sheet, allow_unicode=True, sort_keys=False, width=200),
+                                                   encoding="utf-8")
     return {"ok": True}
 
 
