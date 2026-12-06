@@ -36,3 +36,10 @@ older one.
   (`/api/ebird/species/BR-PA`) timed out the same day because it depends on the live eBird API.
   In phase 2, Studio keeps a local copy so it works offline. Check the terms of use of the eBird
   taxonomy and of the Wikidata names before release.
+
+## 2026-12-06
+
+| # | Topic | Decision |
+|---|---|---|
+| D12 | Stars per scene | Rate the whole scene 1 to 4, then promote some 4 to 5. A scene with only poor photos gets exactly one 5 (the species may be a lifer). A scene with good photos can have up to 5 five-star photos, chosen by different poses; many good photos in one pose give only one. Never leave stars only on the first photos of a scene. A scene where every photo was rejected is ignored |
+| D13 | Checklist re-ranks candidates | When the model returns several species, check each against the checklists of that place and day. A listed candidate with probability of 30% or more gets the boost and can beat a first choice that is not listed |

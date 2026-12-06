@@ -1,11 +1,38 @@
 # Star scale (xmp:Rating in the .xmp next to the RAW). Tune to taste.
 
 scale:
-  5: "The best of each species on each day and place (1 or 2). This is what goes to eBird and WikiAves."
-  4: "Best candidates: 1 or 2 per burst."
-  3: "Usable, or the best photo available of a species with no good photo."
+  5: "Chosen from the 4s of each scene: one per pose, up to 5; one in a scene with only poor photos. This is what is developed and goes to eBird and WikiAves."
+  4: "Good photos: the best of the scene and the ones close to it."
+  3: "Usable, or the best photo of a scene with no good photo."
   2: "Archive: back view, hidden head, less sharp, burst repeat."
   1: "Accidental: empty sky, no bird, total blur."
+
+# Rule of 2026-12-06 (photographer's decision): rate the WHOLE scene, never only its first photos.
+#  1. Give EVERY photo of the scene 1 to 4 (the scale above).
+#  2. Then promote some 4 to 5:
+#     - scene with only poor photos: promote exactly ONE photo, the least bad, so the species is
+#       registered (it may be a lifer);
+#     - scene with good photos: promote more, up to 5 per scene. The criterion is DIFFERENT POSES
+#       (profile, front, back, wings open, singing, flying). Many good photos in a single pose: promote
+#       only one of them.
+#  A scene is never left with its stars only on the first frames of the burst.
+scene_rating:
+  rate_every_photo: true
+  promote_to_5:
+    poor_scene: 1               # scene with no photo above 3: one 5-star anyway
+    good_scene_max: 5           # one per distinct pose, at most 5 per scene
+    same_pose: 1                # same pose repeated: only the best of them
+  # A "good" photo (4★, can become 5★): quality score (below) at least this. The score is measured
+  # against the day's 90th percentile, so 1.0 is a top photo of that day. Measured on 2026-12-06 on a
+  # real day: a perched thrush 0.72-0.87 and scarlet ibises 0.57-0.60 are good; a hawk far away in
+  # flight 0.37-0.48 and swifts against the sky 0.35-0.45 are not (one 5★ each, as a record).
+  good_min_score: 0.55
+  # Two photos are the SAME POSE when the BioCLIP vectors of their crops are at least this close.
+  # Measured on 2026-12-06: a thrush sitting still, 9 frames, 0.96-1.00 (one pose); an ibis with its
+  # head hidden vs raised 0.89, a hawk with wings up vs down 0.62-0.89 (different poses).
+  same_pose_similarity: 0.92
+  # If every photo of a scene was rejected, the scene is ignored (nothing to name or publish).
+  ignore_scene_if_all_rejected: true
 
 burst_criteria:       # by weight
   - "Bird's eye in focus."
@@ -31,8 +58,6 @@ burst:
   best: 4                       # the best photo of each scene (burst)
   close_to_best: 0.92           # also 4★ if this close to the best (up to max_4_stars_per_scene)
   usable: 0.75                  # 3★ from here; below it, 2★
-best_of_species_and_place: 5    # the best photo of each species at each place of the day
-                                # (every bird photographed gets one, even a poor photo)
 
 xmp:
   creator_tool: "Natviu Studio"

@@ -25,3 +25,17 @@ name_needs_checklist: true
 # photos named, 74 wrong) and 90% right at 0.5 (483 named, 48 wrong). A wrong name reaches the file
 # and can be published; a pending one is seen and fixed in one tap.
 name_min_confidence: 0.5
+
+# Rule of 2026-12-06 (photographer's decision): the checklist of the place and time confirms the model.
+# When the model returns several candidate species for a scene:
+#  1. Look up each candidate on the checklists of that place and day (any time, same reason as above).
+#  2. If the top candidate is NOT on the list but another candidate is, and that one has
+#     probability >= list_candidate_min, RAISE the listed species and choose it.
+#  3. A candidate on the list with probability >= list_candidate_min always gets the checklist boost,
+#     even when it is not the model's first choice.
+#  4. The species is only named automatically if it ends up on the list (name_needs_checklist).
+#  Review of 2026-12-06 found the first choice wrong in several "strong" guesses (e.g. kinds of
+#  antbird, uirapuru, white-crowned manakin vs silver-headed tamarin), because the list was only
+#  used as a weight on the first choice, not as a way to re-rank the other candidates.
+list_candidate_min: 0.30
+promote_listed_candidate: true
