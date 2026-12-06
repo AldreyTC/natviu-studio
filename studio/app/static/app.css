@@ -3,10 +3,21 @@
   --bg: #1C1914; --bar: #0F0E0B; --panel: #24201A; --line: #3A342B; --edge: #8A8070;
   --text: #F2ECE2; --muted: #BCB0A0; --accent: #CCC45A; --primary: #BFC08A; --primary-hover: #D6D6A8;
   --warn: #F08A74; --pick: #33331C; --names: #232619;
+  --hover: rgba(255, 255, 255, .07); --on-photo: #F2ECE2;
   --font: 'Source Sans 3', 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+}
+/* Light theme: the same roles with the light values of the Natviu design system
+   (tokens.json: fundo, fundo-bege, fundo-verde, fundo-manha, linha, linha-campo, texto,
+   texto-apoio, mata, mata-profunda, urucum). Verde Quintal is never text on light
+   backgrounds, so the accent becomes Caminho da Mata. */
+:root[data-theme="light"] {
+  --bg: #FFFFFF; --bar: #F5F2E5; --panel: #F5F2E5; --line: #E3DED2; --edge: #8C8374;
+  --text: #2B2117; --muted: #685B4E; --accent: #5D5D32; --primary: #5D5D32; --primary-hover: #484828;
+  --warn: #A62F1C; --pick: #EAE7C1; --names: #E8ECDC; --hover: rgba(43, 33, 23, .06);
 }
 * { box-sizing: border-box; }
 html { color-scheme: dark; }
+html[data-theme="light"] { color-scheme: light; }
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 16px/1.4 var(--font); }
 a { color: var(--primary); } a:hover { color: var(--primary-hover); }
 button, input, select { font: inherit; color: inherit; }
@@ -25,6 +36,8 @@ nav#tabs { display: flex; flex-wrap: wrap; flex: 1; }
 .t.off { opacity: .45; cursor: default; }
 .t.off:hover { color: var(--muted); }
 #trip { font-size: 15px; }
+header.top > .b.small { margin: 6px 0; }
+#feedback { margin-left: auto; }
 
 .b { min-height: 44px; padding: 0 16px; border: 1px solid var(--edge); background: transparent; color: var(--text); border-radius: 3px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .b:hover { border-color: var(--text); }
@@ -179,7 +192,7 @@ ol.steps { margin: 4px 0 0; padding-left: 22px; line-height: 1.6; }
 .spopt:last-child { border-bottom: 0; }
 .spopt .muted { font-style: italic; font-size: 13px; }
 .spopt .tag { margin-left: auto; }
-.spopt.on, .spopt:hover { background: rgba(255, 255, 255, .07); }
+.spopt.on, .spopt:hover { background: var(--hover); }
 select.i.grp { width: auto; max-width: 100%; }
 .svmark { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 0 8px 10px; }
 .rejtag { border-color: var(--warn); color: var(--warn); }

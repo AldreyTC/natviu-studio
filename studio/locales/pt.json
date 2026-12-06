@@ -472,5 +472,10 @@
   "Approve for WikiAves ({n} photos)": "Aprovar para o WikiAves ({n} fotos)",
   "The photos go out in your name, in public. Check species and place before approving.": "As fotos saem no seu nome, em público. Confira espécie e lugar antes de aprovar.",
   "{n} photos approved. Open the site: the extension does the rest.": "{n} fotos aprovadas. Abra o site: a extensão faz o resto.",
-  "Mark {n} photos as already sent? They will not be offered again.": "Marcar {n} fotos como já enviadas? Elas não serão mais oferecidas."
+  "Mark {n} photos as already sent? They will not be offered again.": "Marcar {n} fotos como já enviadas? Elas não serão mais oferecidas.",
+  "Feedback": "Enviar feedback",
+  "Send feedback by e-mail to contato@natviu.org": "Mandar sugestões ou problemas por e-mail para contato@natviu.org",
+  "Natviu Studio: feedback": "Natviu Studio: feedback",
+  "Dark mode": "Modo escuro",
+  "Light mode": "Modo claro"
 }

@@ -414,6 +414,13 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && R.day && !R.viewer) loadDay();
 });
 
+function themeButton() {
+  const light = window.studioTheme.get() === "light";
+  $("#theme").textContent = light ? t("Dark mode") : t("Light mode");
+  $("#theme").setAttribute("aria-pressed", String(light));
+}
+$("#theme").onclick = () => { window.studioTheme.toggle(); themeButton(); };
+
 // ---------- start ----------
 
 (async () => {
@@ -422,6 +429,7 @@ document.addEventListener("visibilitychange", () => {
     R.lang = r.language; R.strings = r.strings || {};
   } catch (e) { /* English */ }
   $("#brand-word").textContent = t("Studio");
+  themeButton();
   const m = location.hash.match(/c=(\d{6})/);
   if (m) {
     history.replaceState(null, "", location.pathname);   // the code does not stay in the address

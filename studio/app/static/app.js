@@ -91,7 +91,19 @@ function frame() {
   $("#tablet").textContent = S.tab.on ? t("Tablet: on") : t("Tablet");
   $("#tablet").classList.toggle("p", S.tab.on);
   $("#lang").setAttribute("lang", S.lang === "pt" ? "en" : "pt");
+  themeButton();
+  const fb = $("#feedback");
+  fb.textContent = t("Feedback");
+  fb.title = t("Send feedback by e-mail to contato@natviu.org");
+  fb.href = "mailto:contato@natviu.org?subject=" + encodeURIComponent(t("Natviu Studio: feedback"));
 }
+
+function themeButton() {
+  const light = window.studioTheme.get() === "light";
+  $("#theme").textContent = light ? t("Dark mode") : t("Light mode");
+  $("#theme").setAttribute("aria-pressed", String(light));
+}
+$("#theme").onclick = () => { window.studioTheme.toggle(); themeButton(); };
 
 $("#lang").onclick = async () => {
   try {
@@ -1046,6 +1058,7 @@ async function renderPhoto(change) {
   try {
     const r = await api(`/api/develop/${D.day}/${encodeURIComponent(p.key)}/preview`, change || {});
     if (n !== D.busy || devPhoto() !== p) return;        // an older request: a newer one is coming
+    if (!$("#dev-img")) return;                          // the user moved to another tab meanwhile
     D.pv = r; p.prepared = true; p.adjust = r.adjust; p.no_crop = r.no_crop; p.respect = r.respect;
     D.after = r.url;
     if (!D.before) $("#dev-img").src = r.url;

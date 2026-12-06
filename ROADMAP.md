@@ -177,7 +177,9 @@ project.
 ## Phase 6 · Installers and launch
 
 - Installers for Mac and Windows, downloading models on first use.
-- Project page and help.
+- Project page and help. The page lives at natviu.org/studio/ (built from `docs/` on each
+  Natviu.org deploy, so a push here shows up there within a day; GitHub Pages stays as a mirror).
+- Light mode and a "Send feedback" button (e-mail to contato@natviu.org) in the header: done.
 - Test with 3 to 5 invited birders.
 - **Done when:** someone without help installs it, organises a day and exports the JPEGs.
 

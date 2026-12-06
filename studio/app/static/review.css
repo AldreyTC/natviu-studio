@@ -21,7 +21,7 @@ input.code { font-size: 32px; letter-spacing: .3em; text-align: center; min-heig
 .tab .seg input.i { min-height: 44px; min-width: 180px; }
 .cover { position: relative; padding: 0; border: 0; background: var(--bar); border-radius: 3px; cursor: pointer; display: block; width: 100%; }
 .cover img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; border-radius: 3px; }
-.cover .count { position: absolute; right: 8px; top: 6px; font-size: 14px; background: rgba(15, 14, 11, .75); padding: 2px 8px; border-radius: 10px; }
+.cover .count { position: absolute; right: 8px; top: 6px; font-size: 14px; background: rgba(15, 14, 11, .75); color: var(--on-photo); padding: 2px 8px; border-radius: 10px; }
 .cover .count:empty { display: none; }
 .cover .stars { position: absolute; left: 8px; bottom: 6px; font-size: 16px; text-shadow: 0 0 3px #000; }
 
