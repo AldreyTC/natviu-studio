@@ -37,5 +37,9 @@ name_min_confidence: 0.5
 #  Review of 2026-12-06 found the first choice wrong in several "strong" guesses (e.g. kinds of
 #  antbird, uirapuru, white-crowned manakin vs silver-headed tamarin), because the list was only
 #  used as a weight on the first choice, not as a way to re-rank the other candidates.
+#  Measured on 2026-12-06 on the real 21-day trip (947 photos with the photographer's species, model
+#  probability before the checklist boost): 461 of 520 named photos right with this rule, 460 of 519
+#  before it. Studio already weighed every listed species, not only the first choice, so the rule
+#  mostly makes that explicit; it adds the few listed candidates that stayed under name_min_confidence.
 list_candidate_min: 0.30
 promote_listed_candidate: true

@@ -28,9 +28,10 @@ scene_rating:
   # flight 0.37-0.48 and swifts against the sky 0.35-0.45 are not (one 5★ each, as a record).
   good_min_score: 0.55
   # Two photos are the SAME POSE when the BioCLIP vectors of their crops are at least this close.
-  # Measured on 2026-12-06: a thrush sitting still, 9 frames, 0.96-1.00 (one pose); an ibis with its
-  # head hidden vs raised 0.89, a hawk with wings up vs down 0.62-0.89 (different poses).
-  same_pose_similarity: 0.92
+  # Measured on 2026-12-06: a thrush sitting still, 9 frames, 0.96-1.00, and an ibis in the same pose
+  # framed wider 0.92 (one pose); an ibis with its head hidden vs raised 0.89, a hawk with wings up vs
+  # down 0.62-0.89 (different poses).
+  same_pose_similarity: 0.90
   # If every photo of a scene was rejected, the scene is ignored (nothing to name or publish).
   ignore_scene_if_all_rejected: true
 

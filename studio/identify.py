@@ -3,7 +3,8 @@ from __future__ import annotations
 
 The model first looks at every species of the country (local copy, species.py). Then the species on
 the user's eBird checklists of that day weigh more (rules/identify.yaml): the checklists are a
-reference, not a filter. Per scene: average of its crops. The species is SUGGESTED; the user
+reference, not a filter. A candidate of the model that is on the checklists, with at least
+list_candidate_min on the model alone (30%), is chosen and named: the checklist confirms it. Per scene: average of its crops. The species is SUGGESTED; the user
 confirms it. Without a checklist for the day, the file name says "species pending".
 The same crops are also compared with reptiles, butterflies, mammals and amphibians (groups.py): a
 scene that looks like another group gets that group and its species as suggestions, never a bird name.
@@ -124,6 +125,8 @@ def make(sheet: dict, day: str, progress=None) -> dict:
     if progress:
         progress(len(lines), len(lines))
     img = torch.cat(vecs).numpy()
+    np.savez(out / "vectors.npz", keys=np.array([Path(r["file"]).stem for r in lines]),
+             v=img.astype(np.float16))                     # rate.py tells poses apart with them
     logits = 100.0 * img @ vt.T                              # (crops, species of the country)
     from . import groups as G
     try:
@@ -131,10 +134,14 @@ def make(sheet: dict, day: str, progress=None) -> dict:
     except Exception:                                        # no lists for the country, or offline
         other = [dict(shares={}, logits={}) for _i in range(len(lines))]
     min_share = float(G.rules().get("suggest_min_share", 0.5))
+    def softmax(z):
+        e = np.exp(z - z.max(1, keepdims=True))
+        return e / e.sum(1, keepdims=True)
+    model_only = softmax(logits)                              # what the model says, before the checklists
     if lists:
         logits = logits + np.log(float(rules["checklist_weight"])) * on_list[None, :]
-    e = np.exp(logits - logits.max(1, keepdims=True))
-    prob = e / e.sum(1, keepdims=True)
+    prob = softmax(logits)
+    cand_min = float(rules.get("list_candidate_min", 1.1))
 
     by_scene = defaultdict(list)
     for i, r in enumerate(lines):
@@ -154,11 +161,19 @@ def make(sheet: dict, day: str, progress=None) -> dict:
             per_scene[sc if n == 1 else f"{sc}.{n}"] = g
     for sc, idx in per_scene.items():
         p = prob[idx].mean(0)
-        top = np.argsort(-p)[:5]
+        top = list(np.argsort(-p)[:5])
         best = top[0]
-        conf = confidence(float(p[best]), rules)
-        namable = (float(p[best]) >= float(rules.get("name_min_confidence", rules["possible"]))
-                   and (not need_list or (bool(lists) and bool(on_list[best]))))
+        # The checklist confirms the model: among the model's own candidates, one on the checklists with
+        # at least list_candidate_min is chosen (the most likely of them) and can be named.
+        p0 = model_only[idx].mean(0)
+        listed = [j for j in np.argsort(-p0)[:5] if lists and on_list[j] and float(p0[j]) >= cand_min]
+        confirmed_by_list = bool(listed) and rules.get("promote_listed_candidate", False)
+        if confirmed_by_list:
+            best = listed[0]
+            top = [best] + [j for j in top if j != best][:4]
+        conf = confidence(max(float(p[best]), float(p0[best])), rules)
+        namable = confirmed_by_list or (float(p[best]) >= float(rules.get("name_min_confidence", rules["possible"]))
+                                        and (not need_list or (bool(lists) and bool(on_list[best]))))
         shares = {g: float(np.mean([other[i]["shares"].get(g, 0) for i in idx])) for g in other[idx[0]]["shares"]}
         group = max((g for g in shares if g != "bird"), key=shares.get, default="")
         extra = {}
@@ -168,6 +183,7 @@ def make(sheet: dict, day: str, progress=None) -> dict:
                          group_top=G.suggest(cc, group, np.mean([other[i]["logits"][group] for i in idx], 0), lang))
         result["scenes"][sc] = dict(
             photos=[Path(lines[i]["file"]).stem for i in idx], confidence=conf, namable=namable,
+            model_p=round(float(p0[best]), 3), confirmed_by_list=confirmed_by_list,
             top=[dict(code=species[j]["code"], sci=species[j]["sci"], en=species[j]["en"],
                       name=species[j].get("name", ""), p=round(float(p[j]), 3), on_list=bool(on_list[j]))
                  for j in top], **extra)

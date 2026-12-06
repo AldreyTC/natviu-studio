@@ -2,8 +2,10 @@ from __future__ import annotations
 """Step 5: batch stars on top of the triage, and writing them to the .xmp.
 
 make(): every photo with a bird gets a quality score (rules/stars.yaml: sharpest spot, sharpness,
-bird size, whole bird). In each scene the best gets 4★, the ones close to it 4★ or 3★, the rest 2★.
-The best photo of each species at each place of the day gets 5★. No bird: 1★ alone, 2★ in a burst.
+bird size, whole bird). Each scene is rated as a whole: every photo 1 to 4, then some become 5. A
+scene with only poor photos gets exactly one 5★ (the species is recorded; it may be a lifer); a scene
+with good photos gets one 5★ per pose, up to 5 (poses told apart by the BioCLIP vectors of the crops).
+No bird: 1★ alone, 2★ in a burst.
 Writes ratings.json and rating.csv in <destination>/_studio/<day>/. Touches no RAW and no .xmp.
 
 write_xmp(): stars (the user's, else the automatic ones), reject mark and species to the .xmp, ONLY
@@ -88,17 +90,28 @@ def make(sheet: dict, day: str) -> dict:
         elif r["bird"] != "yes":
             stars[r["file"]] = (0, "not_read")         # the photo could not be opened
     by_scene = defaultdict(list)          # the same bird: the scene, or its part with that bird (identify)
+    scene_of = lambda r: str(ids["photos"].get(Path(r["file"]).stem, r["scene"]))
+    names = defaultdict(set)              # a scene the user split into two species is two scenes
     for r in birds:
-        by_scene[str(ids["photos"].get(Path(r["file"]).stem, r["scene"]))].append(r)
+        if confirmed.get(Path(r["file"]).stem):
+            names[scene_of(r)].add(confirmed[Path(r["file"]).stem])
+    for r in birds:
+        sc = scene_of(r)
+        by_scene[(sc, confirmed.get(Path(r["file"]).stem, "") if len(names[sc]) > 1 else "")].append(r)
+    sr = rules["scene_rating"]
+    good_min = float(sr["good_min_score"])
+    good = lambda r: r["score"] >= good_min and r["reason"] != "below_min_sharpness" and not out_of_play(r)
+    vectors = pose_vectors(out)
     for rs in by_scene.values():
+        # 1. every photo of the scene gets 1 to 4
         rs.sort(key=lambda r: (out_of_play(r), -r["score"]))
         best, fours = rs[0]["score"] or 1.0, 0
         for i, r in enumerate(rs):
             if i == 0:
-                s, why = burst["best"], "best_in_burst"
+                s, why = (burst["best"], "best_in_burst") if good(r) else (3, "best_of_poor_scene")
             elif r["reason"] == "below_min_sharpness":
                 s, why = 2, "below_min_sharpness"
-            elif r["score"] >= burst["close_to_best"] * best and fours < auto["max_4_stars_per_scene"]:
+            elif good(r) and r["score"] >= burst["close_to_best"] * best and fours < auto["max_4_stars_per_scene"]:
                 s, why = 4, "close_to_best"
             elif r["score"] >= burst["usable"] * best:
                 s, why = 3, "usable"
@@ -106,18 +119,26 @@ def make(sheet: dict, day: str) -> dict:
                 s, why = 2, "softer_than_burst"
             fours += s == 4
             stars[r["file"]] = (s, why)
-
-    # 5★: the best of each species at each place (confirmed species, else the suggestion, else the scene)
-    groups = defaultdict(list)
-    for r in birds:
-        k = Path(r["file"]).stem
-        sc = ids["scenes"].get(str(ids["photos"].get(k, "")), {})
-        sp = confirmed.get(k) or (translate(sc["top"][0]["sci"], cc, "en") if sc and sc["confidence"] != "no_id"
-                                  else f"scene{ids['photos'].get(k, r['scene'])}")
-        groups[(sp, r["place"])].append(r)
-    for rs in groups.values():
-        best = max(rs, key=lambda r: (not out_of_play(r), r["score"]))
-        stars[best["file"]] = (rules["best_of_species_and_place"], "best_of_species_here")
+        # 2. then some become 5: one in a poor scene; in a good scene one per pose, up to the maximum
+        live = [r for r in rs if not out_of_play(r)]
+        if not live:
+            continue                       # every photo discarded: the scene is ignored
+        fine = [r for r in live if good(r)]
+        if not fine:
+            stars[live[0]["file"]] = (5, "only_record_of_scene")
+            continue
+        picked = []
+        for r in fine:
+            if len(picked) >= int(sr["promote_to_5"]["good_scene_max"]):
+                break
+            v = vectors.get(Path(r["file"]).stem)
+            if picked and (v is None or any(vectors.get(Path(p["file"]).stem) is None
+                                            or float(v @ vectors[Path(p["file"]).stem]) >= float(sr["same_pose_similarity"])
+                                            for p in picked)):
+                continue                   # the same pose as a photo already chosen (or no way to tell)
+            picked.append(r)
+        for n, r in enumerate(picked):
+            stars[r["file"]] = (5, "best_of_scene" if n == 0 else "another_pose")
 
     lines = []
     for r in rows:
@@ -131,6 +152,19 @@ def make(sheet: dict, day: str) -> dict:
     data = {l["file"]: {"stars": l["stars"], "reason": l["reason"], "score": l["score"]} for l in lines}
     (out / "ratings.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     return dict(Counter(l["stars"] for l in lines))
+
+
+def pose_vectors(out: Path) -> dict:
+    """BioCLIP vector of each crop (saved by identify.py): {photo key: unit vector}. Two photos of one
+    scene whose vectors are very close show the bird in the same pose."""
+    f = out / "vectors.npz"
+    if not f.exists():
+        return {}
+    try:
+        z = np.load(f, allow_pickle=False)
+        return {str(k): v.astype(np.float32) for k, v in zip(z["keys"], z["v"])}
+    except (OSError, ValueError, KeyError):
+        return {}
 
 
 def species_for(key: str, ids: dict, confirmed: dict, lang: str) -> tuple:

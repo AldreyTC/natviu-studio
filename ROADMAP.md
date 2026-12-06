@@ -43,7 +43,8 @@ project.
 - [x] Suggest the species with BioCLIP among all the species of the country. The species on the
       user's eBird checklists of that day weigh more (any checklist of the day, at any time). The
       checklists are a reference, not a filter. With no checklist: the name stays "species pending"
-      until the user confirms.
+      until the user confirms. A candidate of the model on the checklists with at least 30% (model
+      alone) is chosen and named (rule of 2026-12-06; on the real trip 461 of 520 named photos right).
 - [x] Local copy of the species names (Natviu API, eBird taxonomy), so it works offline after the
       first download. Names follow the interface language.
 - [x] Photos that are not of a bird (`rules/groups.yaml`): the same crops are compared with the
@@ -57,8 +58,11 @@ project.
       any order: "rolinha p", "choca d agua"); "only this photo" to name two species inside one scene;
       a "Not a bird?" group list on every scene card.
 - [x] Batch stars from four measures: sharpest spot on the bird (stands in for "eye in focus"),
-      sharpness, bird size and whole bird. 4★ for the best of each burst, 5★ for the best of each
-      species at each place of the day.
+      sharpness, bird size and whole bird. Each scene is rated as a whole (rule of 2026-12-06): every
+      photo 1★ to 4★, then some 4★ become 5★. A scene with only poor photos gets exactly one 5★ (the
+      species is recorded; it may be a lifer). A scene with good photos gets one 5★ per pose, up to
+      5; poses are told apart by the BioCLIP vectors of the crops. On the real park day: 93 five-star
+      photos instead of 35, every scene with at least one, 16 scenes with 2 or 3 different poses.
 - [x] Identify screen: confirm, pick another option, type another species, accept all suggestions,
       see the name the edited photo will get, write stars and species to the `.xmp`.
 - **Done when:** a full day comes out named and rated, and the user only fixes the exceptions.
