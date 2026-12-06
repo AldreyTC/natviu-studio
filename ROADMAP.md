@@ -177,6 +177,13 @@ project.
 ## Phase 6 · Installers and launch
 
 - Installers for Mac and Windows, downloading models on first use.
+  - **Mac (in test):** `packaging/mac/build.sh` builds `Natviu Studio.app` and a 190 MB `.dmg`
+    (Apple silicon only: torch no longer ships for Intel Macs). The program opens in a window of
+    its own (`studio/desktop.py`, pywebview), downloads LightCraft (130 MB) on first launch and the
+    detector and BioCLIP models on first use, into the data folder. `--selftest <photo.ARW>` checks
+    RAW reading, detector, species model and LightCraft inside the built program. Still to do:
+    signing and notarisation with the Developer ID, a build on GitHub Actions, the download button.
+  - **Windows:** not started (the file chooser already uses the window's own dialog).
 - Project page and help. The page lives at natviu.org/studio/ (built from `docs/` on each
   Natviu.org deploy, so a push here shows up there within a day; GitHub Pages stays as a mirror).
 - Light mode and a "Send feedback" button (e-mail to contato@natviu.org) in the header: done.

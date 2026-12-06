@@ -169,10 +169,16 @@ def set_language(body: dict = Body(...)):
     return state()
 
 
+PICKER = None   # set by studio/desktop.py: the native chooser of the program's window
+
+
 @app.post("/api/pick")
 def pick(body: dict = Body(...)):
     """Opens the system's own folder or file chooser and returns the path (or null if cancelled)."""
     kind = body.get("kind", "folder")
+    if PICKER:                                   # the installed program: the window's own chooser
+        out = PICKER(kind) or ""
+        return {"path": out.rstrip("/") if len(out) > 1 else out or None}
     prompt = _("Choose the folder") if kind == "folder" else _("Choose the file")
     if sys.platform == "darwin":
         what = "choose folder" if kind == "folder" else "choose file"

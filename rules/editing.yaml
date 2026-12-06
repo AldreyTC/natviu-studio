@@ -87,3 +87,9 @@ lightcraft_export:
   cli: "lightcraft-cli"              # path to the program; the STUDIO_LIGHTCRAFT variable takes priority
   noise_models: ""                   # RawNIND model folder (optional, GPL-3); empty = LightCraft's default
   jpeg_quality: 95
+  # The installed program downloads LightCraft on first launch (MIT/Apache licences) into
+  # <data folder>/tools/, when it is not found on the computer. One zip per system.
+  download:
+    darwin:
+      url: "https://github.com/storytold/lightcraft/releases/download/v0.22.0/lightcraft-cli-0.22.0-macos-universal.zip"
+      program: "lightcraft-cli-0.22.0-macos-universal/lightcraft-cli"

@@ -65,6 +65,10 @@ def engine() -> tuple:
     s = settings()
     cli = os.environ.get("STUDIO_LIGHTCRAFT") or s.get("lightcraft") or lc["cli"]
     found = cli if Path(cli).is_file() else (shutil.which(cli) or "")
+    if not found:                                # downloaded by the installed program (studio/tools.py)
+        from .tools import lightcraft_path
+        own = lightcraft_path()
+        found = str(own) if own.is_file() else ""
     env = dict(os.environ)
     models = os.environ.get("LIGHTCRAFT_DENOISE_MODELS") or s.get("noise_models") or lc.get("noise_models")
     if models:

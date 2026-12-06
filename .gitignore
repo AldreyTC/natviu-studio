@@ -17,3 +17,7 @@ _estudio/
 MyEBirdData*
 ebird_listas/
 fichas/
+# installers (packaging/mac/build.sh)
+/dist/
+/build/
+*.dmg
