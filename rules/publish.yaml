@@ -1,0 +1,40 @@
+# Publishing the edited photos (phase 5): eBird first, then WikiAves.
+# Studio prepares each batch; the user approves it; nothing is ever sent twice (publish_log.csv in
+# <destination>/_studio/). Terms read on 2026-12-06:
+#  - eBird (Cornell Lab terms of use, 2024-10-23; eBird API terms, 2021-10-19): no rule against using
+#    the site in the user's own logged-in browser. The eBird API only reads data: photos can only be
+#    added on the checklist's media page. Studio's browser extension attaches them there, one batch at
+#    a time, after the user's OK.
+#  - WikiAves (Termo de Uso v02, item 13.3): "bots" and "operações massificadas" are forbidden, and
+#    photos of captive or domesticated birds are a serious offence (Regras: may lead to expulsion).
+#    So on WikiAves the extension only fills in the files and the species; the user ticks the terms
+#    and clicks "Enviar" on every upload.
+
+# Only photos with this many stars (the user's, else the automatic ones), developed and exported.
+min_stars: 5
+
+# The species must be confirmed by the user in the review. A suggestion is never published: the photo
+# goes out in the user's name, in public.
+needs_confirmed: true
+
+ebird:
+  # A photo goes to the checklist whose time covers it: from its start to start + duration, with this
+  # margin. Tighter than for building checklists (rules/checklists.yaml): a photo attached to the
+  # wrong checklist is a wrong record. Used in the pilot on 2026-12-04 (144 photos, none misplaced).
+  margin_minutes: 2
+  # The species must already be on that checklist (add it on eBird first; the eBird checklists screen
+  # lists the missing ones).
+  species_on_checklist: true
+  # eBird accepts up to 20 per species; the photographer's choice is at most 2 per species per
+  # checklist, the best ones (stars, then different scenes, then quality).
+  per_species_per_checklist: 2
+  max_mb: 20                    # eBird's limit per photo (JPG or PNG)
+
+wikiaves:
+  countries: [BR]               # WikiAves is for birds of Brazil
+  max_mb: 8                     # WikiAves limit; the export already keeps the WikiAves copy under it
+  per_upload: 13                # files per "Enviar Arquivos"
+  # Photos a day: depends on the user's WikiAves status (60 for a "sênior contribuinte"). The user can
+  # change it in Publish.
+  per_day: 60
+  per_species_per_day: 2        # the same rule as eBird: the best 2 of each species on each day

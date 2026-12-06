@@ -12,6 +12,7 @@ const S = {
          targets: { wikiaves: true, ebird: true, custom: false }, side: 2048, quality: 90 },
   tab: { on: false, changes: null, open: false, info: null },
   chk: { day: null, view: null, pick: {}, built: null },
+  pub: { day: null, view: null, pick: { ebird: {}, wikiaves: {} } },
 };
 
 // ---------- helpers ----------
@@ -74,7 +75,7 @@ const TABS = [
   ["organize", "Organise"], ["library", "Library"], ["identify", "Identify"], ["develop", "Develop"],
   ["checklists", "eBird checklists"], ["publish", "Publish"],
 ];
-const READY = new Set(TABS.slice(0, 5).map(([id]) => id));  // the screens of phases 1 to 4
+const READY = new Set(TABS.map(([id]) => id));
 const screen = () => (location.hash.slice(1) || (S.sheet ? "library" : "organize"));
 
 function frame() {
@@ -1332,6 +1333,131 @@ function tabletWatch() {
   }, 3000);
 }
 
+// ---------- Publish on eBird and WikiAves (the server side is publish.py; the browser extension sends) ----------
+
+async function renderPublish() {
+  if (!S.sheet) {
+    $("#screen").innerHTML = `<div class="main"><div class="empty">${h(t("No expedition yet."))} <a href="#organize">${h(t("Organise one first."))}</a></div></div>`;
+    return;
+  }
+  const L = S.lib, P = S.pub;
+  try {
+    const r = await api("/api/library");
+    L.days = r.days; L.destination = r.destination;
+  } catch (e) { fail(e); return; }
+  if (!L.days.length) {
+    $("#screen").innerHTML = `<div class="main"><div class="empty">${h(t("The expedition folder has no day folders yet."))} <a href="#organize">${h(t("Organise the photos first."))}</a></div></div>`;
+    return;
+  }
+  if (!P.day || !L.days.some((d) => d.day === P.day)) P.day = S.chk.day && L.days.some((d) => d.day === S.chk.day) ? S.chk.day : L.days[0].day;
+  await loadPublish();
+}
+
+async function loadPublish() {
+  const P = S.pub;
+  try { P.view = await api(`/api/publish/${P.day}`); } catch (e) { fail(e); return; }
+  const queued = new Set(P.view.queue.map((i) => i.id));
+  P.pick = { ebird: {}, wikiaves: {} };
+  P.view.ebird.forEach((c) => c.photos.forEach((x) => { P.pick.ebird[x.key] = !x.sent && !queued.has(`ebird:${P.day}:${x.key}`); }));
+  P.view.wikiaves.forEach((x) => { P.pick.wikiaves[x.key] = !x.sent && !queued.has(`wikiaves:${P.day}:${x.key}`); });
+  drawPublish();
+}
+
+function drawPublish() {
+  const L = S.lib, P = S.pub, v = P.view;
+  const day = L.days.find((d) => d.day === P.day);
+  const queued = new Set(v.queue.map((i) => i.id));
+  const why = {
+    not_confirmed: t("species not confirmed"), not_bird: t("not a bird"), captive: t("captive birds"),
+    not_exported: t("not developed yet"), ebird_no_checklist: t("eBird: no checklist at that time"),
+    ebird_species_not_on_checklist: t("eBird: species not on the checklist"),
+  };
+  const skipped = Object.entries(v.skipped || {}).map(([k, n]) => `${h(why[k] || k)}: ${n}`).join(" · ");
+  const photo = (site, x) => {
+    const q = queued.has(`${site}:${P.day}:${x.key}`);
+    return `<label class="pubph${x.sent || q ? " done" : ""}">
+      <img src="/api/thumb/${P.day}/${encodeURIComponent(x.key)}" alt="" loading="lazy">
+      <span><input type="checkbox" data-pub="${site}" data-key="${h(x.key)}" ${P.pick[site][x.key] ? "checked" : ""} ${x.sent || q ? "disabled" : ""}>
+      <b>${h(x.species)}</b></span>
+      <span class="muted small2">${h(x.key)} · ${h(x.time)} · ${"★".repeat(x.stars || 0)}</span>
+      ${x.sent ? `<span class="tag ok">${h(t("sent"))}</span>` : q ? `<span class="tag">${h(t("waiting for the extension"))}</span>` : ""}
+    </label>`;
+  };
+  const n = (site) => Object.values(P.pick[site]).filter(Boolean).length;
+  const side = `<div class="list"><div class="r">${h(t("Expedition days"))}</div>
+      ${L.days.map((d) => `<button class="dayitem${d.day === P.day ? " on" : ""}" type="button" data-pday="${d.day}">${h(fmtDay(d.day))} · ${h(pretty(d.place || d.folders[0]))}</button>`).join("")}
+    </div>
+    <div class="card"><div class="r">${h(t("Captive birds"))}</div>
+      <div class="muted small2">${h(t("Zoos, parks with captive birds, breeders: nothing from these places is published. WikiAves can expel an account for photos of captive birds."))}</div>
+      ${v.places.map((p) => `<label class="row"><span><input type="checkbox" data-captive="${h(p.place)}" ${p.captive ? "checked" : ""}> ${h(pretty(p.place))}</span></label>`).join("")
+        || `<div class="muted small2">${h(t("No place in the itinerary for this day."))}</div>`}
+    </div>
+    <div class="card"><div class="r">${h(t("Browser extension"))}</div>
+      <div class="muted small2">${h(t("Studio never logs in to eBird or WikiAves. The Natviu Studio extension works in your own browser, where you are logged in, and only with the photos you approved here."))}</div>
+      <div class="muted small2">${h(t("Install it once: Chrome or Edge › Extensions › Developer mode › Load unpacked › the “extension” folder of Natviu Studio."))}</div>
+    </div>`;
+  const ebird = v.ebird.map((c) => `<div class="card">
+      <div class="l1"><span class="r">${h(c.time)} · ${h(c.place)}</span><a class="small" href="${h(c.url)}" target="_blank" rel="noopener">${h(c.subId)}</a></div>
+      ${c.photos.length ? `<div class="pubgrid">${c.photos.map((x) => photo("ebird", x)).join("")}</div>` : ""}
+      ${c.missing.length ? `<div class="warn small2">${h(t("Not on this checklist, so not attached: {list}. Add them on eBird first (eBird checklists tab).", { list: c.missing.join(", ") }))}</div>` : ""}
+    </div>`).join("") || `<div class="muted">${h(t("No photo of this day fits one of your eBird checklists."))}</div>`;
+  const wa = v.wikiaves_country
+    ? (v.wikiaves.length ? `<div class="pubgrid">${v.wikiaves.map((x) => photo("wikiaves", x)).join("")}</div>`
+      : `<div class="muted">${h(t("No photo of this day can go to WikiAves."))}</div>`)
+    : `<div class="muted">${h(t("WikiAves is for birds of Brazil."))}</div>`;
+  const qe = v.queue.filter((i) => i.site === "ebird"), qw = v.queue.filter((i) => i.site === "wikiaves");
+  const lists = [...new Set(qe.map((i) => i.target))];
+  const queue = v.queue.length ? `<div class="card names"><div class="r">${h(t("Approved, waiting for the extension"))}</div>
+      ${qe.length ? `<div>${h(t("eBird: {n} photos.", { n: qe.length }))} ${t("Open each checklist and click “Attach” in the Natviu Studio box: {links}", { links: lists.map((l) => `<a href="https://ebird.org/checklist/${encodeURIComponent(l)}/media" target="_blank" rel="noopener">${h(l)}</a>`).join(", ") })}</div>` : ""}
+      ${qw.length ? `<div>${h(t("WikiAves: {n} photos.", { n: qw.length }))} ${t("Open {link}: the extension fills in the files; you tick the terms and click “Enviar Arquivos”.", { link: `<a href="https://www.wikiaves.com.br/registro_indicarlocal.php" target="_blank" rel="noopener">${h(t("WikiAves › Send"))}</a>` })}</div>` : ""}
+      <div class="btns"><button class="b small" type="button" id="pub-drop">${h(t("Take them out of the queue"))}</button></div>
+    </div>` : "";
+  const main = `<div><div class="r">${h(t("Publish"))}</div><h2>${h(t("Your photos on eBird and WikiAves"))}</h2>
+      <p class="lead">${h(t("Only 5★ photos, developed, with the species you confirmed. Nothing goes out without your OK, and nothing goes twice."))}</p>
+      ${skipped ? `<div class="muted small2">${h(t("Left out:"))} ${skipped}</div>` : ""}</div>
+    ${queue}
+    <h3>eBird</h3>
+    <div class="muted small2">${h(t("Each photo goes to the checklist whose time covers it, at most 2 per species."))}</div>
+    <div class="scenes">${ebird}</div>
+    <div class="btns">
+      <button class="b p" type="button" data-approve="ebird" ${n("ebird") ? "" : "disabled"}>${h(t("Approve for eBird ({n} photos)", { n: n("ebird") }))}</button>
+      <button class="b small" type="button" data-mark="ebird" ${n("ebird") ? "" : "disabled"}>${h(t("I already sent these"))}</button>
+    </div>
+    <h3>WikiAves</h3>
+    <div class="muted small2">${h(t("The best 2 of each species of the day. Your limit: {n} photos a day, {u} per upload.", { n: v.per_day, u: v.per_upload }))}</div>
+    ${wa}
+    ${v.wikiaves_country ? `<div class="btns">
+      <button class="b p" type="button" data-approve="wikiaves" ${n("wikiaves") ? "" : "disabled"}>${h(t("Approve for WikiAves ({n} photos)", { n: n("wikiaves") }))}</button>
+      <button class="b small" type="button" data-mark="wikiaves" ${n("wikiaves") ? "" : "disabled"}>${h(t("I already sent these"))}</button>
+    </div>` : ""}`;
+  $("#screen").innerHTML = `<div class="bar2"><div class="crumb">${h(L.destination)} › <b>${h(day.folders.join(" · "))}</b></div></div>
+    <div class="layout"><aside class="lib-side">${side}</aside><main class="main">${main}</main></div>`;
+  $("#foot").innerHTML = `<span>${h(t("The photos go out in your name, in public. Check species and place before approving."))}</span>`;
+  document.querySelectorAll("[data-pday]").forEach((el) => (el.onclick = () => { P.day = el.dataset.pday; loadPublish(); }));
+  document.querySelectorAll("[data-pub]").forEach((el) => (el.onchange = () => { P.pick[el.dataset.pub][el.dataset.key] = el.checked; drawPublish(); }));
+  document.querySelectorAll("[data-captive]").forEach((el) => (el.onchange = async () => {
+    try { await api("/api/publish/captive", { place: el.dataset.captive, captive: el.checked }); await loadPublish(); } catch (e) { fail(e); }
+  }));
+  const chosen = (site) => Object.keys(P.pick[site]).filter((k) => P.pick[site][k]);
+  document.querySelectorAll("[data-approve]").forEach((el) => (el.onclick = async () => {
+    const site = el.dataset.approve;
+    try {
+      const r = await api(`/api/publish/${P.day}/approve`, { site, keys: chosen(site) });
+      toast(t("{n} photos approved. Open the site: the extension does the rest.", { n: r.queued }));
+      await loadPublish();
+    } catch (e) { fail(e); }
+  }));
+  document.querySelectorAll("[data-mark]").forEach((el) => (el.onclick = async () => {
+    const site = el.dataset.mark, keys = chosen(site);
+    if (!confirm(t("Mark {n} photos as already sent? They will not be offered again.", { n: keys.length }))) return;
+    try { await api(`/api/publish/${P.day}/mark`, { site, keys }); await loadPublish(); } catch (e) { fail(e); }
+  }));
+  const drop = $("#pub-drop");
+  if (drop) drop.onclick = async () => {
+    try { await api("/api/publish/drop", { ids: v.queue.map((i) => i.id) }); await loadPublish(); } catch (e) { fail(e); }
+  };
+}
+
 // ---------- start ----------
 
 async function render() {
@@ -1341,6 +1467,7 @@ async function render() {
   else if (screen() === "identify") await renderIdentify();
   else if (screen() === "develop") await renderDevelop();
   else if (screen() === "checklists") await renderChecklists();
+  else if (screen() === "publish") await renderPublish();
   else await renderOrganize();
 }
 

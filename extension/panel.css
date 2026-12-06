@@ -1,0 +1,13 @@
+#natviu-studio-box { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 340px; max-height: 70vh; overflow: auto;
+  background: #1c1a15; color: #efe9dc; border: 1px solid #4a4438; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.4);
+  font: 14px/1.4 system-ui, sans-serif; }
+#natviu-studio-box .ns-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid #4a4438; }
+#natviu-studio-box .ns-x { margin-left: auto; background: none; border: 0; color: inherit; font-size: 20px; cursor: pointer; }
+#natviu-studio-box .ns-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+#natviu-studio-box .ns-row { display: flex; justify-content: space-between; gap: 8px; }
+#natviu-studio-box .ns-muted { opacity: .7; font-size: 12px; }
+#natviu-studio-box .ns-ok { color: #9fd08a; }
+#natviu-studio-box .ns-bad { color: #f0a070; }
+#natviu-studio-box button.ns-b { background: #c9a24a; color: #1c1a15; border: 0; border-radius: 4px; padding: 8px 12px; font-weight: 600; cursor: pointer; }
+#natviu-studio-box button.ns-b[disabled] { opacity: .5; cursor: default; }
+#natviu-studio-box a { color: #e3c77a; }

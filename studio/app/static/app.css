@@ -183,3 +183,7 @@ ol.steps { margin: 4px 0 0; padding-left: 22px; line-height: 1.6; }
 select.i.grp { width: auto; max-width: 100%; }
 .svmark { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 0 8px 10px; }
 .rejtag { border-color: var(--warn); color: var(--warn); }
+.pubgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.pubph { display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.pubph img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 3px; display: block; }
+.pubph.done { opacity: .55; }

@@ -11,7 +11,7 @@ project.
 | 3 | Develop and export JPEGs | **Built, in test** (2026-12-05) |
 | 3b | Review from a tablet or phone | **Built, in test** (2026-12-05) |
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
-| 5 | Publish to eBird and WikiAves | Planned |
+| 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | Planned |
 
 ## Phase 0 · Foundation and risk tests — done
@@ -147,13 +147,32 @@ project.
 - Species names typed in file-name form ('Choca-d-agua') are now recognised (hyphens and apostrophes
   are ignored when searching).
 
-## Phase 5 · Publish
+## Phase 5 · Publish — built, in test
 
-- Extension for Chrome and Edge. eBird first, then WikiAves.
-- The user approves each batch. Every upload is logged and never repeated.
-- Read both sites' terms first. If either forbids automation, the extension becomes an assistant that
-  prepares everything and the user clicks.
-- **Done when:** a batch of 10 photos goes into each site without errors or duplicates.
+- [x] Terms read on 2026-12-06. eBird (Cornell Lab terms of use, 2024; eBird API terms, 2021): no
+      rule against using the site in your own logged-in browser; the API only reads, so photos can only
+      be added on the checklist's media page. WikiAves (Termo de Uso v02, item 13.3) forbids bots and
+      "operações massificadas", and photos of captive birds can get an account expelled. So the
+      extension attaches photos on eBird, and on WikiAves it only fills in: the user ticks the terms
+      and clicks every send and save button.
+- [x] Publish screen (`publish.py`, `rules/publish.yaml`): only 5★ photos, developed, with the species
+      confirmed by the user. eBird: each photo goes to the checklist whose time covers it (2 min
+      margin) if its species is on it, at most 2 per species. WikiAves (Brazil): the best 2 of each
+      species of the day. Places with captive birds are marked once and never published.
+- [x] The user approves each batch. Every photo sent is logged (`_studio/publish_log.csv`) and never
+      offered again; photos already sent by hand can be marked too.
+- [x] Extension for Chrome and Edge (`extension/`). eBird: on the checklist's media page, "Attach"
+      puts each photo in its species' field, one at a time, and logs it only after its file name shows
+      on the page. WikiAves: puts up to 13 files in the upload field and fills in the species.
+- Checked on 2026-12-06: on the real park day, with the park marked as captive, only the one wild
+      photo taken during the hotel checklist was offered for eBird, as the photographer had done by
+      hand. Approve, queue, file and log worked through Studio. The extension was tested on practice
+      pages with the same structure as the two sites: each photo went to its species, a species
+      missing from the page was skipped and not logged, and on WikiAves nothing was sent or ticked.
+- **Done when:** a batch of 10 photos goes into each site without errors or duplicates. **Still to
+  do:** the first real batch on eBird and on WikiAves, with the photographer watching.
+- Not yet: WikiAves' daily limit is shown but not counted across days; the place on WikiAves
+  (map or municipality) is still chosen by the user.
 
 ## Phase 6 · Installers and launch
 

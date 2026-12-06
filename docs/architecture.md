@@ -10,7 +10,7 @@ Photos never leave the machine.
 `python -m studio serve` starts it (`studio/app/`: a FastAPI server plus plain HTML, CSS and
 JavaScript, no build step). It listens only on `127.0.0.1`, refuses other host names, and accepts
 changes only with the `X-Studio` header, which other web sites cannot send.
-*Status: Organise, Library, Identify, Develop and eBird checklists built; Publish comes with phase 5.*
+*Status: Organise, Library, Identify, Develop, eBird checklists and Publish built.*
 
 **2b. Review from a tablet (`studio/app/tablet.py`, `static/review.*`).** Off until the user turns it
 on. Then a second server listens on the computer's Wi-Fi address only (port 8766) and offers only the
@@ -21,8 +21,12 @@ gives a new one. Host must be the IP address and port; changes need the `X-Studi
 servers write `review.json` and `species.json` under one lock. Turning it off stops the server and
 forgets every device.
 
-**3. Browser extension (publishing only).** Fills eBird and WikiAves in the user's own logged-in
-account. Studio never sees the password. *Status: phase 5.*
+**3. Browser extension (publishing only, `extension/`).** Chrome and Edge, Manifest V3. Reads the
+batch the user approved from Studio (`GET /api/publish/queue`, only on `127.0.0.1:8765`) and works in
+the user's own logged-in browser: on eBird it attaches each photo to its species on the checklist's
+media page; on WikiAves it only fills in files and species, because the site's terms forbid bots, and
+the user clicks every send and save button. It reports each photo sent (`POST /api/publish/done`).
+Studio never sees a password or a cookie of the sites.
 
 ## Languages
 
@@ -54,6 +58,7 @@ placeholders differ.
 | Rate | `rate` | `rate.py` | triage + `ids.json` + `species.json` | `ratings.json`, `rating.csv`; with `--write`, `.xmp` (new or Studio's own only) |
 | Brighten previews | `brighten` | `brighten.py` | previews | brighter previews for review |
 | Edit | `edit` | `edit.py` | ratings + `review.json` | Camera Raw settings in `.xmp` written by Studio |
+| Publish | (interface) | `publish.py`, `extension/` | 5★ exported JPEGs + `species.json` + the day's checklists + `captive_places` | `<data>/publish_queue.json` (approved batch), `_studio/publish_log.csv` (every photo sent, never repeated) |
 | Develop and export | `export` | `develop.py`, `export.py` | RAW + `develop.json` + stars + species | full-size JPEG in `Edited/`, copies in `Exported/WikiAves`, `Exported/eBird`, `Exported/Custom`, via LightCraft; replaced JPEGs go to `_to_delete/` |
 
 ## Files and folders

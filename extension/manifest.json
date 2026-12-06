@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Natviu Studio",
+  "version": "0.1.0",
+  "description": "Attaches the photos you approved in Natviu Studio to your eBird checklists, and fills in WikiAves uploads for you to send.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:8765/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://ebird.org/checklist/*"], "js": ["common.js", "ebird.js"], "css": ["panel.css"] },
+    { "matches": ["https://www.wikiaves.com.br/registro_enviarmidia.php*", "https://www.wikiaves.com.br/editarmidia.php*"],
+      "js": ["common.js", "wikiaves.js"], "css": ["panel.css"] }
+  ]
+}

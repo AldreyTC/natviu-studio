@@ -948,6 +948,93 @@ def checklists_refresh(body: dict = Body(...)):
     return {"ok": True}
 
 
+# ---------- Publish on eBird and WikiAves (publish.py, browser extension in extension/) ----------
+
+@app.post("/api/publish/{day}/approve")
+def publish_approve(day: str, body: dict = Body(...)):
+    """The user's OK for a batch: {"site": "ebird"|"wikiaves", "keys": [...]}. The extension sends it."""
+    from .. import publish as P
+    sheet = need_sheet()
+    _day(day)
+    site = str(body.get("site") or "")
+    if site not in P.SITES:
+        raise HTTPException(400)
+    return {"queued": P.approve(sheet, day, site, [str(k) for k in body.get("keys") or []])}
+
+
+@app.post("/api/publish/{day}/mark")
+def publish_mark(day: str, body: dict = Body(...)):
+    """Photos already published by hand: {"site", "keys"}. They are never offered again."""
+    from .. import publish as P
+    sheet = need_sheet()
+    _day(day)
+    site = str(body.get("site") or "")
+    if site not in P.SITES:
+        raise HTTPException(400)
+    return {"marked": P.mark_sent(sheet, day, site, [str(k) for k in body.get("keys") or []])}
+
+
+@app.post("/api/publish/captive")
+def publish_captive(body: dict = Body(...)):
+    """{"place": "...", "captive": true}: a place with captive birds is never published."""
+    sheet = need_sheet()
+    place = str(body.get("place") or "")
+    places = [p for p in (sheet.get("captive_places") or []) if p != place]
+    if body.get("captive"):
+        places.append(place)
+    sheet["captive_places"] = sorted(places)
+    sheet_file(sheet["expedition"]).write_text(yaml.safe_dump(sheet, allow_unicode=True, sort_keys=False, width=200),
+                                               encoding="utf-8")
+    return {"captive_places": sheet["captive_places"]}
+
+
+@app.get("/api/publish/queue")
+def publish_queue(site: str = ""):
+    """For the browser extension: the photos the user approved and not sent yet (no file paths)."""
+    from .. import publish as P
+    sheet = current_sheet() or {}
+    return {"expedition": sheet.get("expedition", ""),
+            "items": [{k: v for k, v in i.items() if k != "file"} for i in P.queue()
+                      if (not site or i["site"] == site) and i.get("expedition") == sheet.get("expedition")]}
+
+
+@app.get("/api/publish/file/{item_id}")
+def publish_file(item_id: str):
+    from .. import publish as P
+    it = next((i for i in P.queue() if i["id"] == item_id), None)
+    if not it or not Path(it["file"]).is_file():
+        raise HTTPException(404)
+    return FileResponse(it["file"], media_type="image/jpeg", filename=Path(it["file"]).name)
+
+
+@app.get("/api/publish/{day}")
+def publish_view(day: str):
+    from .. import publish as P
+    sheet = need_sheet()
+    _day(day)
+    v = P.plan(sheet, day)
+    v["queue"] = [i for i in P.queue() if i.get("expedition") == sheet["expedition"]]
+    return v
+
+
+@app.post("/api/publish/done")
+def publish_done(body: dict = Body(...)):
+    """From the extension: {"id", "target"?} once a photo is attached on the site."""
+    from .. import publish as P
+    sheet = need_sheet()
+    if not P.done(sheet, str(body.get("id") or ""), str(body.get("target") or "")):
+        raise HTTPException(404)
+    return {"ok": True}
+
+
+@app.post("/api/publish/drop")
+def publish_drop(body: dict = Body(...)):
+    from .. import publish as P
+    need_sheet()
+    P.drop([str(i) for i in body.get("ids") or []])
+    return {"ok": True}
+
+
 # ---------- review from a tablet or phone (tablet.py) ----------
 
 @app.get("/api/tablet")
