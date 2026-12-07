@@ -277,6 +277,53 @@ eBird taxonomy), other groups (`groups.json`), the developed JPEGs (`Edited/`, l
 - **Later:** "per species" order instead of "per day", the user's own captions, a page with the
   map of the places, a square photo-book size, a cover text.
 
+## AI assistants (MCP)
+
+Use Studio by asking in plain words, from Claude or another AI tool that speaks MCP (Model Context
+Protocol): "how many species did I photograph on the 12th?", "give 5 stars to these three",
+"export the 5★ of today for WikiAves". Studio stays the same program; a small MCP server
+(`studio/mcp_server.py`, `python -m studio mcp`) turns each question into the calls the screens
+already make. It talks to the Studio that is open (local API on port 8765, `STUDIO_PORT`); when
+none is open, it runs the same code inside itself. Photos never leave the computer: the AI gets
+text, and a small JPEG only when it asks to look at one frame.
+
+Tools. ✏️ = changes files. Every ✏️ tool works in two calls: the first only returns the plan
+(what will change, how many files, where) and a plan code; the AI shows it to the user and asks;
+the second call, with that code, does it. Nothing is deleted (old files go to `_to_delete/`),
+a `.xmp` made by the user is never changed, and moves keep their undo log.
+
+| Tool | What | Changes |
+|---|---|---|
+| `list_expeditions` | expeditions, the open one, its days and places | — |
+| `day_summary` | one day: photos, stars, species confirmed and suggested, scenes to check | — |
+| `list_photos` | a day's photos: time, place, stars, species (filters: stars, species) | — |
+| `day_scenes` | a day's scenes with the model's top suggestions | — |
+| `photo_preview` | a small JPEG of one photo, so the AI can look at it | — |
+| `checklists_view` | the day's eBird checklists against the photos | — |
+| `job_status` | progress of the long task running (reading the card, identify, export, book) | — |
+| `organise_card` | ✏️ folder plan from the card; moves the files after the OK | moves photos, writes undo log |
+| `undo_organise` | ✏️ puts back what one organise moved | moves photos back |
+| `identify_day` | ✏️ finds the birds, suggests species, batch stars | `_studio/<day>/` only |
+| `set_species` | ✏️ confirms or changes a scene's species (or accepts all suggestions) | `_studio/<day>/` only |
+| `set_rating` | ✏️ stars or "discard" for some photos | `_studio/<day>/` only |
+| `write_xmp` | ✏️ stars and species into the `.xmp` (never one the user made) | `.xmp` files |
+| `develop_and_export` | ✏️ JPEGs of the 5★ photos (WikiAves, eBird, custom) | `Edited/` |
+| `build_checklist_file` | ✏️ the eBird import file for outings with no checklist | `_studio/<day>/` |
+| `make_book` | ✏️ the expedition book (PDF) | `Book/` |
+
+Left out on purpose: publishing on eBird and WikiAves (the user does it, with the browser
+extension), creating an expedition (needs the folder chooser) and anything that deletes.
+
+Packaging, so a non-programmer installs it with one click:
+- a Claude Desktop extension (`.mcpb`) that runs the installed Natviu Studio (`--mcp`), or the
+  module when Studio runs from the source code;
+- a Claude Code plugin with a `.mcp.json`;
+- a "Use with Claude" section in the README and on the site.
+
+**Done when:** from Claude Code, on a test expedition, the read-only tools answer and one ✏️ tool
+(stars or species) changes the day after the user's OK. Publishing the extension or the plugin
+anywhere (release, directory, marketplace) waits for the owner's OK.
+
 ## Not planned for now
 
 - Video and social media content.
