@@ -13,7 +13,7 @@ project.
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
-| 7 | Improvements and the expedition book | **Planned** (2026-12-07) |
+| 7 | Improvements and the expedition book | **In progress**: 4 of 7 items and the book's first version (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -266,6 +266,14 @@ eBird taxonomy), other groups (`groups.json`), the developed JPEGs (`Edited/`, l
   - Made with Pillow, which Studio already uses (it writes PDF pages): no new download.
 - **Done when:** the real 21-day trip comes out as one PDF that opens on Mac and Windows, every
   photo with the right species, place and date, and it prints well on A4 (photos at least 200 dpi).
+- **Built** (2026-12-07, `studio/book.py`, Book tab): as above, 2 or 4 photos a page, cover photo
+  chosen in a list (default: the best-scored 5★). Days with no developed 5★ photo are left out and
+  named on the screen. Pages are drawn at 200 dpi and written one JPEG per page by a small PDF
+  writer of Studio's own (Pillow's PDF append rewrote every earlier page each time). Text uses a font
+  already on the computer (Georgia or Arial; DejaVu on Linux), because Pillow's own font has no
+  accents. Checked with a 2-day test expedition, in Portuguese, at 2 and 4 photos a page: macOS reads
+  the PDF as A4 pages; an older PDF went to `_to_delete/`. 40 photos of 24 MP: 2.6 s, 163 MB.
+  **Still to do:** the real 21-day trip, opening on Windows, and a printed page.
 - **Later:** "per species" order instead of "per day", the user's own captions, a page with the
   map of the places, a square photo-book size, a cover text.
 

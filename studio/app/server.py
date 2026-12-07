@@ -15,6 +15,7 @@ Two screens in phase 1:
 import csv
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -1051,6 +1052,50 @@ def publish_drop(body: dict = Body(...)):
     from .. import publish as P
     need_sheet()
     P.drop([str(i) for i in body.get("ids") or []])
+    return {"ok": True}
+
+
+# ---------- the expedition book (book.py) ----------
+
+@app.get("/api/book")
+def book_view():
+    from .. import book
+    return book.summary(need_sheet())
+
+
+@app.post("/api/book")
+def book_make(body: dict = Body(...)):
+    """{"per_page": 2|4, "cover": key}: draws the PDF into <expedition>/Book/."""
+    from .. import book
+    sheet = need_sheet()
+    per_page = 4 if body.get("per_page") == 4 else 2
+    cover = str(body.get("cover") or "")
+    return start_job("book", lambda progress: book.build(sheet, per_page, cover, progress))
+
+
+@app.get("/api/book/pdf")
+def book_pdf():
+    from .. import book
+    f = book.out_file(need_sheet())
+    if not f.is_file():
+        raise HTTPException(404, _("Make the book first."))
+    return FileResponse(f, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{f.name}"'})
+
+
+@app.post("/api/book/open")
+def book_open(body: dict = Body(...)):
+    """Opens the PDF (or its folder, with {"folder": true}) in the computer's own program."""
+    from .. import book
+    f = book.out_file(need_sheet())
+    if not f.is_file():
+        raise HTTPException(404, _("Make the book first."))
+    target = str(f.parent if body.get("folder") else f)
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", target])
+    elif sys.platform.startswith("win"):
+        os.startfile(target)                      # noqa: S606 (a file Studio made, in the user's folder)
+    else:
+        subprocess.Popen(["xdg-open", target])
     return {"ok": True}
 
 

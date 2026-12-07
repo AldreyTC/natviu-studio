@@ -1,0 +1,392 @@
+from __future__ import annotations
+"""The expedition book (phase 7): one printable A4 PDF made from an expedition.
+
+  - cover: the expedition's title, dates, number of days, species and photos, one big photo;
+  - one section per day: date and places, then the edited photos of the day (5★ and developed),
+    2 or 4 per page, each with species (common and scientific name), place and time;
+  - at the end, the species of the trip (first day seen, page of the photo) and, apart, the other
+    animals; photos from places marked as captive carry a mark.
+
+Only what Studio already has: the itinerary, triage.csv (time and place), species.json and
+groups.json (the user's names), develop.json (the exported JPEGs), the sheet's captive places.
+Pages are drawn with Pillow and written as PDF one page at a time (JpegPdf: each page is one JPEG,
+so memory stays low even for a long trip). Text uses a font
+already on the computer (Georgia or Arial on Mac and Windows, DejaVu on Linux).
+"""
+import csv
+import os
+from datetime import date
+from pathlib import Path
+
+import yaml
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+from .i18n import _, language
+from .paths import RULES, WORK
+
+DPI = 200
+W, H = 1654, 2339                    # A4 at 200 dpi
+M = 140                              # margin
+INK, SOFT, LINE = (24, 22, 18), (110, 104, 94), (200, 194, 184)
+
+MONTHS = {"pt": ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
+                 "outubro", "novembro", "dezembro"],
+          "en": ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+                 "October", "November", "December"]}
+
+
+# ---------- fonts ----------
+
+def _font_dirs() -> list:
+    win = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+    return [Path("/System/Library/Fonts/Supplemental"), Path("/Library/Fonts"), win,
+            Path("/usr/share/fonts/truetype/dejavu"), Path("/usr/share/fonts/dejavu")]
+
+
+FACES = {   # style → candidate files, first found wins
+    "serif": ["Georgia.ttf", "georgia.ttf", "DejaVuSerif.ttf", "Arial.ttf", "arial.ttf", "DejaVuSans.ttf"],
+    "serif_bold": ["Georgia Bold.ttf", "georgiab.ttf", "DejaVuSerif-Bold.ttf", "Arial Bold.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"],
+    "serif_italic": ["Georgia Italic.ttf", "georgiai.ttf", "DejaVuSerif-Italic.ttf", "Arial Italic.ttf", "ariali.ttf", "DejaVuSans-Oblique.ttf"],
+    "sans": ["Arial.ttf", "arial.ttf", "segoeui.ttf", "DejaVuSans.ttf"],
+}
+_fonts: dict = {}
+
+
+def font(style: str, size: int):
+    key = (style, size)
+    if key not in _fonts:
+        path = next((d / n for n in FACES[style] for d in _font_dirs() if (d / n).is_file()), None)
+        _fonts[key] = ImageFont.truetype(str(path), size) if path else ImageFont.load_default(size)
+    return _fonts[key]
+
+
+# ---------- what goes in the book ----------
+
+def _read_json(f: Path, empty):
+    import json
+    try:
+        return json.loads(f.read_text(encoding="utf-8")) if f.exists() else empty
+    except ValueError:
+        return empty
+
+
+def long_date(day: str, lang: str) -> str:
+    d = date.fromisoformat(day)
+    m = MONTHS.get(lang, MONTHS["en"])[d.month - 1]
+    return f"{d.day} de {m} de {d.year}" if lang == "pt" else f"{m} {d.day}, {d.year}"
+
+
+def pretty(place: str) -> str:
+    return (place or "").replace("-", " ").replace("_", " ").strip()
+
+
+def collect(sheet: dict) -> dict:
+    """{days: [{day, places, photos: [...]}], species: {...}} from what Studio already wrote."""
+    from . import develop as dv
+    from . import groups as G
+    from .library import day_folders
+    from .species import entry, translate
+    lang = language()
+    dest = Path(sheet["destination"])
+    captive = {str(p) for p in sheet.get("captive_places") or []}
+    itinerary = {str(d["date"]): d for d in sheet.get("itinerary", [])}
+    days = []
+    for day in sorted(day_folders(sheet)):
+        w = dest / WORK / day
+        ids = _read_json(w / "ids.json", {})
+        cc = ids.get("country", "") or sheet.get("country_code", "")
+        names = _read_json(w / "species.json", {})
+        groups = _read_json(w / "groups.json", {})
+        data = dv.load(sheet, day)
+        auto = _read_json(w / "ratings.json", {})
+        tri = {Path(r["file"]).stem: r for r in csv.DictReader(open(w / "triage.csv", encoding="utf-8"))} \
+            if (w / "triage.csv").exists() else {}
+        photos = []
+        for k in dv.to_develop(sheet, day, 5):
+            files = data.get(k, {}).get("exported", {}).get("files") or []
+            jpg = dest / files[0] if files else None
+            if not jpg or not jpg.is_file():
+                continue                                  # not developed yet: not in the book
+            r = tri.get(k, {})
+            name, group = names.get(k, ""), groups.get(k, "")
+            e = entry(name, cc) if name and not group else None
+            shown = translate(name, cc, lang) if e else name
+            place = r.get("place", "")
+            score = next((v.get("score") or 0 for f, v in auto.items() if Path(f).stem == k), 0)
+            photos.append(dict(key=k, file=str(jpg), name=shown, sci=e["sci"] if e else "", group=group,
+                               group_label=G.label(group, lang) if group else "", place=place,
+                               time=(r.get("datetime") or "")[11:16], captive=place in captive, score=float(score or 0)))
+        photos.sort(key=lambda p: (p["time"], p["key"]))
+        it = itinerary.get(day, {})
+        places = [s.get("place") for s in it.get("segments", []) if s.get("place")] or [it.get("folder", "")]
+        places = list(dict.fromkeys(p for p in places if p))
+        days.append(dict(day=day, places=places, photos=photos))
+    return dict(days=days)
+
+
+def summary(sheet: dict) -> dict:
+    """For the Book screen: days, photos, species and pages, without drawing anything."""
+    c = collect(sheet)
+    birds = {p["sci"] for d in c["days"] for p in d["photos"] if p["sci"]}
+    n = sum(len(d["photos"]) for d in c["days"])
+    return dict(days=len(c["days"]), days_with_photos=sum(1 for d in c["days"] if d["photos"]),
+                photos=n, species=len(birds), others=len({p["name"] for d in c["days"] for p in d["photos"] if p["group"]}),
+                missing=[d["day"] for d in c["days"] if not d["photos"]],
+                pages={pp: _page_count(c, pp) for pp in (2, 4)}, file=str(out_file(sheet)) if out_file(sheet).exists() else "",
+                covers=[dict(key=p["key"], name=p["name"] or p["group_label"], day=d["day"])
+                        for d in c["days"] for p in sorted(d["photos"], key=lambda p: -p["score"])],
+                best=max((p for d in c["days"] for p in d["photos"]), key=lambda p: p["score"], default={}).get("key", ""))
+
+
+def _page_count(c: dict, per_page: int) -> int:
+    from math import ceil
+    body = sum(max(1, ceil(len(d["photos"]) / per_page)) for d in c["days"] if d["photos"])
+    rows = len({p["sci"] or p["name"] for d in c["days"] for p in d["photos"] if p["name"]})
+    return 1 + body + max(1, ceil(rows / ROWS_PER_PAGE))
+
+
+def out_file(sheet: dict) -> Path:
+    from .export import localized
+    names = yaml.safe_load(open(RULES / "names.yaml", encoding="utf-8"))
+    folder = localized(names.get("book_folder", {"en": "Book"}))
+    return Path(sheet["destination"]) / folder / f"{sheet.get('expedition', 'expedition')}.pdf"
+
+
+# ---------- a small PDF writer: one JPEG per page ----------
+
+class JpegPdf:
+    """Writes pages as they come; Pillow's own PDF append rewrites every earlier page each time."""
+
+    def __init__(self, path: Path):
+        self.f = open(path, "wb")
+        self.offsets, self.kids = {}, []
+        self.f.write(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+        self.next = 3                                     # 1 catalog, 2 page tree
+
+    def _obj(self, n: int, body: bytes, stream: bytes | None = None):
+        self.offsets[n] = self.f.tell()
+        self.f.write(b"%d 0 obj\n" % n + body)
+        if stream is not None:
+            self.f.write(b"\nstream\n" + stream + b"\nendstream")
+        self.f.write(b"\nendobj\n")
+
+    def add(self, img: Image.Image, quality: int = 88):
+        import io
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=quality, dpi=(DPI, DPI))
+        w_pt, h_pt = img.width * 72 / DPI, img.height * 72 / DPI
+        page, content, image = self.next, self.next + 1, self.next + 2
+        self.next += 3
+        self._obj(image, b"<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB "
+                         b"/BitsPerComponent 8 /Filter /DCTDecode /Length %d >>" % (img.width, img.height, buf.tell()),
+                  buf.getvalue())
+        draw = b"q %.2f 0 0 %.2f 0 0 cm /Im Do Q" % (w_pt, h_pt)
+        self._obj(content, b"<< /Length %d >>" % len(draw), draw)
+        self._obj(page, b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Contents %d 0 R "
+                        b"/Resources << /XObject << /Im %d 0 R >> >> >>" % (w_pt, h_pt, content, image))
+        self.kids.append(page)
+
+    def close(self):
+        self._obj(2, b"<< /Type /Pages /Count %d /Kids [%s] >>" % (len(self.kids), b" ".join(b"%d 0 R" % k for k in self.kids)))
+        self._obj(1, b"<< /Type /Catalog /Pages 2 0 R >>")
+        xref = self.f.tell()
+        n = self.next
+        self.f.write(b"xref\n0 %d\n0000000000 65535 f \n" % n)
+        for i in range(1, n):
+            self.f.write(b"%010d 00000 n \n" % self.offsets[i])
+        self.f.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (n, xref))
+        self.f.close()
+
+
+# ---------- drawing ----------
+
+def _text_w(d: ImageDraw.ImageDraw, s: str, f) -> int:
+    return int(d.textlength(s, font=f))
+
+
+def _fit(d, s: str, f, width: int) -> str:
+    if _text_w(d, s, f) <= width:
+        return s
+    while s and _text_w(d, s + "…", f) > width:
+        s = s[:-1]
+    return s + "…"
+
+
+def _photo(path: str, box_w: int, box_h: int) -> Image.Image:
+    with Image.open(path) as im:
+        im.draft("RGB", (box_w, box_h))           # a JPEG is decoded at a smaller size: faster, less memory
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        im.thumbnail((box_w, box_h), Image.LANCZOS)
+        return im.copy()
+
+
+def _footer(d, page: int, title: str):
+    f = font("sans", 26)
+    d.line((M, H - M + 30, W - M, H - M + 30), fill=LINE, width=2)
+    d.text((M, H - M + 48), _fit(d, title, f, W - 2 * M - 120), font=f, fill=SOFT)
+    s = str(page)
+    d.text((W - M - _text_w(d, s, f), H - M + 48), s, font=f, fill=SOFT)
+
+
+def _caption(d, p: dict, x: int, y: int, width: int, big: bool) -> None:
+    f1, f2, f3 = font("serif_bold", 40 if big else 32), font("serif_italic", 32 if big else 26), font("sans", 28 if big else 24)
+    name = p["name"] or _("Species pending")
+    if p["group"] and p["name"] != p["group_label"]:
+        name = f"{name} ({p['group_label'].lower()})"
+    d.text((x, y), _fit(d, name, f1, width), font=f1, fill=INK)
+    y += int(f1.size * 1.3)
+    if p["sci"]:
+        d.text((x, y), _fit(d, p["sci"], f2, width), font=f2, fill=INK)
+        y += int(f2.size * 1.3)
+    where = " · ".join(s for s in (pretty(p["place"]), p["time"]) if s)
+    if p["captive"]:
+        where += " · " + _("captive")
+    d.text((x, y), _fit(d, where, f3, width), font=f3, fill=SOFT)
+
+
+CAPTION_H = {True: 170, False: 140}
+
+
+def _day_pages(day: dict, per_page: int, lang: str, n_day: int):
+    """Yields (Image, [(key, sci or name)]) for the pages of one day."""
+    photos = day["photos"]
+    head_h = 230
+    for start in range(0, len(photos), per_page):
+        page = Image.new("RGB", (W, H), "white")
+        d = ImageDraw.Draw(page)
+        top = M
+        if start == 0:
+            d.text((M, top), _("Day {n}", n=n_day).upper(), font=font("sans", 30), fill=SOFT)
+            d.text((M, top + 44), long_date(day["day"], lang), font=font("serif_bold", 64), fill=INK)
+            d.text((M, top + 130), _fit(d, " · ".join(pretty(p) for p in day["places"]), font("serif_italic", 36), W - 2 * M),
+                   font=font("serif_italic", 36), fill=SOFT)
+            top += head_h
+        chunk = photos[start:start + per_page]
+        area_h = H - M - top - 40
+        if per_page == 2:
+            cells = [(M, top + i * area_h // 2, W - 2 * M, area_h // 2) for i in range(2)]
+        else:
+            cw, ch = (W - 2 * M - 60) // 2, area_h // 2
+            cells = [(M + (i % 2) * (cw + 60), top + (i // 2) * ch, cw, ch) for i in range(4)]
+        big = per_page == 2
+        for p, (x, y, cw, ch) in zip(chunk, cells):
+            img = _photo(p["file"], cw, ch - CAPTION_H[big] - 30)
+            page.paste(img, (x + (cw - img.width) // 2 if not big else x + (cw - img.width) // 2, y))
+            _caption(d, p, x + (cw - img.width) // 2, y + img.height + 20, max(img.width, cw // 2), big)
+        yield page, chunk
+
+
+ROWS_PER_PAGE = 34
+
+
+def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None) -> dict:
+    """Draws the book and writes it to <expedition>/Book/<expedition>.pdf (an older one goes to
+    _to_delete/). per_page: 2 or 4 photos a page."""
+    from .develop import keep_old
+    if per_page not in (2, 4):
+        per_page = 2
+    lang = language()
+    c = collect(sheet)
+    days = [d for d in c["days"] if d["photos"]]
+    if not days:
+        raise RuntimeError(_("No developed 5★ photo yet. Develop and export some photos first."))
+    all_photos = [p for d in days for p in d["photos"]]
+    title = sheet.get("title") or pretty(sheet.get("expedition", ""))
+    total = 1 + sum(-(-len(d["photos"]) // per_page) for d in days) + 1
+    f = out_file(sheet)
+    dest = Path(sheet["destination"])
+    tmp = f.with_name(f.stem + ".part.pdf")
+    f.parent.mkdir(parents=True, exist_ok=True)
+    pages = 0
+    pdf = JpegPdf(tmp)
+
+    def add(img: Image.Image):
+        nonlocal pages
+        pdf.add(img)
+        pages += 1
+        if progress:
+            progress(min(pages, total), total)
+
+    # cover
+    birds = {}
+    for n, d in enumerate(days, 1):
+        for p in d["photos"]:
+            if p["name"] and not p["group"]:
+                birds.setdefault(p["sci"] or p["name"], dict(name=p["name"], sci=p["sci"], day=d["day"], page=None))
+    page = Image.new("RGB", (W, H), "white")
+    dr = ImageDraw.Draw(page)
+    best = next((p for p in all_photos if p["key"] == cover), None) or max(all_photos, key=lambda p: p["score"])
+    img = _photo(best["file"], W - 2 * M, int(H * 0.55))
+    page.paste(img, ((W - img.width) // 2, M + 40))
+    y = M + 40 + img.height + 90
+    ft = font("serif_bold", 96)
+    for line in _wrap(dr, title, ft, W - 2 * M):
+        dr.text((M, y), line, font=ft, fill=INK)
+        y += 112
+    first, last = days[0]["day"], days[-1]["day"]
+    dr.text((M, y + 20), long_date(first, lang) + ("" if first == last else " – " + long_date(last, lang)),
+            font=font("serif_italic", 44), fill=SOFT)
+    stats = _("{d} days · {s} species · {p} photos", d=len(days), s=len(birds), p=len(all_photos))
+    dr.text((M, y + 100), stats, font=font("sans", 36), fill=INK)
+    dr.text((M, H - M), "Natviu Studio", font=font("sans", 28), fill=SOFT)
+    add(page)
+
+    # days
+    for n, d in enumerate(days, 1):
+        for img, chunk in _day_pages(d, per_page, lang, n):
+            _footer(ImageDraw.Draw(img), pages + 1, title)
+            for p in chunk:
+                b = birds.get(p["sci"] or p["name"])
+                if b and b["page"] is None and not p["group"]:
+                    b["page"] = pages + 1
+            add(img)
+
+    # species list, then other animals
+    rows = sorted(birds.values(), key=lambda b: b["name"].lower())
+    others = sorted({(p["name"] or p["group_label"], p["group_label"]) for p in all_photos if p["group"]})
+    lines = [("h", _("Species of the trip ({n})", n=len(rows)))] + [("b", b) for b in rows]
+    if others:
+        lines += [("gap", None), ("h", _("Other animals and subjects"))] + [("o", o) for o in others]
+    for start in range(0, len(lines), ROWS_PER_PAGE):
+        page = Image.new("RGB", (W, H), "white")
+        dr = ImageDraw.Draw(page)
+        y = M
+        for kind, v in lines[start:start + ROWS_PER_PAGE]:
+            if kind == "h":
+                dr.text((M, y), v, font=font("serif_bold", 48), fill=INK)
+                y += 90
+            elif kind == "gap":
+                y += 40
+            elif kind == "b":
+                fn, fs = font("serif", 30), font("serif_italic", 28)
+                dr.text((M, y), _fit(dr, v["name"], fn, 620), font=fn, fill=INK)
+                dr.text((M + 640, y + 2), _fit(dr, v["sci"], fs, 520), font=fs, fill=SOFT)
+                right = f"{v['day'][8:10]}/{v['day'][5:7]}" + (f" · p. {v['page']}" if v["page"] else "")
+                fr = font("sans", 26)
+                dr.text((W - M - _text_w(dr, right, fr), y + 4), right, font=fr, fill=SOFT)
+                y += 52
+            else:
+                fn = font("serif", 30)
+                dr.text((M, y), _fit(dr, v[0], fn, 900), font=fn, fill=INK)
+                fr = font("sans", 26)
+                dr.text((W - M - _text_w(dr, v[1], fr), y + 4), v[1], font=fr, fill=SOFT)
+                y += 52
+        _footer(dr, pages + 1, title)
+        add(page)
+
+    pdf.close()
+    keep_old(dest, f)
+    tmp.replace(f)
+    return dict(file=str(f), pages=pages, photos=len(all_photos), species=len(birds))
+
+
+def _wrap(d, s: str, f, width: int) -> list:
+    out, cur = [], ""
+    for word in s.split():
+        t = f"{cur} {word}".strip()
+        if cur and _text_w(d, t, f) > width:
+            out.append(cur)
+            cur = word
+        else:
+            cur = t
+    return out + ([cur] if cur else [])

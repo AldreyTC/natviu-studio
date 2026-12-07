@@ -13,6 +13,7 @@ const S = {
   tab: { on: false, changes: null, open: false, info: null },
   chk: { day: null, view: null, pick: {}, built: null },
   pub: { day: null, view: null, pick: { ebird: {}, wikiaves: {} } },
+  book: { view: null, per_page: 2, cover: "" },
 };
 
 // ---------- helpers ----------
@@ -73,7 +74,7 @@ function daysBetween(a, b) {
 
 const TABS = [
   ["organize", "Organise"], ["library", "Library"], ["identify", "Identify"], ["develop", "Develop"],
-  ["checklists", "eBird checklists"], ["publish", "Publish"],
+  ["checklists", "eBird checklists"], ["publish", "Publish"], ["book", "Book"],
 ];
 const READY = new Set(TABS.map(([id]) => id));
 const screen = () => (location.hash.slice(1) || (S.sheet ? "library" : "organize"));
@@ -123,7 +124,8 @@ async function watchJob(after) {
   polling = true;
   const el = $("#busy");
   const names = { simulate: t("Reading the files and building the plan…"), run: t("Moving the files…"), undo: t("Putting the files back…"),
-                  xmp: t("Writing the .xmp files…"), export: t("Developing and exporting the JPEGs…") };
+                  xmp: t("Writing the .xmp files…"), export: t("Developing and exporting the JPEGs…"),
+                  book: t("Making the book…") };
   const stages = { birds: t("Finding the birds…"), species: t("Suggesting the species…"), stars: t("Giving the stars…") };
   try {
     for (;;) {
@@ -1486,6 +1488,56 @@ function drawPublish() {
   };
 }
 
+// ---------- The expedition book (the server side is book.py) ----------
+
+async function renderBook() {
+  if (!S.sheet) {
+    $("#screen").innerHTML = `<div class="main"><div class="empty">${h(t("No expedition yet."))} <a href="#organize">${h(t("Organise one first."))}</a></div></div>`;
+    return;
+  }
+  const B = S.book;
+  try { B.view = await api("/api/book"); } catch (e) { fail(e); return; }
+  if (!B.cover || !B.view.covers.some((c) => c.key === B.cover)) B.cover = B.view.best;
+  drawBook();
+}
+
+function drawBook() {
+  const B = S.book, v = B.view;
+  const ready = v.photos > 0;
+  const opts = v.covers.map((c) => `<option value="${h(c.key)}" ${c.key === B.cover ? "selected" : ""}>${h(fmtDay(c.day))} · ${h(c.name || t("Species pending"))} · ${h(c.key)}</option>`).join("");
+  const main = `<div><div class="r">${h(t("Book"))}</div><h2>${h(t("The expedition book"))}</h2>
+      <p class="lead">${h(t("A PDF to keep, give or print on A4: a cover, one part per day with the edited 5★ photos, species, place and time, and the species list of the trip."))}</p></div>
+    <div class="card">
+      <div>${h(t("{d} days with photos · {s} species · {p} photos", { d: v.days_with_photos, s: v.species, p: v.photos }))}${v.others ? " · " + h(t("other animals or subjects: {n}", { n: v.others })) : ""}</div>
+      ${v.missing.length ? `<div class="muted small2">${h(t("Days with no developed 5★ photo yet (they stay out): {days}.", { days: v.missing.map(fmtDay).join(", ") }))} <a href="#develop">${h(t("Develop"))}</a></div>` : ""}
+      ${ready ? `
+      <div class="small2" style="display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center"><span>${h(t("Photos per page:"))}</span>
+        <label><input type="radio" name="bk-pp" value="2" ${B.per_page === 2 ? "checked" : ""}> ${h(t("2, large ({n} pages)", { n: v.pages[2] }))}</label>
+        <label><input type="radio" name="bk-pp" value="4" ${B.per_page === 4 ? "checked" : ""}> ${h(t("4, smaller ({n} pages)", { n: v.pages[4] }))}</label></div>
+      <label class="small2" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${h(t("Cover photo:"))} <select class="i" id="bk-cover" style="width:auto;max-width:100%">${opts}</select></label>
+      <div class="btns"><button class="b p" type="button" id="bk-make">${h(v.file ? t("Make the PDF again") : t("Make the PDF"))}</button>
+        ${v.file ? `<button class="b" type="button" id="bk-open">${h(t("Open the PDF"))}</button>
+        <button class="b small" type="button" id="bk-folder">${h(t("Open the folder"))}</button>` : ""}</div>
+      ${v.file ? `<div class="muted small2">${h(v.file)}</div>` : ""}`
+      : `<div class="muted">${h(t("No developed 5★ photo yet. Develop and export some photos first."))} <a href="#develop">${h(t("Develop"))}</a></div>`}
+    </div>`;
+  $("#screen").innerHTML = `<div class="layout"><main class="main">${main}</main></div>`;
+  $("#foot").innerHTML = `<span>${h(t("The book uses only the photos you developed. An older PDF goes to the _to_delete folder."))}</span>`;
+  document.querySelectorAll("[name=bk-pp]").forEach((el) => (el.onchange = () => { B.per_page = Number(el.value); }));
+  const cov = $("#bk-cover");
+  if (cov) cov.onchange = () => { B.cover = cov.value; };
+  const make = $("#bk-make");
+  if (make) make.onclick = async () => {
+    try {
+      await api("/api/book", { per_page: B.per_page, cover: B.cover });
+      await watchJob(async (r) => { toast(t("Book ready: {n} pages.", { n: r.pages })); await renderBook(); });
+    } catch (e) { fail(e); }
+  };
+  const open = (folder) => async () => { try { await api("/api/book/open", { folder }); } catch (e) { fail(e); } };
+  if ($("#bk-open")) $("#bk-open").onclick = open(false);
+  if ($("#bk-folder")) $("#bk-folder").onclick = open(true);
+}
+
 // ---------- start ----------
 
 async function render() {
@@ -1496,6 +1548,7 @@ async function render() {
   else if (screen() === "develop") await renderDevelop();
   else if (screen() === "checklists") await renderChecklists();
   else if (screen() === "publish") await renderPublish();
+  else if (screen() === "book") await renderBook();
   else await renderOrganize();
 }
 
