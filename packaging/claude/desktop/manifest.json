@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "natviu-studio",
   "display_name": "Natviu Studio",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Ask Claude about your bird photos: species, stars, exports, checklists and the expedition book. Photos stay on your computer.",
   "long_description": "Natviu Studio is a free, open-source photo workflow for birders. With this extension Claude can list your expeditions, summarise a day, look at a small preview of a photo, confirm species, give stars, export JPEGs for WikiAves or eBird, build the eBird import file and make the expedition book. Every change is shown to you first and only happens after your OK; nothing is ever deleted. Needs Natviu Studio installed (natviu.org/studio).",
   "author": { "name": "Natviu", "url": "https://natviu.org/studio/" },
