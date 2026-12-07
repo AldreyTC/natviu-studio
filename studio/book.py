@@ -78,6 +78,18 @@ def long_date(day: str, lang: str) -> str:
     return f"{d.day} de {m} de {d.year}" if lang == "pt" else f"{m} {d.day}, {d.year}"
 
 
+def trip_title(sheet: dict, lang: str) -> str:
+    """"Pará · setembro de 2026" from the trip's state and first day (as the app's header), not the folder code."""
+    try:
+        d = date.fromisoformat(str(sheet.get("start")))
+    except ValueError:
+        return pretty(sheet.get("expedition", ""))
+    m = MONTHS.get(lang, MONTHS["en"])[d.month - 1]
+    when = f"{m} de {d.year}" if lang == "pt" else f"{m} {d.year}"
+    place = sheet.get("state") or sheet.get("country") or ""
+    return f"{place} · {when}" if place else when
+
+
 def pretty(place: str) -> str:
     return (place or "").replace("-", " ").replace("_", " ").strip()
 
@@ -408,7 +420,7 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
     if not days:
         raise RuntimeError(_("No developed 5★ photo yet. Develop and export some photos first."))
     all_photos = [p for d in days for p in d["photos"]]
-    title = (sheet.get("title") or pretty(sheet.get("expedition", ""))).replace("_", " ")
+    title = sheet.get("title") or trip_title(sheet, lang)
     order = order if order in ORDERS else "day"
     cover_text = " ".join((cover_text or "").split())[:200]
     total = _page_count(c, per_page, order, size)
@@ -469,7 +481,7 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
     stats = (_("1 day · {s} species · {p} photos", s=len(birds), p=len(all_photos)) if len(days) == 1
              else _("{d} days · {s} species · {p} photos", d=len(days), s=len(birds), p=len(all_photos)))
     dr.text((M, y + 100), stats, font=font("sans", 36), fill=INK)
-    dr.text((M, H - M), "Natviu Studio", font=font("sans", 28), fill=SOFT)
+    dr.text((M, H - M), _("Natviu Studio"), font=font("sans", 28), fill=SOFT)
     add(page)
 
     # the photos: a chapter a day, or all by species

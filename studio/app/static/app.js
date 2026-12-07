@@ -718,7 +718,7 @@ function sceneCard(sc) {
       <div class="muted small">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>
       <div class="muted small">${h(t("Not a bird? Choose the group (it stays out of eBird):"))}</div>
       <div class="btns">${(I.view.groups || []).map((g) => `<button class="b small${sc.group === g.id && !sc.group_suggested ? " p" : ""}" type="button" data-pick-sp="" data-group="${h(g.id)}" data-scene="${h(sc.scene)}">${h(g.label)}</button>`).join("")}</div>
-      <div class="seg"><input class="i" data-sp-input="${h(sc.scene)}" placeholder="${h(t("Type the name"))}" aria-label="${h(t("Name"))}">
+      <div class="seg"><input class="i" data-sp-input="${h(sc.scene)}" placeholder="${h(t("A bird after all? Type the species"))}" aria-label="${h(t("Name"))}">
         ${sc.status === "confirmed" ? `<button class="b small" type="button" data-pick-sp="" data-scene="${h(sc.scene)}">${h(t("Undo confirmation"))}</button>` : ""}</div>`}
     ${sc.group_suggested || !sc.birds.length ? "" : `<div class="seg">${groupSelect(sc)}</div>`}
   </div>`;
@@ -859,7 +859,7 @@ function drawSceneView() {
   const own = sc.names[k] || "";              // this photo's own name, when the scene has two species
   const split = new Set(Object.values(sc.names)).size > 1;
   const opts = sc.top.filter((o) => o.name !== sc.confirmed)
-    .map((o) => `<button class="b small" type="button" data-svpick="${h(o.name)}" data-group="bird">${h(o.name)} · ${pct(o.p)}${o.on_list ? " ✓" : ""}</button>`).join("");
+    .map((o) => `<button class="b small" type="button" data-svpick="${h(o.name)}" data-group="bird">${h(o.name)} · ${pct(o.p)}${o.on_list ? " ●" : ""}</button>`).join("");
   const gopts = (sc.group_top || []).filter((o) => o.name !== sc.confirmed)
     .map((o) => `<button class="b small" type="button" data-svpick="${h(o.name)}" data-group="${h(sc.ai_group)}">${h(o.name)} · ${pct(o.p)}</button>`).join("");
   const chips = (I.view.groups || []).map((g) => `<button class="b small${sc.group === g.id && !sc.group_suggested ? " p" : ""}" type="button" data-svpick="" data-group="${h(g.id)}">${h(g.label)}</button>`).join("");
@@ -885,7 +885,7 @@ function drawSceneView() {
       ${gopts ? `<div class="muted small2">${h(t("Not a bird? Options from Studio ({group}, {p}):", { group: sc.ai_group_label.toLowerCase(), p: pct(sc.group_p || 0) }))}</div>
         <div class="btns">${gopts}</div>` : ""}
       ${sc.group ? "" : sc.birds.length ? `
-        <div class="muted small2">${h(t("Options from Studio (✓ = on your checklist):"))}</div>
+        <div class="muted small2">${h(t("Options from Studio (● = on your checklist):"))}</div>
         <div class="btns">${opts}</div>`
       : `<div class="muted small2">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>`}
         <div class="seg">
@@ -1028,7 +1028,7 @@ function drawDevelop() {
     </div>
     ${engine}
     <div class="card"><div class="r">${h(t("Photos to develop"))}</div>
-      <label class="row"><span><input type="radio" name="min" value="5" ${D.min === 5 ? "checked" : ""}> ✓ ${h(t("Marked to develop"))}</span></label>
+      <label class="row"><span><input type="radio" name="min" value="5" ${D.min === 5 ? "checked" : ""}> ✓ ${h(t("The photos marked to develop"))}</span></label>
       <label class="row"><span><input type="radio" name="min" value="4" ${D.min === 4 ? "checked" : ""}> ${h(t("Also the 4 stars"))}</span></label>
       <div class="muted" style="font-size:14px">${h(t("Marked automatically: 5★, landscapes with 4★ and the only record of a scene. Mark or unmark any photo in the Library or on the tablet (key D); rejected photos are left out."))}</div>
     </div>
@@ -1077,7 +1077,7 @@ function drawControls() {
     const fin = pv.final && k in pv.final ? pv.final[k] : null;
     const sign = (d > 0 ? "+" : "") + d;
     const note = k.startsWith("wb.") ? (k in wb ? t("{v} (camera {a}, yours {d})", { v: fin ?? wb[k], a: wb[k], d: sign }) + (k === "wb.temp" ? " K" : "") : "")
-      : fin === null ? "" : t("{v} (auto {a}, yours {d})", { v: fin, a: auto[k] ?? 0, d: sign });
+      : fin === null ? (d ? t("yours {d}", { d: sign }) : "") : t("{v} (auto {a}, yours {d})", { v: fin, a: auto[k] ?? 0, d: sign });
     return `<label class="f slider">${h(label)} <span class="muted">${h(note)}</span>
       <input type="range" min="${lo}" max="${hi}" step="${st}" value="${d}" data-ctl="${k}" ${p.respect ? "disabled" : ""}></label>`;
   };
@@ -1240,7 +1240,7 @@ function bindCropDrag(host, layer) {
     const near = 0.04, corner = [[l, tp, r, b], [r, tp, l, b], [l, b, r, tp], [r, b, l, tp]]
       .find(([cx, cy]) => Math.abs(x - cx) < near && Math.abs(y - cy) < near);
     if (corner) start = { x: corner[2], y: corner[3], box: D.box.slice(), move: false };   // resize from the opposite corner
-    else start = { x, y, box: D.box.slice(), move: x > l && x < r && y > tp && y < b };
+    else start = { x, y, box: D.box.slice(), move: (r - l) * (b - tp) < 0.95 && x > l && x < r && y > tp && y < b };   // a box filling the frame is drawn over
   };
   host.onpointermove = (e) => {
     if (!start) return;
@@ -1700,7 +1700,7 @@ function drawBook() {
   const main = `<div><div class="r">${h(t("Book"))}</div><h2>${h(t("The expedition book"))}</h2>
       <p class="lead">${h(t("A PDF to keep, give or print (A4 or square): a cover, the edited 5★ photos by day or by species, species, place and time, and the species list of the trip."))}</p></div>
     <div class="card">
-      <div>${h(t("{d} days with photos · {s} species · {p} photos", { d: v.days_with_photos, s: v.species, p: v.photos }))}${v.others ? " · " + h(t("other animals or subjects: {n}", { n: v.others })) : ""}</div>
+      <div>${h(v.days_with_photos === 1 ? t("1 day with photos · {s} species · {p} photos", { s: v.species, p: v.photos }) : t("{d} days with photos · {s} species · {p} photos", { d: v.days_with_photos, s: v.species, p: v.photos }))}${v.others ? " · " + h(t("other animals or subjects: {n}", { n: v.others })) : ""}</div>
       ${v.missing.length ? `<div class="muted small2">${h(t("Days with no developed 5★ photo yet (they stay out): {days}.", { days: v.missing.map(fmtDay).join(", ") }))} <a href="#develop">${h(t("Develop"))}</a></div>` : ""}
       ${ready ? `
       <div class="small2" style="display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center"><span>${h(t("Photos per page:"))}</span>

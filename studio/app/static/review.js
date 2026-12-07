@@ -175,7 +175,7 @@ function sceneCard(sc) {
       <div class="muted small">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>
       <div class="small">${h(t("Not a bird? Choose the group (it stays out of eBird):"))}</div>
       <div class="btns">${groupChips(sc)}</div>
-      <div class="seg"><input class="i" data-type="${h(sc.scene)}" placeholder="${h(t("Type the name"))}" aria-label="${h(t("Name"))}">
+      <div class="seg"><input class="i" data-type="${h(sc.scene)}" placeholder="${h(t("A bird after all? Type the species"))}" aria-label="${h(t("Name"))}">
         ${sc.status === "confirmed" ? `<button class="b small" type="button" data-pick="" data-scene="${h(sc.scene)}">${h(t("Undo confirmation"))}</button>` : ""}</div>`}
     ${sc.group_suggested || !sc.birds.length ? "" : `<div class="seg">${groupSelect(sc)}</div>`}
   </div>`;
@@ -344,7 +344,7 @@ function speciesBlock(p) {
     return `<div class="sp${name ? "" : " pend"}">${h(name || t("Species pending"))}</div>`;
   }
   const opts = sc.top.filter((o) => o.name !== sc.confirmed)
-    .map((o) => `<button class="b small" type="button" data-vpick="${h(o.name)}" data-group="bird">${h(o.name)} · ${pct(o.p)}${o.on_list ? " ✓" : ""}</button>`).join("");
+    .map((o) => `<button class="b small" type="button" data-vpick="${h(o.name)}" data-group="bird">${h(o.name)} · ${pct(o.p)}${o.on_list ? " ●" : ""}</button>`).join("");
   const gopts = (sc.group_top || []).filter((o) => o.name !== sc.confirmed)
     .map((o) => `<button class="b small" type="button" data-vpick="${h(o.name)}" data-group="${h(sc.ai_group)}">${h(o.name)} · ${pct(o.p)}</button>`).join("");
   const chips = (R.view.groups || []).map((g) => `<button class="b small${sc.group === g.id && !sc.group_suggested ? " p" : ""}" type="button" data-vpick="" data-group="${h(g.id)}">${h(g.label)}</button>`).join("");
@@ -369,7 +369,7 @@ function speciesBlock(p) {
         <button class="b small${R.only ? "" : " p"}" type="button" data-only="0">${h(t("the {n} photos of the scene", { n: sc.keys.length }))}</button>
         <button class="b small${R.only ? " p" : ""}" type="button" data-only="1">${h(t("only this photo"))}</button></div>`
       : `<div class="small">${h(t("Applies to this photo."))}</div>`}
-      <div class="small">✓ = ${h(t("on your checklist"))}</div>
+      <div class="small">● = ${h(t("on your checklist"))}</div>
     </div>`;
 }
 
