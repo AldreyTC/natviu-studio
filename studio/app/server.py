@@ -428,6 +428,8 @@ def library_day(day: str):
     cc, lang = ids.get("country", ""), i18n.language()
     by_dest = {r["destination"]: r for r in plan_rows() if r["action"] == "move"}
     itinerary = {str(d["date"]): d for d in sheet.get("itinerary", [])}
+    from .. import develop as dv
+    marks = dv.marks(sheet, day)
     photos = []
     for k, p in day_files(sheet, day).items():
         row = by_dest.get(str(p))
@@ -446,6 +448,8 @@ def library_day(day: str):
         photos.append(dict(key=k, name=p.name, folder=p.parent.parent.name, time=when[11:19] if when else "",
                            datetime=when, place=place, stars=stars, origin=origin,
                            rejected=bool(rv.get("rejected")), landscape=subject.get(k, {}).get("kind") == "landscape",
+                           develop=marks.get(k, {}).get("develop", False), develop_yours=marks.get(k, {}).get("yours", False),
+                           record=marks.get(k, {}).get("record", False),
                            species=translate(species.get(k, ""), cc, lang), suggested=suggestion(ids, k)))
     photos.sort(key=lambda x: (x["datetime"] or "9", x["key"]))
     return {"day": day, "photos": photos}
@@ -510,7 +514,8 @@ def thumb(day: str, key: str, size: str = "s"):
 
 @app.post("/api/library/{day}/{key}")
 def mark(day: str, key: str, body: dict = Body(...)):
-    """Stars, reject, landscape and species chosen by the user. Writes only inside _studio/<day>/."""
+    """Stars, reject, landscape, the "develop" mark ({"develop": true/false, or null = automatic again})
+    and species chosen by the user. Writes only inside _studio/<day>/."""
     _find(day, key)
     work = Path(need_sheet()["destination"]) / WORK / day
     work.mkdir(parents=True, exist_ok=True)
@@ -519,11 +524,14 @@ def mark(day: str, key: str, body: dict = Body(...)):
         if "rejected" in body and (work / "ids.json").exists() and (work / "triage.csv").exists():
             from ..rate import make as rate
             rate(need_sheet(), day)     # a discarded photo gives its 4★/5★ to the next best one
-    return {"ok": True}
+    from .. import develop as dv
+    m = dv.marks(need_sheet(), day).get(key, {})   # stars and discard change the automatic "develop"
+    return {"ok": True, "develop": m.get("develop", False), "develop_yours": m.get("yours", False),
+            "record": m.get("record", False)}
 
 
 def _mark(work: Path, key: str, body: dict) -> None:
-    if "stars" in body or "rejected" in body:
+    if "stars" in body or "rejected" in body or "develop" in body:
         rv = read_json(work / "review.json", {"photos": {}})
         it = rv.setdefault("photos", {}).setdefault(key, {})
         if "stars" in body:
@@ -536,6 +544,11 @@ def _mark(work: Path, key: str, body: dict) -> None:
                 raise HTTPException(400, "stars")
         if "rejected" in body:
             it["rejected"] = bool(body["rejected"])
+        if "develop" in body:
+            if body["develop"] is None:
+                it.pop("develop", None)
+            else:
+                it["develop"] = bool(body["develop"])
         (work / "review.json").write_text(json.dumps(rv, ensure_ascii=False, indent=1), encoding="utf-8")
     if "landscape" in body:
         sj = read_json(work / "subject.json", {})
@@ -627,6 +640,8 @@ def identify_view(day: str):
             sc["birds"].append(k)
     stars_of = lambda k, f: review.get(k, {}).get("stars", auto.get(f, {}).get("stars"))
     files = {Path(r["file"]).stem: r["file"] for r in tri}
+    from .. import develop as dv
+    marks = dv.marks(sheet, day)
     out, counts = [], Counter()
     for sc in scenes.values():
         info = ids.get("scenes", {}).get(sc["scene"])
@@ -659,7 +674,10 @@ def identify_view(day: str):
                         file_name=export_name(per_photo.get(best) or current, sc["place"], best, day),
                         names=per_photo, photo_groups={k: chosen_group[k] for k in sc["keys"] if chosen_group.get(k)},
                         rejected=[k for k in sc["keys"] if review.get(k, {}).get("rejected")],
-                        stars={k: stars_of(k, files[k]) for k in sc["keys"]}))
+                        stars={k: stars_of(k, files[k]) for k in sc["keys"]},
+                        develop={k: marks.get(k, {}).get("develop", False) for k in sc["keys"]},
+                        develop_yours=[k for k in sc["keys"] if marks.get(k, {}).get("yours")],
+                        record=[k for k in sc["keys"] if marks.get(k, {}).get("record")]))
     species = OrderedDict()
     for sc in out:
         split = len(set(sc["names"].values())) > 1 and sc["status"] == "confirmed"

@@ -192,7 +192,8 @@ def days():
 
 @lan.get("/api/day/{day}")
 def day_photos(day: str):
-    keep = ("key", "name", "time", "place", "stars", "origin", "rejected", "species", "suggested")
+    keep = ("key", "name", "time", "place", "stars", "origin", "rejected", "species", "suggested",
+            "develop", "develop_yours", "record")
     return {"photos": [{k: p[k] for k in keep} for p in S.library_day(day)["photos"]]}
 
 
@@ -203,7 +204,7 @@ def thumb(day: str, key: str, size: str = "s"):
 
 @lan.post("/api/mark/{day}/{key}")
 def mark(day: str, key: str, body: dict = Body(...)):
-    r = S.mark(day, key, {k: v for k, v in body.items() if k in ("stars", "rejected")})
+    r = S.mark(day, key, {k: v for k, v in body.items() if k in ("stars", "rejected", "develop")})
     changed()
     return r
 

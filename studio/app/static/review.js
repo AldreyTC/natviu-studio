@@ -246,18 +246,22 @@ async function approveDay() {
 // ---------- Stars: every photo of the day ----------
 
 function starsShown() {
-  return R.photos.filter((p) => (R.min === 0 || (p.stars || 0) >= R.min));
+  return R.photos.filter((p) => (R.min === -1 ? p.develop : R.min === 0 || (p.stars || 0) >= R.min));
 }
+
+// The "develop" mark: a small badge on the thumbnail and a toggle in the large view.
+const devBadge = (p) => (p.develop ? `<span class="devmark" title="${h(t("Marked to develop"))}">✓</span>` : "")
+  + (p.record ? `<span class="recmark" title="${h(t("Only record of the scene"))}">${h(t("Only record"))}</span>` : "");
 
 function drawStars() {
   const ps = starsShown();
   const chip = (n, label) => `<button class="b small${R.min === n ? " p" : ""}" type="button" data-min="${n}">${label}</button>`;
   $("#screen").innerHTML = `
-    <div class="filters">${chip(0, h(t("All")))}${chip(3, "3★+")}${chip(4, "4★+")}${chip(5, "5★")}
+    <div class="filters">${chip(0, h(t("All")))}${chip(3, "3★+")}${chip(4, "4★+")}${chip(5, "5★")}${chip(-1, "✓ " + h(t("To develop")))}
       <span class="small">${h(t("{n} shown", { n: ps.length }))}</span></div>
     <div class="tgrid">${ps.map((p) => `<button class="th${p.rejected ? " rej" : ""}" type="button" data-key="${h(p.key)}" aria-label="${h(p.name)}">
         <img loading="lazy" src="${thumb(p.key)}" alt="">
-        <span class="l1"><span class="stars">${starText(p.stars)}</span><span class="small">${h(p.time.slice(0, 5))}</span></span>
+        <span class="l1"><span class="stars">${starText(p.stars)}</span>${devBadge(p)}<span class="small">${h(p.time.slice(0, 5))}</span></span>
         <span class="sp${p.species ? "" : " pend"}">${h(p.species || (p.suggested ? t("{name}?", { name: p.suggested }) : t("Species pending")))}</span>
       </button>`).join("") || `<div class="empty">${h(t("No photo matches the filters."))}</div>`}</div>`;
   document.querySelectorAll("[data-min]").forEach((el) => (el.onclick = () => { R.min = +el.dataset.min; drawStars(); }));
@@ -291,6 +295,7 @@ function drawViewer() {
       <button class="b small" type="button" id="vclose">${h(t("Close"))}</button>
       <span class="small">${V.i + 1} / ${V.keys.length} · ${h(p.time.slice(0, 5))} · ${h(p.name)}</span>
       ${p.rejected ? `<span class="tag rejtag">${h(t("Rejected"))}</span>` : ""}
+      ${p.record ? `<span class="tag">${h(t("Only record"))}</span>` : ""}
     </div>
     <div class="vpic" id="vpic"><img src="${thumb(p.key, true)}" alt="${h(p.species || p.name)}"></div>
     <div class="vbar">
@@ -301,14 +306,17 @@ function drawViewer() {
       <div class="btns">
         <button class="b" type="button" id="vprev" ${V.i ? "" : "disabled"} aria-label="${h(t("Previous photo"))}">‹</button>
         <button class="b${p.rejected ? " p" : ""}" type="button" id="vrej">${h(p.rejected ? t("Keep") : t("Reject"))}</button>
+        <button class="b${p.develop ? " p" : ""}" type="button" id="vdev" aria-pressed="${p.develop}" ${p.rejected ? "disabled" : ""}>${h(p.develop ? "✓ " + t("Develop") : t("Develop"))}</button>
         <button class="b" type="button" id="vnext" ${V.i < V.keys.length - 1 ? "" : "disabled"} aria-label="${h(t("Next photo"))}">›</button>
       </div>
-      <div class="small">${h(p.origin === "you" ? t("Your rating") : p.origin === "automatic" ? t("Automatic rating") : p.origin === "xmp" ? t("Rating from the .xmp") : t("Not rated"))}</div>
+      <div class="small">${h(p.origin === "you" ? t("Your rating") : p.origin === "automatic" ? t("Automatic rating") : p.origin === "xmp" ? t("Rating from the .xmp") : t("Not rated"))}
+        · ${h(p.develop_yours ? (p.develop ? t("you marked it to develop") : t("you left it out of Develop")) : (p.develop ? t("goes to Develop (automatic)") : t("not for Develop (automatic)")))}</div>
     </div>`;
   $("#vclose").onclick = closeViewer;
   $("#vprev").onclick = () => step(-1);
   $("#vnext").onclick = () => step(1);
   $("#vrej").onclick = () => setMark(p, { rejected: !p.rejected });
+  $("#vdev").onclick = () => setMark(p, { develop: !p.develop });
   document.querySelectorAll("#viewer [data-set]").forEach((el) => (el.onclick = () => setMark(p, { stars: +el.dataset.set === p.stars ? null : +el.dataset.set })));
   bindSpecies(p);
   const pic = $("#vpic");
@@ -402,7 +410,8 @@ function step(d) {
 
 async function setMark(p, change) {
   try {
-    await api(`/api/mark/${R.day}/${encodeURIComponent(p.key)}`, change);
+    const r = await api(`/api/mark/${R.day}/${encodeURIComponent(p.key)}`, change);
+    if (r && "develop" in r) { p.develop = r.develop; p.develop_yours = r.develop_yours; p.record = r.record; }
     if ("stars" in change) { p.stars = change.stars; p.origin = change.stars === null ? "" : "you"; }
     if ("rejected" in change) p.rejected = change.rejected;
     if (R.view && R.view.scenes) R.view.scenes.forEach((s) => { if (p.key in s.stars) s.stars[p.key] = p.stars; });
@@ -417,6 +426,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowLeft") step(-1);
   else if (e.key === "Escape") closeViewer();
   else if (/^[0-5]$/.test(e.key)) setMark(p, { stars: +e.key || null });
+  else if (e.key.toLowerCase() === "d") setMark(p, { develop: !p.develop });
 });
 
 // Back on the tab after a while: the computer may have changed something.

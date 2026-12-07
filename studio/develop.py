@@ -381,25 +381,39 @@ def file_name(sheet: dict, day: str, key: str) -> str:
     return f"{tidy(sp or localized(names['species']['unconfirmed']))}_{tidy(place)}_{key}_{day[8:10]}{day[5:7]}{day[2:4]}.jpg"
 
 
-def to_develop(sheet: dict, day: str, min_stars: int = 5) -> list:
-    """Photos to develop: final stars (yours, else automatic) at or above min_stars, not rejected;
-    also photos marked as landscape with at least 4 stars."""
+def marks(sheet: dict, day: str, min_stars: int = 5) -> dict:
+    """{photo key: {"develop": bool, "yours": bool, "record": bool}} for every photo of the day.
+    Stars say how good a photo is; "develop" says what goes on to Develop, eBird, WikiAves and the
+    book. Automatically: final stars (yours, else automatic) at or above min_stars, photos marked as
+    landscape with at least 4 stars, and the "only record" of a scene with no good photo (rate.py).
+    The user can turn it on or off on any photo (review.json "develop"); a discarded photo never
+    goes on."""
     from .library import day_files
     from .rate import read_json
     w = work_dir(sheet, day)
     auto = read_json(w / "ratings.json", {})
     review = read_json(w / "review.json", {"photos": {}}).get("photos", {})
     subject = read_json(w / "subject.json", {})
-    out = []
+    out = {}
     for k, p in day_files(sheet, day).items():
-        rv = review.get(k, {})
+        rv, a = review.get(k, {}), auto.get(k + p.suffix, {})
+        record = bool(a.get("record"))
         if rv.get("rejected"):
+            out[k] = dict(develop=False, yours=False, record=record)
             continue
-        s = rv.get("stars", auto.get(k + p.suffix, {}).get("stars"))
+        if "develop" in rv:
+            out[k] = dict(develop=bool(rv["develop"]), yours=True, record=record)
+            continue
+        s = rv.get("stars", a.get("stars"))
         land = subject.get(k, {}).get("kind") == "landscape"
-        if s is not None and (s >= min_stars or (land and s >= 4)):
-            out.append(k)
-    return sorted(out)
+        on = s is not None and (s >= min_stars or (land and s >= 4) or (record and "stars" not in rv))
+        out[k] = dict(develop=bool(on), yours=False, record=record)
+    return out
+
+
+def to_develop(sheet: dict, day: str, min_stars: int = 5) -> list:
+    """Photos to develop: those marked "develop" (see marks())."""
+    return sorted(k for k, m in marks(sheet, day, min_stars).items() if m["develop"])
 
 
 def export_day(sheet: dict, day: str, keys: list, targets: dict, progress=None) -> dict:

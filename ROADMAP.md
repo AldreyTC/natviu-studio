@@ -13,7 +13,7 @@ project.
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
-| 7 | Improvements and the expedition book | **In progress**: 6 of 10 items and the book's first version (2026-12-07) |
+| 7 | Improvements and the expedition book | **In progress**: 7 of 10 items and the book's first version (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -277,6 +277,14 @@ most use for the birder for the least work first. Each item is committed on its 
    **Done when:** on the real park day a poor-but-only photo keeps 3★ or less and is still listed
    in Develop; a mark changed on the tablet or the computer shows on the other, and Develop,
    publishing and the book follow it.
+   **Done** (2026-12-07): "✓ Develop" button in the Library (key D) and in the tablet's large view,
+   a ✓ on the thumbnails, a "To develop" filter on both, and "Only record" as a tag. Automatic until
+   the user changes it ("back to automatic"); kept in `review.json`. Develop, publishing and the
+   book use `develop.marks()`. In the `.xmp` Studio writes: `xmp:Label="Green"` and the keyword
+   "Only record". On the real park day 7 photos became "only record", all at 3★ (4 of them were the
+   photographer's 5★); 6 more poor scenes lost their 5★ because the species had a 5★ that day.
+   Checked in the browser: marks changed on the computer showed on the tablet and back, and the
+   Develop list followed.
 9. **Fewer 5★.** On the real park day Studio gives 5★ to 93 photos and the photographer to 52.
    **Done when:** about as many 5★ as the photographer, still at least 40 of the photographer's 52
    among Studio's 5★ or "Only record".

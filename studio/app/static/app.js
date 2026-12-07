@@ -6,7 +6,7 @@ const S = {
   lang: "en", strings: {}, sheet: null, expeditions: [], form: null, plan: null, logs: [],
   job: null, lib: { days: [], day: null, photos: [], sel: 0, place: "", sort: "time",
                     stars: { 5: true, 4: true, 3: true, 2: true, 1: true, 0: true, none: true },
-                    pending: false, rejected: false, info: {}, want: "" },
+                    pending: false, rejected: false, todev: false, info: {}, want: "" },
   idf: { day: null, view: null, filter: "check", names: null },
   dev: { day: null, view: null, sel: 0, min: 5, before: false, pv: null, busy: 0, clip: null,
          targets: { wikiaves: true, ebird: true, custom: false }, side: 2048, quality: 90 },
@@ -412,12 +412,17 @@ async function renderPlan() {
 // ---------- Library ----------
 
 const starText = (n) => (n ? "★".repeat(n) : "");
+// The "develop" mark (✓) and the "only record" tag on a thumbnail.
+const devBadge = (p) => (p.develop ? `<span class="devmark" title="${h(t("Marked to develop"))}">✓</span>` : "")
+  + (p.record ? `<span class="recmark" title="${h(t("Only record of the scene"))}">${h(t("Only record"))}</span>` : "");
+const devNote = (p) => (p.develop_yours ? (p.develop ? t("you marked it to develop") : t("you left it out of Develop"))
+  : (p.develop ? t("goes to Develop (automatic)") : t("not for Develop (automatic)")));
 const starKey = (p) => (p.stars === null || p.stars === undefined ? "none" : String(p.stars));
 
 function visible() {
   const L = S.lib;
   let ps = L.photos.filter((p) => L.stars[starKey(p)] && (!L.place || p.place === L.place)
-    && (!L.pending || !p.species) && (L.rejected || !p.rejected));
+    && (!L.pending || !p.species) && (L.rejected || !p.rejected) && (!L.todev || p.develop));
   if (L.sort === "species") ps = [...ps].sort((a, b) => (a.species || "~").localeCompare(b.species || "~") || a.datetime.localeCompare(b.datetime));
   if (L.sort === "stars") ps = [...ps].sort((a, b) => (b.stars ?? -1) - (a.stars ?? -1) || a.datetime.localeCompare(b.datetime));
   return ps;
@@ -492,12 +497,13 @@ function drawLibrary() {
         ${box("none", h(t("Not rated")))}
         <label class="row"><span><input type="checkbox" id="f-pending" ${L.pending ? "checked" : ""}> ${h(t("Species pending only"))}</span><span class="warn">${pending}</span></label>
         <label class="row"><span><input type="checkbox" id="f-rejected" ${L.rejected ? "checked" : ""}> ${h(t("Show rejected"))}</span><span class="muted">${rejected}</span></label>
+        <label class="row"><span><input type="checkbox" id="f-todev" ${L.todev ? "checked" : ""}> ✓ ${h(t("To develop only"))}</span><span class="muted">${L.photos.filter((p) => p.develop).length}</span></label>
       </div>
     </aside>
     <main class="grid" id="grid" aria-label="${h(t("Photos"))}">
       ${ps.map((p, i) => `<button class="th${i === L.sel ? " on" : ""}${p.rejected ? " rej" : ""}" type="button" data-i="${i}" aria-label="${h(p.name)}">
         <img loading="lazy" src="/api/thumb/${L.day}/${encodeURIComponent(p.key)}" alt="">
-        <span class="l1"><span class="stars">${starText(p.stars)}</span><span class="small">${h(p.time.slice(0, 5))}</span></span>
+        <span class="l1"><span class="stars">${starText(p.stars)}</span>${devBadge(p)}<span class="small">${h(p.time.slice(0, 5))}</span></span>
         <span class="sp${p.species ? "" : " pend"}">${h(p.species || (p.suggested ? t("{name}?", { name: p.suggested }) : t("Species pending")))}</span>
         <span class="small">${h(p.name)}</span>
       </button>`).join("") || `<div class="empty">${h(t("No photo matches the filters."))}</div>`}
@@ -520,6 +526,11 @@ function drawView() {
       ${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-set="${n}" class="${(p.stars || 0) >= n ? "on" : ""}" aria-label="${h(t("{n} stars", { n }))}">★</button>`).join("")}
     </div>
     <div class="small">${p.origin === "you" ? h(t("Your rating")) : p.origin === "automatic" ? h(t("Automatic rating")) : p.origin === "xmp" ? h(t("Rating from the .xmp")) : h(t("Not rated"))}</div>
+    <div class="btns" style="margin:8px 0 0;align-items:center">
+      <button class="b small${p.develop ? " p" : ""}" type="button" id="develop" aria-pressed="${p.develop}" ${p.rejected ? "disabled" : ""}>${h(p.develop ? "✓ " + t("Develop") : t("Develop"))}</button>
+      ${p.record ? `<span class="tag" title="${h(t("Only record of the scene"))}">${h(t("Only record"))}</span>` : ""}
+    </div>
+    <div class="small muted">${h(devNote(p))}${p.develop_yours ? ` · <a href="#" id="develop-auto">${h(t("back to automatic"))}</a>` : ""}</div>
     <label class="f" style="margin-top:8px">${h(t("Species (name used in the file)"))}
       <input class="i" id="species" value="${h(p.species)}" placeholder="${h(p.suggested ? t("Suggested: {name}", { name: p.suggested }) : t("Species pending"))}"></label>
     <div class="btns" style="margin:8px 0">
@@ -531,12 +542,14 @@ function drawView() {
     <div class="row"><span class="muted">${h(t("Date and time"))}</span><span>${h(fmtDay(L.day))}/${h(L.day.slice(0, 4))} · ${h(p.time || "—")}</span></div>
     <div class="row"><span class="muted">${h(t("Original"))}</span><span>${h(p.name)}</span></div>
     <div id="exif"></div>
-    <div class="keys">${t("Keys: {stars} stars · {zero} clear · {x} reject · {arrows} next photo", {
-      stars: "<kbd>1</kbd>–<kbd>5</kbd>", zero: "<kbd>0</kbd>", x: "<kbd>X</kbd>", arrows: "<kbd>←</kbd> <kbd>→</kbd>" })}</div>
+    <div class="keys">${t("Keys: {stars} stars · {zero} clear · {x} reject · {d} develop · {arrows} next photo", {
+      stars: "<kbd>1</kbd>–<kbd>5</kbd>", zero: "<kbd>0</kbd>", x: "<kbd>X</kbd>", d: "<kbd>D</kbd>", arrows: "<kbd>←</kbd> <kbd>→</kbd>" })}</div>
   </div>`;
   v.querySelectorAll("[data-set]").forEach((el) => (el.onclick = () => setMark(p, { stars: +el.dataset.set === p.stars ? null : +el.dataset.set })));
   $("#reject").onclick = () => setMark(p, { rejected: !p.rejected });
   $("#landscape").onclick = () => setMark(p, { landscape: !p.landscape });
+  $("#develop").onclick = () => setMark(p, { develop: !p.develop });
+  if ($("#develop-auto")) $("#develop-auto").onclick = (e) => { e.preventDefault(); setMark(p, { develop: null }); };
   spAttach($("#species"), spAll, (name) => setMark(p, { species: name }), groupLabel);
   $("#species").onchange = (e) => { if (e.target.value.trim() !== (p.species || "")) setMark(p, { species: e.target.value.trim() }); };
   loadInfo(p);
@@ -560,7 +573,8 @@ async function loadInfo(p) {
 
 async function setMark(p, change) {
   try {
-    await api(`/api/library/${S.lib.day}/${encodeURIComponent(p.key)}`, change);
+    const r = await api(`/api/library/${S.lib.day}/${encodeURIComponent(p.key)}`, change);
+    if (r && "develop" in r) { p.develop = r.develop; p.develop_yours = r.develop_yours; p.record = r.record; }
     if ("stars" in change) { p.stars = change.stars; p.origin = change.stars === null ? "" : "you"; }
     if ("rejected" in change) p.rejected = change.rejected;
     if ("landscape" in change) p.landscape = change.landscape;
@@ -580,6 +594,7 @@ function bindLibrary() {
   document.querySelectorAll("[data-star]").forEach((el) => (el.onchange = () => { L.stars[el.dataset.star] = el.checked; L.sel = 0; drawLibrary(); }));
   $("#f-pending").onchange = (e) => { L.pending = e.target.checked; L.sel = 0; drawLibrary(); };
   $("#f-rejected").onchange = (e) => { L.rejected = e.target.checked; L.sel = 0; drawLibrary(); };
+  $("#f-todev").onchange = (e) => { L.todev = e.target.checked; L.sel = 0; drawLibrary(); };
   document.querySelectorAll("#grid [data-i]").forEach((el) => (el.onclick = () => select(+el.dataset.i)));
 }
 
@@ -602,6 +617,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { select(S.lib.sel - 1); e.preventDefault(); }
   else if (p && /^[0-5]$/.test(e.key)) setMark(p, { stars: +e.key });
   else if (p && (e.key === "x" || e.key === "X")) setMark(p, { rejected: !p.rejected });
+  else if (p && (e.key === "d" || e.key === "D")) setMark(p, { develop: !p.develop });
 });
 
 // ---------- Identify ----------
@@ -1012,9 +1028,9 @@ function drawDevelop() {
     </div>
     ${engine}
     <div class="card"><div class="r">${h(t("Photos to develop"))}</div>
-      <label class="row"><span><input type="radio" name="min" value="5" ${D.min === 5 ? "checked" : ""}> ${h(t("5 stars"))}</span></label>
-      <label class="row"><span><input type="radio" name="min" value="4" ${D.min === 4 ? "checked" : ""}> ${h(t("4 and 5 stars"))}</span></label>
-      <div class="muted" style="font-size:14px">${h(t("Your stars count first; rejected photos are left out."))}</div>
+      <label class="row"><span><input type="radio" name="min" value="5" ${D.min === 5 ? "checked" : ""}> ✓ ${h(t("Marked to develop"))}</span></label>
+      <label class="row"><span><input type="radio" name="min" value="4" ${D.min === 4 ? "checked" : ""}> ${h(t("Also the 4 stars"))}</span></label>
+      <div class="muted" style="font-size:14px">${h(t("Marked automatically: 5★, landscapes with 4★ and the only record of a scene. Mark or unmark any photo in the Library or on the tablet (key D); rejected photos are left out."))}</div>
     </div>
     <div class="card"><div class="r">${h(t("Export"))}</div>
       <label class="row"><span><input type="checkbox" checked disabled> ${h(t("Full size (Edited folder)"))}</span></label>

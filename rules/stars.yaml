@@ -1,7 +1,7 @@
 # Star scale (xmp:Rating in the .xmp next to the RAW). Tune to taste.
 
 scale:
-  5: "Chosen from the 4s of each scene: one per pose, up to 5; one in a scene with only poor photos. This is what is developed and goes to eBird and WikiAves."
+  5: "Chosen from the 4s of each scene: one per pose, up to 5. Marked to develop, with the only record of a scene with only poor photos; the mark, not the stars, decides what is developed and goes to eBird, WikiAves and the book."
   4: "Good photos: the best of the scene and the ones close to it."
   3: "Usable, or the best photo of a scene with no good photo."
   2: "Archive: back view, hidden head, less sharp, burst repeat."
@@ -19,7 +19,9 @@ scale:
 scene_rating:
   rate_every_photo: true
   promote_to_5:
-    poor_scene: 1               # scene with no photo above 3: one 5-star anyway
+    poor_scene: 1               # scene with no photo above 3: its best photo keeps its stars and is
+                                # marked "only record" (developed anyway), unless the species has a
+                                # 5-star elsewhere that day (rule of 2026-12-07)
     good_scene_max: 5           # one per distinct pose, at most 5 per scene
     same_pose: 1                # same pose repeated: only the best of them
   # A "good" photo (4★, can become 5★): quality score (below) at least this. The score is measured
