@@ -13,7 +13,7 @@ project.
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
-| 7 | Improvements and the expedition book | **In progress**: 9 of 11 items and the book's first version (2026-12-07) |
+| 7 | Improvements and the expedition book | **In progress**: 9 of 13 items and the book's first version (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -323,6 +323,18 @@ most use for the birder for the least work first. Each item is committed on its 
    from A to Z, then the other animals by group, then the photos with no species yet; each caption
    shows its date and time. On the test expedition the screen, the preview and the PDF agree: 7 and
    5 pages by day, 6 and 4 by species; on the copy of the real park day, 20 and 11 in both orders.
+
+12. **Book: the user's own captions.** Under any photo of the book, a short text of the user's
+   ("The first one we saw, right by the hotel"). Written in a list of the book's photos on the Book
+   screen; kept per day in `_studio/<day>/captions.json`, never in the user's `.xmp`.
+   **Done when:** a caption written on the screen shows in the preview and the PDF under its photo
+   (up to two lines, the photo a little smaller to make room), is still there after a restart, and
+   an empty caption removes it.
+13. **Book: a square size.** Besides A4, a square page (21 × 21 cm, the size of many photo books),
+   and "1 photo a page" for both sizes, so a single photo can fill a square page.
+   **Done when:** the screen's page count is right for each size, order and photos per page, the
+   preview and the PDF agree, and on the square page nothing (cover, captions, species list)
+   overflows.
 
 ### The expedition book
 
