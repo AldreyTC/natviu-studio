@@ -13,6 +13,7 @@ project.
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
+| 7 | Improvements and the expedition book | **Planned** (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -35,7 +36,7 @@ project.
 - **Done when:** a card folder becomes an organised expedition, and undo puts everything back.
   Checked on 2026-12-04 with 20 Sony test photos: organised through the interface, rated in the
   Library, then put back with Undo.
-- Still open: anything on Windows (including the folder chooser); the Nikon lens name is not read.
+- Still open: anything on Windows (including the folder chooser); the Nikon lens name is not read (→ phase 7).
 
 ## Phase 2 · Identify and rate — built, in test
 
@@ -78,7 +79,8 @@ project.
   because they were not on the checklists. Misses include an iguana, butterflies and a turtle.
   Stars: the same in 120 of 225 photos, at most one star apart in 188. Of the photographer's 52
   five-star photos, Studio gave 5★ to 21 and 4★ to 14.
-- Still open: an eye detector; telling birds from other animals; more days to tune the stars.
+- Still open: an eye detector (→ phase 7); more days to tune the stars. Telling birds from other
+  animals: built (see above).
 - Known limit: without visual AI, stars are less accurate. In the pilot, sharpness alone matched 64%
   of the photographer's picks.
 - The RAW files keep their names. "Rename" means the name the edited JPEG gets in phase 3, shown here.
@@ -99,7 +101,7 @@ project.
   exported twice with the same settings.
 - Preview after moving a slider: about 2.8 s on a Mac (1.4 s for LightCraft, plus a short wait so
   that it does not render on every step of the slider).
-- Still open: a hand-drawn crop; more controls (contrast, colour); Windows.
+- Still open: a hand-drawn crop; more controls (contrast, colour) (→ phase 7); Windows.
 
 ## Phase 3b · Review from a tablet or phone
 
@@ -116,7 +118,8 @@ project.
   Checked on 2026-12-05 with the real day (225 photos), at tablet and phone sizes in a browser:
   code, stars, reject, confirm, approve, and the computer's Library and Identify updated by
   themselves. Not yet tried on a real tablet or with the QR code scanned by a camera.
-- Still open: a "not a bird" button (an iguana scene stays "species pending"); Windows firewall.
+- Still open: a "not a bird" button (an iguana scene stays "species pending"); Windows firewall
+  (both → phase 7).
 
 ## Phase 4 · eBird checklists
 
@@ -171,8 +174,8 @@ project.
       missing from the page was skipped and not logged, and on WikiAves nothing was sent or ticked.
 - **Done when:** a batch of 10 photos goes into each site without errors or duplicates. **Still to
   do:** the first real batch on eBird and on WikiAves, with the photographer watching.
-- Not yet: WikiAves' daily limit is shown but not counted across days; the place on WikiAves
-  (map or municipality) is still chosen by the user.
+- Not yet: WikiAves' daily limit is shown but not counted across days (→ phase 7); the place on
+  WikiAves (map or municipality) is still chosen by the user.
 
 ## Phase 6 · Installers and launch
 
@@ -195,9 +198,68 @@ project.
 - Test with 3 to 5 invited birders.
 - **Done when:** someone without help installs it, organises a day and exports the JPEGs.
 
+## Phase 7 · Improvements and the expedition book
+
+The open items of the earlier phases, plus one new thing to make: a book of the expedition. Order:
+most use for the birder for the least work first. Each item is committed on its own.
+
+1. **"Not a bird" on the tablet and the computer.** An iguana scene must not stay "species
+   pending". The group list ("Not a bird?") is already on every scene card and in the large view
+   (phase 2, 2026-12-06), but on the tablet the "To check" filter hides scenes where the detector
+   found no bird, so an iguana missed by the detector cannot be named from there.
+   **Done when:** from the tablet and from Identify, a scene with no bird or a pending one can be
+   marked "reptile" (or another group) in one tap, leaves "To check", and stays out of eBird.
+2. **WikiAves' daily limit across days.** Count the photos sent to WikiAves per calendar day
+   (the date the user sent them, from `publish_log.csv`), whatever expedition day they came from.
+   **Done when:** after 60 photos sent today (60 = the limit set in Publish), Publish says "limit
+   reached today, come back tomorrow" and approves no more WikiAves photos until the next day;
+   photos marked "sent by hand" count too.
+3. **Nikon lens name.** Nikon `.NEF` files keep the lens in a maker note, not in `LensModel`.
+   **Done when:** the sample `.NEF` from raw.pixls.us shows its lens in the Library details, and
+   Sony and Canon still show theirs.
+4. **The expedition book, first version** (see below).
+5. **Develop: hand-drawn crop, contrast and colour.** Draw the crop on the photo (the camera's shape
+   is kept unless the user frees it), plus contrast, saturation and white balance (temperature)
+   sliders, saved in `develop.json` like the others.
+   **Done when:** a photo cropped and coloured by hand comes out the same when exported again, and
+   "Reset" brings back the automatic crop and light.
+6. **Windows firewall for the tablet.** Windows asks before letting the phone reach port 8766, and
+   a "Cancel" there blocks the tablet with no message. Studio tells the user what to do, and the
+   installer adds the rule for private networks only.
+   **Done when:** on a Windows PC, a phone on the same Wi-Fi opens the review page after one "Allow"
+   (or none), and if it is blocked the Tablet panel says why.
+7. **Eye detector for the stars.** A small model that finds the bird's eye inside the crop; a sharp
+   eye weighs more in the stars than the sharpest spot on the bird does now.
+   **Done when:** on the real park day the 5★ photos match the photographer's choice better than
+   today (21 of 52 five-star photos), and the time per photo grows by less than 20%.
+
+### The expedition book
+
+A printable PDF made from one expedition, to keep, give or print at a photo shop. Studio already
+has what it needs: the itinerary (days and places), the Library (date, time and place of each
+photo, stars, discarded), the confirmed species (`species.json`, with the scientific name from the
+eBird taxonomy), other groups (`groups.json`), the developed JPEGs (`Edited/`, listed in
+`develop.json`), the user's checklists of each day and the places marked as captive.
+
+- **First version (A4, one file, no new program to install):**
+  - cover: the expedition's name, dates, number of days, of species and of photos, and one photo
+    chosen by the user (default: the best 5★ of the trip);
+  - one section per day: date, places of the day, then the edited photos of that day (5★ and
+    developed only), two or four per page, each with species (common and scientific name), place
+    and time;
+  - at the end, the species list of the trip: common and scientific name, first day seen, and the
+    page of its photo; other animals in a short list apart; photos from captive places marked;
+  - a Book screen: choose the expedition, see the page count, "Make the PDF", open the folder. The
+    PDF goes to `<expedition>/Book/`; an older one goes to `_to_delete/`.
+  - Made with Pillow, which Studio already uses (it writes PDF pages): no new download.
+- **Done when:** the real 21-day trip comes out as one PDF that opens on Mac and Windows, every
+  photo with the right species, place and date, and it prints well on A4 (photos at least 200 dpi).
+- **Later:** "per species" order instead of "per day", the user's own captions, a page with the
+  map of the places, a square photo-book size, a cover text.
+
 ## Not planned for now
 
-- Video, books and social media content.
+- Video and social media content.
 - A catalogue searchable across expeditions.
 - Full work on phone or tablet (they only review, see phase 3b).
 - Other animals (butterflies, reptiles). After birds.
