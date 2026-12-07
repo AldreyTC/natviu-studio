@@ -32,7 +32,8 @@ def _system_language() -> str:
         names.append(locale.getlocale()[0] or "")
     except ValueError:
         pass
-    return "pt" if any(n.lower().startswith("pt") for n in names) else "en"
+    # Windows names the language "Portuguese_Brazil" instead of "pt_BR".
+    return "pt" if any(n.lower().startswith(("pt", "portuguese")) for n in names) else "en"
 
 
 def language() -> str:

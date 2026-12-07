@@ -148,7 +148,9 @@ def _run(cli, env, w: Path, raw: Path, xmp_text: str, sets: dict, target: Path, 
     if denoise:
         cmd += ["develop.set", "control=enhance.denoise", f"value={denoise}"]
     cmd += ["app.export", f"path={target}", f"longEdge={side}", f"quality={quality}"]
-    r = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=900)
+    # On Windows the installed program has no console: keep LightCraft from opening a black window.
+    hide = {"creationflags": 0x08000000} if os.name == "nt" else {}   # CREATE_NO_WINDOW
+    r = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=900, **hide)
     if r.returncode:
         raise RuntimeError(f"{raw.name}: {r.stdout[-300:]} {r.stderr[-300:]}")
 

@@ -83,17 +83,22 @@ def selftest(raw: str) -> int:
     from .export import preview
     from .identify import model
     ok = True
+    report = []
+
+    def say(line):
+        report.append(line)
+        print(line, flush=True)       # a windowed Windows program has no console: see selftest.txt
 
     def step(name, fn):
         nonlocal ok
         t = time.time()
         try:
             out = fn()
-            print(f"OK   {name} ({time.time() - t:.1f}s) {out if out is not None else ''}", flush=True)
+            say(f"OK   {name} ({time.time() - t:.1f}s) {out if out is not None else ''}")
             return out
         except Exception as e:  # noqa: BLE001 - the report is the point
             ok = False
-            print(f"FAIL {name}: {e!r}", flush=True)
+            say(f"FAIL {name}: {e!r}")
 
     img = step("read RAW (rawpy)", lambda: preview(Path(raw)))
     if img is not None:
@@ -101,7 +106,7 @@ def selftest(raw: str) -> int:
     step("species model (BioCLIP)", lambda: type(model()[0]).__name__)
     tools.ensure_lightcraft()
     cli, env = engine()
-    print(f"     LightCraft: {cli or 'not found'}", flush=True)
+    say(f"     LightCraft: {cli or 'not found'}")
     if cli:
         with tempfile.TemporaryDirectory() as tmp:
             w = Path(tmp)
@@ -110,7 +115,8 @@ def selftest(raw: str) -> int:
                  or (f"{target.stat().st_size // 1024} KB" if target.exists() else None))
     else:
         ok = False
-    print("ALL OK" if ok else "SOMETHING FAILED", flush=True)
+    say("ALL OK" if ok else "SOMETHING FAILED")
+    (DATA / "selftest.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
     return 0 if ok else 1
 
 

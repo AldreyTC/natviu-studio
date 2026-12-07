@@ -1,0 +1,70 @@
+# Installers built on GitHub's own machines.
+#
+#   - Windows: PyInstaller + Inno Setup -> NatviuStudio-windows.exe (not signed yet: Windows shows
+#     "Windows protected your PC"; the page explains "More info > Run anyway").
+#   - Before packing, the built program runs its self-test (--selftest) on a public sample RAW
+#     (NASA photo from rawpy's own tests): RAW reading, detector, BioCLIP and LightCraft.
+#
+# Runs by hand (Actions tab) or on a version tag (v0.6.1...). On a tag the installer is attached
+# to the GitHub release of that tag, keeping a fixed name so the page's "latest" link works.
+name: Installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-build.txt
+
+      - name: Program (PyInstaller)
+        run: pyinstaller --noconfirm --clean --distpath dist --workpath build packaging/windows/NatviuStudio.spec
+
+      - name: Self-test of the built program
+        shell: pwsh
+        run: |
+          $env:STUDIO_DATA = "$env:RUNNER_TEMP\studio-data"
+          New-Item -ItemType Directory -Force $env:STUDIO_DATA | Out-Null
+          Invoke-WebRequest "https://github.com/letmaik/rawpy/raw/main/test/iss030e122639.NEF" -OutFile "$env:RUNNER_TEMP\sample.NEF"
+          $p = Start-Process -FilePath "dist\Natviu Studio\Natviu Studio.exe" `
+               -ArgumentList "--selftest", "$env:RUNNER_TEMP\sample.NEF" -Wait -PassThru
+          Get-Content "$env:STUDIO_DATA\selftest.txt"
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $ver = python -c "import studio; print(studio.__version__)"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc "/DAppVersion=$ver" packaging\windows\NatviuStudio.iss
+          Get-Item dist\NatviuStudio-windows.exe | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NatviuStudio-windows
+          path: dist/NatviuStudio-windows.exe
+          retention-days: 14
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" dist/NatviuStudio-windows.exe --clobber

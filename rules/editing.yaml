@@ -93,3 +93,6 @@ lightcraft_export:
     darwin:
       url: "https://github.com/storytold/lightcraft/releases/download/v0.22.0/lightcraft-cli-0.22.0-macos-universal.zip"
       program: "lightcraft-cli-0.22.0-macos-universal/lightcraft-cli"
+    windows:
+      url: "https://github.com/storytold/lightcraft/releases/download/v0.22.0/lightcraft-0.22.0-windows-x64-portable.zip"
+      program: "lightcraft-0.22.0-windows-x64-portable/lightcraft-cli.exe"
