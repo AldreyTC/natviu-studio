@@ -34,7 +34,8 @@ from . import server as S
 
 MAX_FAILURES = 8
 COOKIE = "studio_tablet"
-STATE = dict(on=False, ip="", port=0, code="", tokens={}, failures=0, changes=0, server=None, thread=None)
+STATE = dict(on=False, ip="", port=0, code="", tokens={}, failures=0, changes=0, server=None, thread=None,
+             firewall={}, fixing=False)
 _lock = threading.Lock()
 
 
@@ -62,7 +63,7 @@ def url() -> str:
 def status() -> dict:
     out = dict(on=STATE["on"], url="", code="", qr="", changes=STATE["changes"],
                devices=[device_name(t["device"]) for t in STATE["tokens"].values()],
-               locked=STATE["failures"] >= MAX_FAILURES)
+               locked=STATE["failures"] >= MAX_FAILURES, firewall=STATE["firewall"], fixing=STATE["fixing"])
     if STATE["on"]:
         out.update(url=url(), code=STATE["code"])
         try:
@@ -103,6 +104,33 @@ def start() -> dict:
             server.should_exit = True
             raise HTTPException(500, _("The tablet server did not start."))
         STATE.update(on=True, ip=ip, port=port, code=new_code(), tokens={}, failures=0, server=server, thread=thread)
+    look_at_firewall()
+    return status()
+
+
+def look_at_firewall() -> None:
+    """Windows: is the tablet blocked by the firewall? Read in the background (a few seconds)."""
+    from . import firewall
+
+    def run():
+        STATE["firewall"] = firewall.check()
+    threading.Thread(target=run, daemon=True).start()
+
+
+def fix_firewall() -> dict:
+    """Asks Windows (its administrator prompt) to let the tablet in; then looks again."""
+    from . import firewall
+    if STATE["fixing"]:
+        return status()
+
+    def run():
+        try:
+            firewall.allow(S.PORT + 1, S.PORT + 10)
+            STATE["firewall"] = firewall.check()
+        finally:
+            STATE["fixing"] = False
+    STATE["fixing"] = True
+    threading.Thread(target=run, daemon=True).start()
     return status()
 
 

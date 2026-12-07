@@ -254,6 +254,14 @@ most use for the birder for the least work first. Each item is committed on its 
    installer adds the rule for private networks only.
    **Done when:** on a Windows PC, a phone on the same Wi-Fi opens the review page after one "Allow"
    (or none), and if it is blocked the Tablet panel says why.
+   **Studio side built** (2026-12-07, `studio/app/firewall.py`): when the tablet is turned on, Studio
+   reads the program's inbound rules and the network type with PowerShell (English enum names, so a
+   Windows in Portuguese reads the same). A Block rule (someone chose Cancel) shows "Windows Firewall
+   is blocking the tablet" with a "Let the tablet in" button: Windows' own administrator prompt,
+   then the program's Block rules are removed and one Allow rule is added for private networks and
+   the tablet ports only. A Wi-Fi Windows calls "Public" shows how to make it private. Checked on a
+   Mac with `STUDIO_FAKE_FIREWALL=blocked`. **Still to do:** the installer's rule (`packaging/`,
+   another session's files) and a real Windows PC.
 7. **Eye detector for the stars.** A small model that finds the bird's eye inside the crop; a sharp
    eye weighs more in the stars than the sharpest spot on the bird does now.
    **Done when:** on the real park day the 5★ photos match the photographer's choice better than

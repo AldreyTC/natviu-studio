@@ -1153,10 +1153,13 @@ def tablet_status():
 
 @app.post("/api/tablet")
 def tablet_switch(body: dict = Body(...)):
-    """{on: true|false} turns the tablet review on or off; {new_code: true} gives a new code."""
+    """{on: true|false} turns the tablet review on or off; {new_code: true} gives a new code;
+    {fix_firewall: true} asks Windows to let the tablet in."""
     from . import tablet
     if body.get("new_code"):
         return tablet.renew_code()
+    if body.get("fix_firewall"):
+        return tablet.fix_firewall()
     return tablet.start() if body.get("on") else tablet.stop()
 
 

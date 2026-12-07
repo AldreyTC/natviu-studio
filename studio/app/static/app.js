@@ -1477,6 +1477,7 @@ function drawTablet() {
           ${x.locked ? `<div class="warn">${h(t("Too many wrong codes were typed. Give a new code to enter again."))}</div>` : ""}
         </div>
       </div>
+      ${firewallNote(x)}
       <div class="muted small2">${h(t("The tablet must be on the same Wi-Fi as this computer. Use it on your home Wi-Fi, not on a public one. If the computer asks whether Python may accept incoming connections, choose Allow."))}</div>
       <div class="btns">
         <button class="b" type="button" id="tab-code">${h(t("New code"))}</button>
@@ -1496,6 +1497,21 @@ function drawTablet() {
   if ($("#tab-on")) $("#tab-on").onclick = () => act({ on: true });
   if ($("#tab-off")) $("#tab-off").onclick = () => act({ on: false });
   if ($("#tab-code")) $("#tab-code").onclick = () => act({ new_code: true });
+  if ($("#tab-fw")) $("#tab-fw").onclick = () => act({ fix_firewall: true });
+}
+
+// Windows Firewall (firewall.py): blocked for this program, or a network Windows calls "Public".
+function firewallNote(x) {
+  const fw = x.firewall || {};
+  if (x.fixing) return `<div class="fwnote">${h(t("Windows is asking for permission. Choose Yes in its window."))}</div>`;
+  if (fw.state === "blocked") return `<div class="fwnote warn">
+      <b>${h(t("Windows Firewall is blocking the tablet."))}</b>
+      ${h(t("Once someone chose Cancel when Windows asked about this program. Studio can ask Windows to let the tablet in, on private networks only (home Wi-Fi)."))}
+      <div class="btns"><button class="b p small" type="button" id="tab-fw">${h(t("Let the tablet in"))}</button></div></div>`;
+  if (fw.state === "public") return `<div class="fwnote warn">
+      <b>${h(t("Windows treats this Wi-Fi as a public network, and blocks the tablet there."))}</b>
+      ${h(t("If it is your home Wi-Fi: open Settings › Network and internet › Wi-Fi › this network, and choose Private network. Then turn the tablet off and on here."))}</div>`;
+  return "";
 }
 
 $("#tablet").onclick = async () => {
