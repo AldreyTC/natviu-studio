@@ -130,9 +130,9 @@ async def busy() -> None:
 
 
 # ---------- plan codes: a change happens only on the second call, after the user's OK ----------
-
-_PLANS: set[str] = set()
-
+# The code is a fingerprint of the plan itself, so the AI can only have it by asking for the plan, and
+# it stops matching as soon as anything in the plan changes (also after the change is done). No
+# memory is kept here, so a code still works when the AI app restarts this server between two turns.
 
 def _code(tool: str, args: dict, plan: Any) -> str:
     text = json.dumps([tool, args, plan], sort_keys=True, ensure_ascii=False, default=str)
@@ -140,15 +140,13 @@ def _code(tool: str, args: dict, plan: Any) -> str:
 
 
 def plan_or_go(tool: str, args: dict, plan: Any, plan_code: str | None) -> dict | None:
-    """Without a code: returns the plan to show (and remembers its code). With the right code: None (go)."""
+    """Without a code: returns the plan to show, with its code. With the plan's code: None (go)."""
     code = _code(tool, args, plan)
     if plan_code:
-        if plan_code == code and code in _PLANS:
-            _PLANS.discard(code)
+        if plan_code == code:
             return None
-        raise StudioError("This plan_code does not match the current plan (it changed, or it was not "
-                          "made here). Call again without plan_code to get the new plan.")
-    _PLANS.add(code)
+        raise StudioError("This plan_code does not match the current plan (something changed, or it "
+                          "was already done). Call again without plan_code to get the new plan.")
     return {"plan": plan, "plan_code": code, "nothing_changed_yet": True,
             "next": "Show this plan to the user and ask. If they agree, call again with the same arguments "
                     "and this plan_code."}
@@ -190,7 +188,7 @@ async def day_summary(day: str, expedition: str | None = None) -> dict:
         out.update(stars=stars, next="Not identified yet: identify_day finds the birds and suggests species.")
         return out
     out.update(photos_with_bird=v["with_bird"], stars=v["stars"], scenes=v["counts"],
-               species=[dict(name=s["name"], photos=s["photos"], scenes=s["scenes"], confirmed=s["confirmed"],
+               species=[dict(name=s["name"], photos_with_bird=s["photos"], scenes=s["scenes"], confirmed=s["confirmed"],
                              on_checklist=s["on_list"], best_photo=s["best"]) for s in v["species"]])
     return out
 
@@ -199,7 +197,7 @@ async def day_summary(day: str, expedition: str | None = None) -> dict:
 async def list_photos(day: str, min_stars: int | None = None, species: str | None = None,
                       include_discarded: bool = True, expedition: str | None = None, limit: int = 300) -> dict:
     """A day's photos: key, time, place, stars (and who gave them), species confirmed or suggested.
-    Filters: min_stars, species (part of the name, any case)."""
+    Filters: min_stars, species (part of the name, any case). Discarded photos carry discarded: true."""
     await use(expedition)
     lib = await api("GET", f"/api/library/{day}")
     rows = []
@@ -280,7 +278,7 @@ async def job_status() -> dict:
 
 @mcp.tool(annotations=WRITE)
 async def organise_card(plan_code: str | None = None, refresh: bool = False, expedition: str | None = None) -> dict:
-    """Changes files: moves the card's photos into the expedition's day and place folders.
+    """Two calls: the plan first, then the change after the user's OK. Changes files: moves the card's photos into the expedition's day and place folders.
     First call: reads the card and makes the folder plan (moves nothing). Then show the plan and ask;
     with the plan_code the files are moved, and an undo log is kept (undo_organise puts them back)."""
     await use(expedition)
@@ -304,7 +302,7 @@ async def organise_card(plan_code: str | None = None, refresh: bool = False, exp
 
 @mcp.tool(annotations=WRITE)
 async def undo_organise(log: str | None = None, plan_code: str | None = None) -> dict:
-    """Changes files: puts back the files one organise moved (default: the latest one that still has
+    """Two calls: the plan first, then the change after the user's OK. Changes files: puts back the files one organise moved (default: the latest one that still has
     files moved). Plan first, then the user's OK."""
     logs = await api("GET", "/api/logs")
     pick = next((l for l in logs if l["name"] == log), None) if log else next((l for l in logs if l["still_moved"]), None)
@@ -320,7 +318,7 @@ async def undo_organise(log: str | None = None, plan_code: str | None = None) ->
 
 @mcp.tool(annotations=WRITE)
 async def identify_day(day: str, plan_code: str | None = None, expedition: str | None = None) -> dict:
-    """Changes Studio's work files only (_studio/<day>/): finds the birds, groups scenes, suggests the
+    """Two calls: the plan first, then the change after the user's OK. Changes Studio's work files only (_studio/<day>/): finds the birds, groups scenes, suggests the
     species and gives the automatic stars. The photos and .xmp files are not touched; the species and
     stars the user chose stay. Takes a few minutes; the first time it downloads the models."""
     await use(expedition)
@@ -346,7 +344,7 @@ async def _photos(day: str, keys: list[str]) -> dict:
 @mcp.tool(annotations=WRITE)
 async def set_rating(day: str, keys: list[str], stars: int | None, plan_code: str | None = None,
                      expedition: str | None = None) -> dict:
-    """Changes Studio's work files only (_studio/<day>/review.json): gives 0 to 5 stars to some photos
+    """Two calls: the plan first, then the change after the user's OK. Changes Studio's work files only (_studio/<day>/review.json): gives 0 to 5 stars to some photos
     (stars=null gives back the automatic ones). write_xmp copies stars to the .xmp later."""
     await use(expedition)
     if stars is not None and not 0 <= stars <= 5:
@@ -359,13 +357,13 @@ async def set_rating(day: str, keys: list[str], stars: int | None, plan_code: st
         return ask
     for k in keys:
         await api("POST", f"/api/library/{day}/{k}", {"stars": stars})
-    return {"done": True, "photos": len(keys), "stars": stars}
+    return {"done": True, "stars": stars, "photos": keys}
 
 
 @mcp.tool(annotations=WRITE)
 async def discard_photos(day: str, keys: list[str], discard: bool = True, plan_code: str | None = None,
                          expedition: str | None = None) -> dict:
-    """Changes Studio's work files only: marks photos as discarded (discard=false brings them back).
+    """Two calls: the plan first, then the change after the user's OK. Changes Studio's work files only: marks photos as discarded (discard=false brings them back).
     Nothing is deleted; a discarded photo gives its 4★/5★ to the next best one of the scene."""
     await use(expedition)
     by = await _photos(day, keys)
@@ -376,7 +374,7 @@ async def discard_photos(day: str, keys: list[str], discard: bool = True, plan_c
         return ask
     for k in keys:
         await api("POST", f"/api/library/{day}/{k}", {"rejected": discard})
-    return {"done": True, "photos": len(keys), "discarded": discard}
+    return {"done": True, "discarded": discard, "photos": keys}
 
 
 async def _known_name(name: str) -> tuple[str, list[str]]:
@@ -394,7 +392,7 @@ async def _known_name(name: str) -> tuple[str, list[str]]:
 async def set_species(day: str, scene: str | None = None, species: str | None = None, keys: list[str] | None = None,
                       group: str | None = None, accept_suggestions: bool = False, plan_code: str | None = None,
                       expedition: str | None = None) -> dict:
-    """Changes Studio's work files only (_studio/<day>/species.json): confirms or changes the species
+    """Two calls: the plan first, then the change after the user's OK. Changes Studio's work files only (_studio/<day>/species.json): confirms or changes the species
     of one scene (see day_scenes), or of some of its photos (keys), or accepts every suggestion of the
     day (accept_suggestions=true). species: common name in any language or scientific name; empty
     clears it. group: for things that are not birds (reptile, butterfly, mammal, landscape, …).
@@ -437,7 +435,7 @@ async def set_species(day: str, scene: str | None = None, species: str | None = 
 
 @mcp.tool(annotations=WRITE)
 async def write_xmp(day: str, plan_code: str | None = None, expedition: str | None = None) -> dict:
-    """Changes files: writes stars and species of the day's RAW photos into their .xmp files, for
+    """Two calls: the plan first, then the change after the user's OK. Changes files: writes stars and species of the day's RAW photos into their .xmp files, for
     Lightroom and other programs. A .xmp the user made is never changed."""
     await use(expedition)
     lib = await api("GET", f"/api/library/{day}")
@@ -455,7 +453,7 @@ async def write_xmp(day: str, plan_code: str | None = None, expedition: str | No
 async def develop_and_export(day: str, keys: list[str] | None = None, wikiaves: bool = True, ebird: bool = False,
                              custom: bool = False, min_stars: int = 5, plan_code: str | None = None,
                              expedition: str | None = None) -> dict:
-    """Changes files: develops the day's 5★ photos (or the keys given) and exports JPEGs into the
+    """Two calls: the plan first, then the change after the user's OK. Changes files: develops the day's 5★ photos (or the keys given) and exports JPEGs into the
     expedition's Edited folder, sized for WikiAves, eBird or the user's own size. RAW files are not
     changed; a JPEG exported before is moved to _to_delete, not deleted."""
     await use(expedition)
@@ -483,7 +481,7 @@ async def develop_and_export(day: str, keys: list[str] | None = None, wikiaves: 
 @mcp.tool(annotations=WRITE)
 async def build_checklist_file(day: str, outings: list[str] | None = None, plan_code: str | None = None,
                                expedition: str | None = None) -> dict:
-    """Changes files: writes the eBird import file (CSV) for outings with photos but no checklist
+    """Two calls: the plan first, then the change after the user's OK. Changes files: writes the eBird import file (CSV) for outings with photos but no checklist
     (ids from checklists_view; default: every such outing with a named species not made before).
     The user then uploads it at eBird themselves."""
     await use(expedition)
@@ -509,7 +507,7 @@ async def build_checklist_file(day: str, outings: list[str] | None = None, plan_
 @mcp.tool(annotations=WRITE)
 async def make_book(per_page: int = 2, cover: str | None = None, plan_code: str | None = None,
                     expedition: str | None = None) -> dict:
-    """Changes files: draws the expedition book, a printable A4 PDF of the developed 5★ photos, into
+    """Two calls: the plan first, then the change after the user's OK. Changes files: draws the expedition book, a printable A4 PDF of the developed 5★ photos, into
     the expedition's Book folder (an older PDF goes to _to_delete). per_page: 2 or 4. cover: a photo key."""
     st = await use(expedition)
     b = await api("GET", "/api/book")
