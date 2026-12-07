@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="https://natviu.org/studio/pt/privacidade.html">
+<link rel="alternate" hreflang="en" href="https://natviu.org/studio/privacy.html">
+<link rel="alternate" hreflang="pt" href="https://natviu.org/studio/pt/privacidade.html">
+<title>Política de privacidade · Natviu Studio</title>
+<meta name="description" content="O que o Natviu Studio faz com os seus dados: suas fotos ficam no seu computador. O que ele baixa, o que os recursos opcionais enviam e com quem falar.">
+<style>
+  :root { --bg: #12150f; --panel: #1b1f17; --line: #2c3326; --text: #e9ebe3; --muted: #a7ae9c; --accent: #8fc46a; --warm: #e0a35a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 3px solid var(--warm); outline-offset: 3px; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 24px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 18px; font-size: 15px; }
+  nav a.lang { border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font: 600 13px/1 var(--mono); }
+  .tag { font: 600 13px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--warm); }
+  h1 { font-size: clamp(32px, 5vw, 44px); line-height: 1.1; margin: 14px 0 8px; letter-spacing: -.01em; }
+  h2 { font-size: 22px; margin: 40px 0 8px; }
+  .muted { color: var(--muted); }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 22px; margin: 24px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 12px 0; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  main { padding-bottom: 40px; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 44px; color: var(--muted); font-size: 15px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="./">
+    <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#8fc46a"/><path d="M8 19c3-6 9-9 15-8-2 1-3 2-3 4 0 4-4 7-8 7-2 0-3-1-4-3z" fill="#12150f"/><circle cx="19.5" cy="13.5" r="1.2" fill="#8fc46a"/></svg>
+    Natviu Studio
+  </a>
+  <nav>
+    <a href="termos.html">Termos de uso</a>
+    <a class="lang" href="../privacy.html" hreflang="en" lang="en">EN</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <span class="tag">Legal · Natviu Studio</span>
+  <h1>Política de privacidade</h1>
+  <p class="muted">Atualizado em 7 de dezembro de 2026</p>
+
+  <div class="box">
+    <p><b>Em resumo.</b> O Natviu Studio é um programa que roda no seu computador. Suas fotos e arquivos
+    RAW ficam nele. Não há conta, cadastro, publicidade nem rastreamento de uso. O Studio não envia ao
+    Natviu nada sobre você ou suas fotos. Ele baixa alguns arquivos de que precisa (modelos e listas de
+    espécies), e alguns recursos opcionais, que você mesmo liga, conversam com outros aparelhos ou
+    serviços. Esta página explica cada um.</p>
+  </div>
+
+  <h2>Quem é o responsável</h2>
+  <p>O Natviu Studio é um projeto gratuito e de código aberto do <a href="https://natviu.org">Natviu</a>,
+  portal sem fins comerciais para observadores de aves no Brasil, desenvolvido e mantido por Aldrey Cruz. Contato:
+  <a href="mailto:contato@natviu.org">contato@natviu.org</a>. Esta política vale só para o programa
+  Studio, sua extensão de navegador e sua conexão com assistentes de IA. O portal Natviu e o app Auvis
+  têm sua própria <a href="https://natviu.org/privacidade">página de privacidade</a>.</p>
+
+  <h2>O que fica no seu computador</h2>
+  <p>Tudo o que você trabalha: fotos, arquivos RAW, vídeos, as pastas que o Studio organiza, estrelas,
+  espécies, ajustes, arquivos <code>.xmp</code>, JPEGs exportados, a planilha e o roteiro da expedição,
+  os dados do eBird que você importa (<code>MyEBirdData.csv</code>), o registro de publicações e o livro
+  da expedição. O Studio guarda suas anotações numa pasta <code>_studio</code> ao lado das fotos e na
+  pasta de dados dele, no seu computador. A identificação das espécies e a nota das fotos são feitas no
+  seu computador, sem internet depois do primeiro download.</p>
+  <p>As telas do Studio são servidas só para o seu próprio computador (endereço <code>127.0.0.1</code>).
+  Outros aparelhos não conseguem abri-las, exceto a revisão pelo tablet, explicada abaixo.</p>
+
+  <h2>O que o Studio baixa</h2>
+  <p>Na primeira vez em que precisa, o Studio baixa estes arquivos e guarda uma cópia, para depois
+  funcionar sem internet. Um download é um pedido comum na internet: o servidor que responde vê o seu
+  endereço de internet (IP) e qual arquivo foi pedido. O Studio não envia mais nada.</p>
+  <table>
+    <thead><tr><th>O quê</th><th>De onde</th><th>O que o pedido mostra</th></tr></thead>
+    <tbody>
+      <tr><td>Lista de aves de um país (taxonomia do eBird, nomes no seu idioma)</td><td>API do Natviu (<code>natviu-api.natviu.workers.dev</code>)</td><td>O código do país e o idioma</td></tr>
+      <tr><td>Listas de outros animais (répteis, borboletas, mamíferos, anfíbios; dados do iNaturalist preparados para o Auvis)</td><td>Servidor do Auvis, do Natviu (<code>cdn.auvis.app</code>)</td><td>O código do país e o grupo</td></tr>
+      <tr><td>Modelo que encontra a ave (YOLOv8m)</td><td>GitHub (versão da Ultralytics)</td><td>Só o arquivo</td></tr>
+      <tr><td>Modelo de espécies (BioCLIP)</td><td>Hugging Face</td><td>Só o arquivo</td></tr>
+      <tr><td>Revelador de fotos (LightCraft), só no programa instalado</td><td>GitHub (versão do LightCraft)</td><td>Só o arquivo e o seu sistema (Mac ou Windows)</td></tr>
+    </tbody>
+  </table>
+  <p>O Natviu não usa esses pedidos para identificar você nem para criar perfis. As empresas que
+  hospedam esses arquivos (Cloudflare, para os servidores do Natviu, GitHub e Hugging Face) podem
+  guardar registros técnicos comuns, conforme as políticas delas. O Studio não procura atualizações
+  sozinho; você baixa as novas versões quando quiser.</p>
+
+  <h2>Revisão pelo tablet (opcional)</h2>
+  <p>Vem desligada. Quando você liga, o Studio abre uma pequena página de revisão no Wi-Fi da sua casa,
+  para um tablet ou celular da mesma rede ver as miniaturas e dar estrelas. Nada passa pela internet
+  nem pelo Natviu.</p>
+  <ul>
+    <li>Um aparelho só entra com o código de 6 dígitos que aparece no computador (também dentro do QR
+    code). Depois de vários códigos errados, nenhum código funciona até você pedir um novo.</li>
+    <li>O tablet vê só a revisão: dias, miniaturas, estrelas, espécies e "aprovar o dia". Nada de pastas,
+    mover arquivos ou exportar.</li>
+    <li>A conexão não é criptografada (HTTP simples). Use numa rede de confiança, como o Wi-Fi de casa,
+    e não em Wi-Fi público.</li>
+    <li>O Studio mostra o tipo de cada aparelho conectado (pelo navegador dele), para você saber quem
+    entrou. Ao desligar a revisão, todos os aparelhos são desconectados e esquecidos.</li>
+  </ul>
+
+  <h2>Publicar no eBird e no WikiAves (extensão do navegador, opcional)</h2>
+  <p>O Studio nunca entra em nenhum site e nunca vê suas senhas. A publicação usa a extensão Natviu
+  Studio para Chrome e Edge, que funciona dentro do seu próprio navegador, onde você já está
+  logado.</p>
+  <ul>
+    <li>A extensão conversa só com o Studio no seu computador (<code>127.0.0.1</code>) e só funciona nas
+    páginas de checklist do eBird e nas páginas de envio e edição do WikiAves.</li>
+    <li>No eBird, ela anexa as fotos que você aprovou à sua checklist quando você clica em
+    <b>Attach</b> (anexar). No WikiAves, ela só preenche o formulário; quem clica em enviar é você.</li>
+    <li>Ela guarda no armazenamento do navegador a lista do último lote do WikiAves (nomes dos
+    arquivos), para marcá-los como enviados.</li>
+    <li>Depois que uma foto está no eBird ou no WikiAves, valem os termos e a política de privacidade
+    desses sites. As fotos publicadas podem mostrar data e local, como qualquer envio que você faz
+    lá.</li>
+  </ul>
+  <p>O arquivo de importação do eBird que o Studio monta fica salvo no seu computador. Quem envia ao
+  eBird é você; o Studio nunca envia.</p>
+
+  <h2>Usar o Studio com um assistente de IA (opcional)</h2>
+  <p>Você pode ligar o Studio ao Claude ou a outro assistente de IA que fale MCP (Model Context
+  Protocol). Nada é ligado se você não instalar. Quando você usa:</p>
+  <ul>
+    <li>O assistente recebe respostas em texto do Studio: nomes de expedições e dias, locais, datas,
+    horários, espécies, estrelas, contagens e nomes de arquivos.</li>
+    <li>Só quando ele pede para olhar uma foto, recebe uma cópia pequena (400 ou 1024 pixels) sem
+    metadados: sem localização GPS e sem dados da câmera.</li>
+    <li>Seus arquivos RAW e as fotos em tamanho real nunca são enviados.</li>
+    <li>O que o assistente recebe vai para a empresa que o opera (no caso do Claude, a Anthropic) e
+    segue os termos e a política de privacidade dessa empresa, não os do Natviu. O Natviu não recebe
+    nada disso.</li>
+    <li>Qualquer mudança nos seus arquivos espera o seu OK, e o assistente não pode apagar arquivos nem
+    publicar no eBird ou no WikiAves.</li>
+  </ul>
+
+  <h2>Feedback por e-mail</h2>
+  <p>O botão "Enviar feedback" só abre o seu próprio programa de e-mail com uma mensagem para
+  <a href="mailto:contato@natviu.org">contato@natviu.org</a>. O Studio não acrescenta nada. Recebemos o
+  que você escrever, o seu endereço de e-mail e o que você anexar. Usamos só para responder e melhorar
+  o Studio, não compartilhamos e apagamos se você pedir.</p>
+
+  <h2>Seus direitos</h2>
+  <p>O Natviu não tem conta sua nem nenhuma foto sua. O único dado pessoal que podemos ter é o e-mail
+  que você nos manda. Pela Lei Geral de Proteção de Dados (LGPD) e leis parecidas, você pode pedir para
+  saber o que temos, corrigir ou apagar, em
+  <a href="mailto:contato@natviu.org">contato@natviu.org</a>. Para apagar tudo o que o Studio guarda no
+  seu computador, apague a pasta de dados dele e as pastas <code>_studio</code> ao lado das suas
+  fotos.</p>
+
+  <h2>Mudanças</h2>
+  <p>Se o Studio passar a tratar dados de um jeito novo, atualizamos esta página antes da versão que
+  fizer isso e mudamos a data no topo. O histórico desta página é público no
+  <a href="https://github.com/AldreyTC/natviu-studio">código-fonte</a>.</p>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>O Natviu Studio é um projeto do <a href="https://natviu.org">Natviu</a> · GPL-3.0</span>
+    <span><a href="termos.html">Termos de uso</a> · <a href="mailto:contato@natviu.org">contato@natviu.org</a></span>
+  </div>
+</footer>
+</body>
+</html>

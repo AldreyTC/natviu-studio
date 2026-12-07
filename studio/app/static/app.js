@@ -1873,6 +1873,7 @@ async function renderAI() {
 // ---------- About: licence, credits, the Natviu family, support ----------
 
 const SUPPORT_URL = "https://natviu.org/apoiar";
+const LEGAL_URL = "https://natviu.org/studio/";
 
 function renderAbout() {
   const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${h(text || url.replace(/^https:\/\//, ""))}</a>`;
@@ -1929,7 +1930,9 @@ function renderAbout() {
       <div class="muted small2">${h(t("The book uses a font already on your computer (Georgia, Arial or DejaVu)."))}</div>
     </div>
 
-    <div class="muted small2">${t("Made by {natviu} · {mail}", { natviu: link("https://natviu.org", "Natviu"), mail: `<a href="mailto:contato@natviu.org">contato@natviu.org</a>` })}</div>
+    <div class="muted small2">${t("Made by {natviu} · {mail}", { natviu: link("https://natviu.org", "Natviu"), mail: `<a href="mailto:contato@natviu.org">contato@natviu.org</a>` })}
+      · ${link(LEGAL_URL + (S.lang === "pt" ? "pt/termos.html" : "terms.html"), t("Terms of use"))}
+      · ${link(LEGAL_URL + (S.lang === "pt" ? "pt/privacidade.html" : "privacy.html"), t("Privacy policy"))}</div>
   </main></div>`;
   $("#foot").innerHTML = `<span>${h(t("Photos stay on your computer. Nothing is deleted: rejects go to the _to_delete folder."))}</span>`;
 }
