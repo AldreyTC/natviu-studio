@@ -529,5 +529,11 @@
   "Dark mode": "Modo escuro",
   "Light mode": "Modo claro",
   "Natviu Studio": "Natviu Estúdio",
-  "Put a Natviu Studio shortcut on the desktop?": "Pôr um atalho do Natviu Estúdio na mesa (desktop)?"
+  "Put a Natviu Studio shortcut on the desktop?": "Pôr um atalho do Natviu Estúdio na mesa (desktop)?",
+  "Blacks": "Pretos",
+  "Sharpening": "Nitidez",
+  "Clarity": "Definição",
+  "Noise reduction": "Redução de ruído",
+  "Detail": "Detalhe",
+  "The export also removes noise by the photo's ISO.": "Na exportação o ruído também é reduzido conforme o ISO da foto."
 }

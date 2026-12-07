@@ -945,10 +945,29 @@ window.addEventListener("hashchange", closeSceneView);
 
 // ---------- Develop ----------
 
-const CTRL = () => ({ "light.exposure": t("Exposure"), "light.contrast": t("Contrast"), "light.highlights": t("Highlights"), "light.shadows": t("Shadows"), "light.whites": t("Whites") });
+const CTRL = () => ({ "light.exposure": t("Exposure"), "light.contrast": t("Contrast"), "light.highlights": t("Highlights"), "light.shadows": t("Shadows"), "light.whites": t("Whites"), "light.blacks": t("Blacks") });
 const COLOR = () => ({ "wb.temp": t("Temperature"), "wb.tint": t("Tint"), "color.vibrance": t("Vibrance"), "color.saturation": t("Saturation") });
+const DETAIL = () => ({ "detail.sharpenAmount": t("Sharpening"), "effects.clarity": t("Clarity"), "detail.nrLuminance": t("Noise reduction") });
 const RNG = { "light.exposure": [-2, 2, 0.05], "light.contrast": [-100, 100, 5], "light.highlights": [-100, 100, 5], "light.shadows": [-100, 100, 5],
-  "light.whites": [-100, 100, 5], "wb.temp": [-3000, 3000, 100], "wb.tint": [-60, 60, 2], "color.vibrance": [-100, 100, 5], "color.saturation": [-100, 100, 5] };
+  "light.whites": [-100, 100, 5], "light.blacks": [-100, 100, 5], "wb.temp": [-3000, 3000, 100], "wb.tint": [-60, 60, 2],
+  "color.vibrance": [-100, 100, 5], "color.saturation": [-100, 100, 5],
+  "detail.sharpenAmount": [0, 150, 5], "effects.clarity": [-100, 100, 5], "detail.nrLuminance": [0, 100, 5] };
+// Develop panel sections: open or closed as the user left them (kept in this browser).
+const DEV_OPEN = { light: true, colour: true, detail: false, crop: true, file: false };
+function devOpen(id) {
+  try { const v = JSON.parse(localStorage.getItem("devOpen") || "{}"); return id in v ? v[id] : DEV_OPEN[id]; } catch { return DEV_OPEN[id]; }
+}
+function devSection(id, title, body) {
+  return `<details class="devsec" data-sec="${id}" ${devOpen(id) ? "open" : ""}><summary>${h(title)}</summary><div class="devbody">${body}</div></details>`;
+}
+function bindSections() {
+  document.querySelectorAll("details.devsec").forEach((d) => (d.ontoggle = () => {
+    let v = {};
+    try { v = JSON.parse(localStorage.getItem("devOpen") || "{}"); } catch {}
+    v[d.dataset.sec] = d.open;
+    localStorage.setItem("devOpen", JSON.stringify(v));
+  }));
+}
 
 async function renderDevelop() {
   if (!S.sheet) {
@@ -1058,23 +1077,22 @@ function drawControls() {
   }
   el.innerHTML = `<div class="btns"><button class="b small${D.before ? " p" : ""}" type="button" id="dev-ba">${h(D.before ? t("Before (camera)") : t("After"))}</button></div>
     ${p.respect ? `<div class="muted small">${h(t("This photo has your own .xmp: Studio keeps your light and crop."))}</div>` : ""}
-    <div class="r">${h(t("Light"))}</div>
-    ${Object.entries(CTRL()).map(slider).join("")}
-    <div class="r">${h(t("Colour"))}</div>
-    ${Object.entries(COLOR()).map(slider).join("")}
-    <div class="r">${h(t("Crop"))}</div>
-    <div class="small">${h(p.no_crop ? t("Whole frame.") : pv.user_crop ? t("Your crop.") : t("Automatic crop (the bird is never cut)."))}</div>
+    ${devSection("light", t("Light"), Object.entries(CTRL()).map(slider).join(""))}
+    ${devSection("colour", t("Colour"), Object.entries(COLOR()).map(slider).join(""))}
+    ${devSection("detail", t("Detail"), Object.entries(DETAIL()).map(slider).join("")
+      + `<div class="muted small">${h(t("The export also removes noise by the photo's ISO."))}</div>`)}
+    ${devSection("crop", t("Crop"), `<div class="small">${h(p.no_crop ? t("Whole frame.") : pv.user_crop ? t("Your crop.") : t("Automatic crop (the bird is never cut)."))}</div>
     <div class="btns"><button class="b small" type="button" id="dev-crop" ${p.respect ? "disabled" : ""}>${h(t("Draw the crop"))}</button></div>
-    <label class="row"><span><input type="checkbox" id="dev-nocrop" ${p.no_crop ? "checked" : ""} ${p.respect ? "disabled" : ""}> ${h(t("No crop (whole frame)"))}</span></label>
+    <label class="row"><span><input type="checkbox" id="dev-nocrop" ${p.no_crop ? "checked" : ""} ${p.respect ? "disabled" : ""}> ${h(t("No crop (whole frame)"))}</span></label>`)}
     <div class="btns">
       <button class="b small" type="button" id="dev-reset">${h(t("Reset"))}</button>
       <button class="b small" type="button" id="dev-copy">${h(t("Copy settings"))}</button>
       <button class="b small" type="button" id="dev-paste" ${D.clip ? "" : "disabled"}>${h(t("Paste"))}</button>
       <button class="b small" type="button" id="dev-burst">${h(t("Apply to the burst"))}</button>
     </div>
-    <div class="r" style="margin-top:8px">${h(t("File"))}</div>
-    <div class="small">${h(p.file_name)}</div>
-    ${p.exported && p.exported.when ? `<div class="small">${h(t("Exported on {when}:", { when: p.exported.when }))}<br>${p.exported.files.map(h).join("<br>")}</div>` : `<div class="small">${h(t("Not exported yet."))}</div>`}`;
+    ${devSection("file", t("File"), `<div class="small">${h(p.file_name)}</div>
+    ${p.exported && p.exported.when ? `<div class="small">${h(t("Exported on {when}:", { when: p.exported.when }))}<br>${p.exported.files.map(h).join("<br>")}</div>` : `<div class="small">${h(t("Not exported yet."))}</div>`}`)}`;
+  bindSections();
   bindControls();
 }
 

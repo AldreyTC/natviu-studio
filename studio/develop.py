@@ -34,8 +34,9 @@ from .inventory import xmp_info
 from .paths import DATA, RULES, WORK
 
 CONTROLS = {"light.exposure": (-2.0, 3.0), "light.highlights": (-100, 100), "light.shadows": (-100, 100),
-            "light.whites": (-100, 100), "light.contrast": (-100, 100), "color.vibrance": (-100, 100),
-            "color.saturation": (-100, 100)}
+            "light.whites": (-100, 100), "light.blacks": (-100, 100), "light.contrast": (-100, 100),
+            "color.vibrance": (-100, 100), "color.saturation": (-100, 100),
+            "effects.clarity": (-100, 100), "detail.sharpenAmount": (0, 150), "detail.nrLuminance": (0, 100)}
 # White balance: the user's change from the camera's own value (LightCraft takes absolute values).
 WB = {"wb.temp": (-3000, 3000), "wb.tint": (-60, 60)}
 WB_LIMITS = {"wb.temp": (2000, 50000), "wb.tint": (-150, 150)}
@@ -151,7 +152,8 @@ def _run(cli, env, w: Path, raw: Path, xmp_text: str, sets: dict, target: Path, 
     cmd = [cli, "run", "--library", str(lib), "--import", str(copy)]
     for k, v in sets.items():
         cmd += ["develop.set", f"control={k}", f"value={v}"]
-    cmd += ["develop.set", "control=detail.nrLuminance", "value=0"]
+    if "detail.nrLuminance" not in sets:     # no noise reduction unless the user asks for it
+        cmd += ["develop.set", "control=detail.nrLuminance", "value=0"]
     if denoise:
         cmd += ["develop.set", "control=enhance.denoise", f"value={denoise}"]
     cmd += ["app.export", f"path={target}", f"longEdge={side}", f"quality={quality}"]
@@ -264,7 +266,7 @@ def xmp_for(raw: Path, info: dict) -> str:
 
 
 def render_preview(sheet: dict, day: str, key: str, raw: Path) -> Path:
-    """The photo as it will come out (1400 px, no noise reduction, so it is quick). Cached by its settings."""
+    """The photo as it will come out (1400 px; no AI noise reduction, so it is quick). Cached by its settings."""
     info = prepare(sheet, day, key, raw)
     sets = {} if info.get("respect") else final_values(info)
     if info.get("respect"):

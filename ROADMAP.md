@@ -245,6 +245,10 @@ most use for the birder for the least work first. Each item is committed on its 
    RAW and LightCraft 0.22: warmer and more saturated preview, a crop drawn around a duck, two full
    exports pixel-identical (3486 × 2617, 56% of the 6224 × 4672 frame, the camera's 4:3), and
    "Reset" back to the automatic light, colour and crop.
+   Later the same day: Blacks under "Light", and a "Detail" section with Sharpening, Clarity and
+   Noise reduction (LightCraft's `light.blacks`, `detail.sharpenAmount`, `effects.clarity`,
+   `detail.nrLuminance`; the export's AI noise reduction by ISO still runs). Each section of the
+   panel opens and closes, and stays as the user left it.
 6. **Windows firewall for the tablet.** Windows asks before letting the phone reach port 8766, and
    a "Cancel" there blocks the tablet with no message. Studio tells the user what to do, and the
    installer adds the rule for private networks only.
