@@ -190,7 +190,7 @@ function drawSpecies() {
   const c = v.counts || {};
   const toCheck = (c.suggested || 0) + (c.pending || 0);
   if (R.filter === "no_bird" && !c.no_bird) R.filter = "check";
-  const shown = v.scenes.filter((s) => R.filter === "all" || (R.filter === "no_bird" ? s.status === "no_bird" : s.status === "suggested" || s.status === "pending"));
+  const shown = v.scenes.filter((s) => R.filter === "all" || (R.filter === "no_bird" ? s.status === "no_bird" || (s.status === "confirmed" && !s.birds.length) : s.status === "suggested" || s.status === "pending"));
   const ap = v.approved || {};
   $("#screen").innerHTML = `
     <div class="filters">

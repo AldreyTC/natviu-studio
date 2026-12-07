@@ -650,5 +650,7 @@
   "yours {d}": "seu {d}",
   "1 day with photos · {s} species · {p} photos": "1 dia com fotos · {s} espécies · {p} fotos",
   "A bird after all? Type the species": "É ave? Digite o nome da espécie",
-  "The photos marked to develop": "As fotos marcadas para revelar"
+  "The photos marked to develop": "As fotos marcadas para revelar",
+  "A setting is not a number.": "Um ajuste não é um número.",
+  "Studio is busy.": "O Estúdio está ocupado."
 }

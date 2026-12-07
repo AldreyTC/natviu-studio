@@ -4,9 +4,11 @@ Claude (or any tool that speaks MCP, the Model Context Protocol) asks in plain w
 turns each question into the calls the screens already make, through Studio's local API:
 - when Studio is open (the program or `python -m studio serve`), it talks to it on 127.0.0.1:8765
   (`STUDIO_PORT`), so the screens and the AI see the same expedition;
-- when it is not, it serves the same API from this process on that port (127.0.0.1 only), so a
-  Studio window opened later shows this same Studio instead of starting a second one on the same
-  files. If the port cannot be used, the API runs inside this process without listening.
+- when it is not, it serves the same API from this process on that port (127.0.0.1 only), so there
+  is never a second Studio on the same files. When the user then opens the program, it asks this
+  process to step aside (/api/handover, refused while a task runs) and runs its own, so the window
+  does not depend on the AI app; from then on this process talks to the window's Studio.
+  If the port cannot be used, the API runs inside this process without listening.
 
 The photos never leave the computer: tools return text, and `photo_preview` a small JPEG with no
 metadata. Tools that change files work in two calls: the first returns the plan and a plan code,
@@ -74,7 +76,8 @@ class StudioError(ToolError):
 
 
 _inside = None      # httpx transport to the API in this process, when the port could not be served
-_serving = False    # True once this process serves Studio's API on the port itself
+_serving = False    # True while this process serves Studio's API on the port itself
+_handed = 0.0       # when this process last stepped aside for the program's window
 
 
 def _base() -> str:
@@ -97,6 +100,14 @@ def _serve_here() -> bool:
             return False                # something else took the port
     srv = uvicorn.Server(uvicorn.Config(server.app, host="127.0.0.1", port=PORT, log_level="warning",
                                         access_log=False, log_config=None))
+
+    def step_aside():
+        global _serving, _handed
+        _serving, _handed = False, time.time()
+        server.HANDOVER = None
+        srv.should_exit = True
+
+    server.HANDOVER = step_aside
     threading.Thread(target=srv.run, daemon=True, name="studio-api").start()
     for _ in range(100):
         if srv.started:
@@ -121,8 +132,11 @@ async def _client() -> httpx.AsyncClient:
             if r.status_code == 200 and "expeditions" in r.json():
                 return httpx.AsyncClient(base_url=_base(), headers=headers, timeout=600)
     except (httpx.ConnectError, httpx.ConnectTimeout):
+        import time
         if _serving:
             raise StudioError("Studio stopped answering. Try again in a moment.")
+        if time.time() - _handed < 30:      # the program's window is starting its own Studio
+            raise StudioError("Studio is opening in its window. Try again in a moment.")
         if _serve_here():
             _serving = True
             return httpx.AsyncClient(base_url=_base(), headers=headers, timeout=600)
@@ -423,6 +437,11 @@ async def _known_name(name: str) -> tuple[str, list[str]]:
     for n in names:
         if low in (fold(n["name"]), fold(n["sci"]), fold(n.get("en") or "")):
             return n["name"], []
+    by_sci = {n["sci"]: n["name"] for n in names}
+    for lang in ("pt", "en"):          # a name typed in the other language, when its list is on this computer
+        for n in (await api("GET", "/api/species", params={"lang": lang})).get("names", []):
+            if low == fold(n["name"]) and n["sci"] in by_sci:
+                return by_sci[n["sci"]], []
     return "", difflib.get_close_matches(name, [n["name"] for n in names], n=5, cutoff=0.6)
 
 
@@ -506,7 +525,7 @@ async def develop_and_export(day: str, keys: list[str] | None = None, wikiaves: 
     if not targets:
         raise StudioError("Choose at least one target: wikiaves, ebird or custom.")
     shown = dict(day=day, targets=list(targets), photos=[dict(key=k, file=photos.get(k, {}).get("file_name", k),
-                                                                exported_before=list(photos.get(k, {}).get("exported", {})) or None)
+                                                                exported_before=photos.get(k, {}).get("exported", {}).get("when"))
                                                          for k in chosen])
     ask = plan_or_go("develop_and_export", {"day": day, "keys": chosen, "targets": targets}, shown, plan_code)
     if ask:

@@ -158,7 +158,19 @@ def state():
     return {"language": i18n.language(), "strings": i18n.catalog() if i18n.language() != "en" else {},
             "expeditions": names, "current": settings().get("current") if s else None,
             "sheet": plain(s) if s else None, "job": JOB, "platform": sys.platform, "version": __version__,
-            "program": sys.executable if getattr(sys, "frozen", False) else ""}   # for "Use with AI"
+            "program": sys.executable if getattr(sys, "frozen", False) else "",   # for "Use with AI"
+            "headless": HANDOVER is not None}       # served by an AI app, with no window
+
+
+@app.post("/api/handover")
+def handover():
+    """The program asks an AI app's windowless Studio to step aside, so the window runs its own."""
+    if HANDOVER is None:
+        raise HTTPException(400)
+    if JOB.get("running"):
+        raise HTTPException(409, _("Studio is busy."))
+    HANDOVER()
+    return {"ok": True}
 
 
 @app.post("/api/language")
@@ -172,6 +184,7 @@ def set_language(body: dict = Body(...)):
 
 
 PICKER = None   # set by studio/desktop.py: the native chooser of the program's window
+HANDOVER = None  # set by studio/mcp_server.py while an AI app serves Studio with no window: stops it
 
 
 @app.post("/api/pick")
@@ -539,7 +552,7 @@ def _mark(work: Path, key: str, body: dict) -> None:
             s = body["stars"]
             if s is None:
                 it.pop("stars", None)
-            elif isinstance(s, int) and 0 <= s <= 5:
+            elif isinstance(s, int) and not isinstance(s, bool) and 0 <= s <= 5:
                 it["stars"] = s
             else:
                 raise HTTPException(400, "stars")
@@ -787,8 +800,9 @@ def write_day_xmp(day: str):
 
 
 @app.get("/api/species")
-def species_names():
-    """Names of the country's species, for the field where the user changes the species."""
+def species_names(lang: str = ""):
+    """Names of the country's species, for the field where the user changes the species.
+    lang: another language's names, only when already on this computer (to read a name typed in it)."""
     sheet = need_sheet()
     from ..species import country_code, load
     folder = DATA / "ebird_checklists"
@@ -797,17 +811,18 @@ def species_names():
     cc = country_code(sheet, regions)
     if not cc:
         return {"names": []}
+    other = lang in ("en", "pt") and lang != i18n.language()
+    lang = lang if other else i18n.language()
     try:
-        lst = load(cc, i18n.language())
+        lst = load(cc, lang, download=not other)
     except RuntimeError:
         return {"names": []}
-    lang = i18n.language()
     from ..species import display
     names = [dict(name=display(e, lang), sci=e["sci"], en=e.get("en", "")) for e in lst]
     from .. import groups as G
     for g in G.rules()["groups"]:          # other groups, when their list was already downloaded
-        other = G.species(cc, g, lang, download=False)
-        names += [dict(name=G.display(e, lang), sci=e["sci"], en=e["en"], group=g) for e in (other or {}).get("list", [])
+        listed = G.species(cc, g, lang, download=False)
+        names += [dict(name=G.display(e, lang), sci=e["sci"], en=e["en"], group=g) for e in (listed or {}).get("list", [])
                   if not e["snake"]]
     return {"names": names}
 
@@ -857,8 +872,10 @@ def develop_preview(day: str, key: str, body: dict = Body(...)):
             raise HTTPException(400)
         try:
             dv.set_adjust(sheet, day, key, body.get("adjust"), body.get("no_crop"), crop, raw)
-        except (TypeError, ValueError):
-            raise HTTPException(400, _("The crop is too small."))
+        except ValueError as e:
+            raise HTTPException(400, _("The crop is too small.") if str(e) == "crop too small" else _("A setting is not a number."))
+        except TypeError:
+            raise HTTPException(400, _("A setting is not a number."))
     try:
         out = dv.render_preview(sheet, day, key, raw)
     except RuntimeError as e:

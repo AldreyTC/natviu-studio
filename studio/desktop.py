@@ -9,6 +9,7 @@ Studio offers a shortcut on the desktop.
 """
 from __future__ import annotations
 
+import json
 import os
 import socket
 import sys
@@ -37,6 +38,30 @@ def _already_studio(port: int) -> bool:
             return r.status == 200
     except Exception:
         return False
+
+
+def _headless(port: int) -> bool:
+    """True when the Studio on the port is one an AI app runs with no window (it ends with the app)."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=2) as r:
+            return bool(json.loads(r.read()).get("headless"))
+    except Exception:
+        return False
+
+
+def _take_over(port: int) -> bool:
+    """Asks that Studio to step aside (refused while it runs a task) and waits for the port."""
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/handover", data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json", "x-studio": "1"})
+        urllib.request.urlopen(req, timeout=5).close()
+    except Exception:
+        return False
+    for _i in range(50):
+        if not _listening(port):
+            return True
+        time.sleep(0.1)
+    return False
 
 
 def _free_port() -> int:
@@ -134,6 +159,8 @@ def main() -> int:
     from . import tools
 
     port = PORT
+    if _listening(port) and _headless(port) and _take_over(port):
+        pass                             # an AI app's windowless Studio stepped aside: run our own
     if _listening(port):
         if not _already_studio(port):
             port = _free_port()          # something else uses 8765: Studio takes another port

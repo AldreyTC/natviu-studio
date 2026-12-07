@@ -538,7 +538,16 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
 
 def _wrap(d, s: str, f, width: int) -> list:
     out, cur = [], ""
-    for word in s.split():
+    words = []
+    for word in s.split():                    # a word wider than the line (a link) is cut into pieces
+        while _text_w(d, word, f) > width and len(word) > 1:
+            n = len(word) - 1
+            while n > 1 and _text_w(d, word[:n], f) > width:
+                n -= 1
+            words.append(word[:n])
+            word = word[n:]
+        words.append(word)
+    for word in words:
         t = f"{cur} {word}".strip()
         if cur and _text_w(d, t, f) > width:
             out.append(cur)

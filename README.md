@@ -56,8 +56,7 @@ Context Protocol), so Claude and other AI tools that speak MCP can use it.
 **Claude Desktop (one click).** Install Natviu Studio, download `natviu-studio.mcpb` from the
 [latest release](https://github.com/AldreyTC/natviu-studio/releases/latest) and double-click it;
 Claude Desktop asks to install the extension. If Studio is open, Claude works with the same
-expedition you see on the screen. *(The extension and an installer that answers it come with the
-version after 0.6.0.)*
+expedition you see on the screen.
 
 **Claude Code.** The plugin is in [`packaging/claude/plugin`](packaging/claude/plugin) (try it with
 `claude --plugin-dir packaging/claude/plugin`; it needs Node). Or add the server yourself:

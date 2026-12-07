@@ -510,9 +510,13 @@ def export_day(sheet: dict, day: str, keys: list, targets: dict, progress=None) 
         progress(len(keys), len(keys))
     if lines:
         report = work_dir(sheet, day) / "export.csv"
+        cols = ["file", "iso", "ai_noise", "files", *CONTROLS, *WB]
+        if report.exists():                   # keep the columns of a report written by an older version
+            with open(report, newline="", encoding="utf-8") as f:
+                cols = next(csv.reader(f), None) or cols
         new = not report.exists()
         with open(report, "a", newline="", encoding="utf-8") as f:
-            wr = csv.DictWriter(f, ["file", "iso", "ai_noise", "files", *CONTROLS], extrasaction="ignore")
+            wr = csv.DictWriter(f, cols, extrasaction="ignore")
             if new:
                 wr.writeheader()
             wr.writerows(lines)
