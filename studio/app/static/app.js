@@ -74,7 +74,7 @@ function daysBetween(a, b) {
 
 const TABS = [
   ["organize", "Organise"], ["library", "Library"], ["identify", "Identify"], ["develop", "Develop"],
-  ["checklists", "eBird checklists"], ["publish", "Publish"], ["book", "Book"],
+  ["checklists", "eBird checklists"], ["publish", "Publish"], ["book", "Book"], ["about", "About"],
 ];
 const READY = new Set(TABS.map(([id]) => id));
 const screen = () => (location.hash.slice(1) || (S.sheet ? "library" : "organize"));
@@ -1757,6 +1757,70 @@ function bookPreview(pv) {
     </div>`;
 }
 
+// ---------- About: licence, credits, the Natviu family, support ----------
+
+const SUPPORT_URL = "https://natviu.org/apoiar";
+
+function renderAbout() {
+  const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${h(text || url.replace(/^https:\/\//, ""))}</a>`;
+  // What Studio uses: the models and lists it downloads first, then the programs it is built on.
+  const credits = [
+    [t("Find the bird"), "YOLOv8m (Ultralytics)", "AGPL-3.0"],
+    [t("Suggest the species"), "BioCLIP (Imageomics)", "MIT"],
+    [t("Develop the RAW"), "LightCraft", "MIT / Apache-2.0"],
+    [t("AI noise reduction"), "RawNIND", "GPL-3.0"],
+    [t("Bird names"), t("eBird taxonomy (Cornell Lab of Ornithology), through the Natviu API"), t("eBird terms of use")],
+    [t("Other animals"), t("iNaturalist species lists, prepared for the Auvis app"), t("iNaturalist terms of use")],
+    [t("Read the RAW"), "rawpy · LibRaw", "MIT · LGPL-2.1 / CDDL-1.0"],
+    [t("Images"), "Pillow · OpenCV · NumPy", "MIT-CMU · Apache-2.0 · BSD-3-Clause"],
+    [t("Run the models"), "PyTorch · open_clip · Transformers", "BSD-3-Clause · MIT · Apache-2.0"],
+    [t("The interface"), "FastAPI · Uvicorn · pywebview", "MIT · BSD-3-Clause · BSD-3-Clause"],
+    [t("Photo data"), "ExifRead · PyYAML", "BSD-3-Clause · MIT"],
+    [t("Tablet QR code"), "segno", "BSD-3-Clause"],
+    [t("AI assistants (MCP)"), "MCP Python SDK", "MIT"],
+  ];
+  const family = [
+    ["Portal Natviu", "https://natviu.org", t("News, equipment, events and videos about birdwatching and nature photography, always with credit and a link to the original source.")],
+    ["Auvis", "", t("A free educational app to learn the birds by their calls.")],
+    ["Avistur", "https://avistur.com/roteiros", t("Plan a trip by what you want to see: birdwatching itineraries, with the guides and agencies who lead them.")],
+    ["Natviu Studio", "https://natviu.org/studio/", t("This program: from the memory card to eBird, WikiAves and the expedition book.")],
+  ];
+  $("#screen").innerHTML = `<div class="layout"><main class="main about">
+    <div><div class="r">${h(t("About"))}</div><h2>Natviu Studio ${h(S.version || "")}</h2>
+      <p class="lead">${h(t("A free, open-source photo workflow for birders. Your photos stay on your computer."))}</p></div>
+
+    <div class="card support">
+      <h3>${h(t("Help keep it free"))}</h3>
+      <p>${h(t("Natviu, Auvis and Studio are free, with no ads and no sign-up. If Studio saves you hours after a trip, help us keep the whole Natviu ecosystem going: contributions pay for servers, databases, narrations and app store accounts. They unlock nothing: everything stays free for everyone."))}</p>
+      <div class="btns"><a class="b p" href="${SUPPORT_URL}" target="_blank" rel="noopener">${h(t("Support Natviu"))}</a></div>
+    </div>
+
+    <div class="card">
+      <h3>${h(t("The Natviu ecosystem"))}</h3>
+      <p>${h(t("The only ecosystem in the world made just for birdwatchers: to learn the birds, follow the news, plan the trip and take care of the photos."))}</p>
+      <div class="family">${family.map(([name, url, text]) => `<div class="fam"><div class="famname">${url ? link(url, name) : h(name)}</div><div class="muted">${h(text)}</div></div>`).join("")}</div>
+      <div class="muted small2">${t("More about birdwatching trips: {link}.", { link: link("https://natviu.org/aviturismo") })}</div>
+    </div>
+
+    <div class="card">
+      <h3>${h(t("Licence"))}</h3>
+      <p>${h(t("Natviu Studio is free software under the GNU General Public License, version 3 (GPL-3.0). You may use it, study it, share it and change it; if you share a changed version, share its code under the same licence. It comes with no warranty."))}</p>
+      <div class="muted small2">${t("Source code: {code} · Licence text: {lic}", { code: link("https://github.com/AldreyTC/natviu-studio"), lic: link("https://github.com/AldreyTC/natviu-studio/blob/main/LICENSE", "LICENSE") })}</div>
+    </div>
+
+    <div class="card">
+      <h3>${h(t("Credits"))}</h3>
+      <p class="muted">${h(t("Studio stands on the work of many people. The models and lists are downloaded the first time they are needed; none comes inside the program."))}</p>
+      <table class="credits"><thead><tr><th>${h(t("Job"))}</th><th>${h(t("Component"))}</th><th>${h(t("Licence"))}</th></tr></thead>
+        <tbody>${credits.map(([job, what, lic]) => `<tr><td>${h(job)}</td><td>${h(what)}</td><td>${h(lic)}</td></tr>`).join("")}</tbody></table>
+      <div class="muted small2">${h(t("The book uses a font already on your computer (Georgia, Arial or DejaVu)."))}</div>
+    </div>
+
+    <div class="muted small2">${t("Made by {natviu} · {mail}", { natviu: link("https://natviu.org", "Natviu"), mail: `<a href="mailto:contato@natviu.org">contato@natviu.org</a>` })}</div>
+  </main></div>`;
+  $("#foot").innerHTML = `<span>${h(t("Photos stay on your computer. Nothing is deleted: rejects go to the _to_delete folder."))}</span>`;
+}
+
 // ---------- start ----------
 
 async function render() {
@@ -1768,13 +1832,16 @@ async function render() {
   else if (screen() === "checklists") await renderChecklists();
   else if (screen() === "publish") await renderPublish();
   else if (screen() === "book") await renderBook();
+  else if (screen() === "about") renderAbout();
   else await renderOrganize();
 }
 
 window.addEventListener("hashchange", render);
 (async () => {
   try {
-    apply(await api("/api/state"));
+    const st = await api("/api/state");
+    S.version = st.version || "";
+    apply(st);
     S.tab.on = (await api("/api/tablet")).on;
   } catch (e) { fail(e); return; }
   tabletWatch();

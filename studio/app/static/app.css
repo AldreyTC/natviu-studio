@@ -232,3 +232,15 @@ select.i.grp { width: auto; max-width: 100%; }
 .fwnote { border: 1px solid var(--warn); border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 14px; line-height: 1.45; color: var(--text); }
 .fwnote b { display: block; color: var(--warn); margin-bottom: 4px; }
 .fwnote .btns { margin-top: 8px; }
+
+/* About */
+.about { max-width: 920px; }
+.about h3 { margin: 0; font-size: 18px; }
+.about p { margin: 0; line-height: 1.5; }
+.about .support { border-color: var(--primary); }
+.family { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 6px 0; }
+.fam { border: 1px solid var(--line); border-radius: 3px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.4; }
+.famname { font-weight: 700; font-size: 15px; }
+.credits { width: 100%; border-collapse: collapse; font-size: 14px; }
+.credits th { text-align: left; color: var(--muted); font-weight: 400; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; padding: 4px 8px 6px 0; border-bottom: 1px solid var(--line); }
+.credits td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }

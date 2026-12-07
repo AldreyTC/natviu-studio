@@ -31,7 +31,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 
-from .. import i18n
+from .. import __version__, i18n
 from ..i18n import _
 from ..library import day_files, day_folders, exif
 from ..organize import clean, describe, segment_at
@@ -157,7 +157,7 @@ def state():
     s = current_sheet()
     return {"language": i18n.language(), "strings": i18n.catalog() if i18n.language() != "en" else {},
             "expeditions": names, "current": settings().get("current") if s else None,
-            "sheet": plain(s) if s else None, "job": JOB, "platform": sys.platform}
+            "sheet": plain(s) if s else None, "job": JOB, "platform": sys.platform, "version": __version__}
 
 
 @app.post("/api/language")

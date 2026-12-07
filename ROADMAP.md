@@ -13,7 +13,7 @@ project.
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
-| 7 | Improvements and the expedition book | **In progress**: 7 of 10 items and the book's first version (2026-12-07) |
+| 7 | Improvements and the expedition book | **In progress**: 8 of 10 items and the book's first version (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -308,6 +308,11 @@ most use for the birder for the least work first. Each item is committed on its 
    app and Avistur), a line asking for help and a link to Natviu's support page.
    **Done when:** the page opens from the menu in Portuguese and English and every model and list
    Studio downloads is credited with its licence.
+   **Done** (2026-12-07): "About" is the last item of the menu: the version, a "Help keep it free"
+   box with a button to natviu.org/apoiar, the Natviu ecosystem (Portal Natviu, Auvis, Avistur and
+   Studio, with links), the GPL-3.0 in plain words with links to the code and the licence, and the
+   credits table (the models and lists Studio downloads, then the programs it is built on). Checked
+   in the browser in Portuguese; the English texts are the code's own.
 
 ### The expedition book
 
