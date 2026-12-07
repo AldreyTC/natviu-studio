@@ -13,7 +13,7 @@ project.
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
-| 7 | Improvements and the expedition book | **In progress**: 5 of 7 items and the book's first version (2026-12-07) |
+| 7 | Improvements and the expedition book | **In progress**: 6 of 7 items and the book's first version (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -79,7 +79,7 @@ project.
   because they were not on the checklists. Misses include an iguana, butterflies and a turtle.
   Stars: the same in 120 of 225 photos, at most one star apart in 188. Of the photographer's 52
   five-star photos, Studio gave 5★ to 21 and 4★ to 14.
-- Still open: an eye detector (→ phase 7); more days to tune the stars. Telling birds from other
+- Still open: more days to tune the stars (the eye detector was measured in phase 7 and the weights changed). Telling birds from other
   animals: built (see above).
 - Known limit: without visual AI, stars are less accurate. In the pilot, sharpness alone matched 64%
   of the photographer's picks.
@@ -254,6 +254,16 @@ most use for the birder for the least work first. Each item is committed on its 
    eye weighs more in the stars than the sharpest spot on the bird does now.
    **Done when:** on the real park day the 5★ photos match the photographer's choice better than
    today (21 of 52 five-star photos), and the time per photo grows by less than 20%.
+   **Measured, eye model not adopted** (2026-12-07): an open eye model (YOLO11n-pose fine-tuned on
+   CUB-200, AGPL-3.0; CUB's images are for non-commercial use) found the eye in most crops in
+   0.05 s per photo. On the real park day the code of that day already gave 5★ to 34 of the 52 (the
+   21 above was before the pose rule), and 93 photos got 5★. Within a scene, the whole bird's
+   sharpness put the photographer's pick on top in 75% of the pairs, the head's sharpness in 69%,
+   the sharpest spot in 61%, the eye alone in 60-63%. So the star weights changed instead
+   (`rules/stars.yaml`: sharpness 0.55, bird size 0.30, whole bird 0.15, sharpest spot 0): 40 of the
+   52, the same stars as the photographer in 128 of 225 photos (117 before). The eye model added
+   nothing on top. Still open: fewer 5★ (93 against the photographer's 52; the pose rule promotes
+   too many), and more days to check these weights.
 
 ### The expedition book
 

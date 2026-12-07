@@ -49,10 +49,14 @@ automatic:
 
 # Batch stars for photos with a bird (rate.py). Each photo gets a quality score from four measures,
 # each divided by the day's 90th percentile so that days with different light compare fairly.
+# Changed on 2026-12-07 (photographer's decision), measured on a real park day of 225 photos: within a
+# scene, the whole bird's sharpness put the photographer's pick on top in 75% of the pairs, the bird's
+# size in 68%, the sharpest spot only in 61% (an eye model, tried as well, 60-69%). With these weights
+# Studio gives 5★ to 40 of the photographer's 52 five-star photos (34 before).
 quality_weights:
-  focus_peak: 0.40      # sharpest spot on the bird (stands in for "eye in focus")
-  sharpness: 0.25       # the whole bird
-  bird_size: 0.20       # how much of the frame the bird fills
+  focus_peak: 0.0       # sharpest spot on the bird: measured, but it did not help (see above)
+  sharpness: 0.55       # the whole bird
+  bird_size: 0.30       # how much of the frame the bird fills
   whole_bird: 0.15      # the bird is not cut by the edge of the frame
 
 burst:
