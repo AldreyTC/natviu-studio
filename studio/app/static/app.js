@@ -74,7 +74,7 @@ function daysBetween(a, b) {
 
 const TABS = [
   ["organize", "Organise"], ["library", "Library"], ["identify", "Identify"], ["develop", "Develop"],
-  ["checklists", "eBird checklists"], ["publish", "Publish"], ["book", "Book"], ["about", "About"],
+  ["checklists", "eBird checklists"], ["publish", "Publish"], ["book", "Book"], ["ai", "Use with AI"], ["about", "About"],
 ];
 const READY = new Set(TABS.map(([id]) => id));
 const screen = () => (location.hash.slice(1) || (S.sheet ? "library" : "organize"));
@@ -1767,6 +1767,75 @@ function bookPreview(pv) {
     </div>`;
 }
 
+// ---------- Use with AI: Claude and other assistants that speak MCP (studio/mcp_server.py) ----------
+
+const MCPB_URL = "https://github.com/AldreyTC/natviu-studio/releases/latest/download/natviu-studio.mcpb";
+
+async function renderAI() {
+  const st = await api("/api/state");
+  // The installed program tells its own path; from the source code, the usual Mac place is shown.
+  const program = st.program || "/Applications/Natviu Studio.app/Contents/MacOS/Natviu Studio";
+  const cmd = `claude mcp add natviu-studio -- "${program}" --mcp`;
+  const asks = [
+    t("How many species did I photograph on the 12th?"),
+    t("Show me the best photo of the kingfisher."),
+    t("Give 5 stars to DSC01234 and DSC01240."),
+    t("Accept all the species suggestions of yesterday."),
+    t("Export today's 5-star photos for WikiAves."),
+    t("Make the book with 4 photos a page."),
+  ];
+  const can = [
+    [t("Only reads"), t("List expeditions and days, summarise a day, list photos and scenes, look at a photo, compare with your eBird checklists, follow a long task.")],
+    [t("Changes files, after your OK"), t("Organise the card (and undo it), identify a day, confirm species, give stars or discard, write the .xmp, export JPEGs, build the eBird import file, make the book.")],
+    [t("Left with you"), t("Publishing on eBird and WikiAves (with the browser extension), and anything that deletes.")],
+  ];
+  $("#screen").innerHTML = `<div class="layout"><main class="main ai">
+    <div><div class="r">${h(t("Use with AI"))}</div><h2>${h(t("Ask in plain words instead of clicking"))}</h2>
+      <p class="lead">${h(t("Studio works with Claude and other AI assistants that speak MCP (Model Context Protocol). You ask; the assistant uses Studio for you, the same way these screens do."))}</p></div>
+
+    <div class="card">
+      <h3>${h(t("What you can ask"))}</h3>
+      <ul class="asks">${asks.map((a) => `<li>“${h(a)}”</li>`).join("")}</ul>
+    </div>
+
+    <div class="card support">
+      <h3>${h(t("Safe by design"))}</h3>
+      <ul class="safe">
+        <li>${h(t("Your photos stay on your computer. The assistant gets text, and a small preview with no location only when it looks at one photo."))}</li>
+        <li>${h(t("Every change waits for your OK: the assistant first shows the plan (what changes, how many files, where) and asks."))}</li>
+        <li>${h(t("Nothing is deleted, every move can be undone, and your own .xmp files are never changed."))}</li>
+        <li>${h(t("If Studio is open, the assistant works on the same expedition you see here."))}</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>${h(t("Claude Desktop: one click"))}</h3>
+      <p>${h(t("Download the extension and open it: Claude Desktop asks to install it. Then, in a new chat, ask about your photos."))}</p>
+      <div class="btns"><a class="b p" href="${MCPB_URL}" target="_blank" rel="noopener">${h(t("Download the Claude extension"))}</a></div>
+      <div class="muted small2">${t("Get Claude Desktop: {link}.", { link: `<a href="https://claude.ai/download" target="_blank" rel="noopener">claude.ai/download</a>` })}</div>
+    </div>
+
+    <div class="card">
+      <h3>${h(t("Claude Code and other assistants"))}</h3>
+      <p>${h(t("Add Studio as an MCP server with this command:"))}</p>
+      <div class="cmdline"><code id="ai-cmd">${h(cmd)}</code><button class="b small" type="button" id="ai-copy">${h(t("Copy"))}</button></div>
+      <div class="muted small2">${h(t("From the source code: python -m studio mcp (Python 3.10 or newer)."))}</div>
+    </div>
+
+    <div class="card">
+      <h3>${h(t("What the assistant can do"))}</h3>
+      <table class="credits"><tbody>${can.map(([k, v]) => `<tr><td><b>${h(k)}</b></td><td>${h(v)}</td></tr>`).join("")}</tbody></table>
+    </div>
+  </main></div>`;
+  $("#ai-copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(cmd); $("#ai-copy").textContent = t("Copied"); }
+    catch {          // no clipboard here (some windows block it): select the text for the user to copy
+      const r = document.createRange(); r.selectNodeContents($("#ai-cmd")); getSelection().removeAllRanges(); getSelection().addRange(r);
+      $("#ai-copy").textContent = t("Selected: press Cmd+C or Ctrl+C");
+    }
+  };
+}
+
 // ---------- About: licence, credits, the Natviu family, support ----------
 
 const SUPPORT_URL = "https://natviu.org/apoiar";
@@ -1842,6 +1911,7 @@ async function render() {
   else if (screen() === "checklists") await renderChecklists();
   else if (screen() === "publish") await renderPublish();
   else if (screen() === "book") await renderBook();
+  else if (screen() === "ai") await renderAI();
   else if (screen() === "about") renderAbout();
   else await renderOrganize();
 }

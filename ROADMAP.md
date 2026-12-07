@@ -419,6 +419,8 @@ Packaging, so a non-programmer installs it with one click:
   module when Studio runs from the source code;
 - a Claude Code plugin with a `.mcp.json`;
 - a "Use with Claude" section in the README and on the site.
+- a "Use with AI" tab in Studio itself (2026-12-07): what to ask, the safety rules, the
+  extension download and the Claude Code command with this computer's program path.
 - The installers workflow builds `natviu-studio.mcpb` and attaches it to the next release with the
   installers (owner's OK, 2026-12-07); each built program is checked to answer Claude
   (`packaging/claude/check_mcp.py`). Test run on GitHub, 2026-12-07: Mac and Windows both answer

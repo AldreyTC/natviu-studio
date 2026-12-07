@@ -157,7 +157,8 @@ def state():
     s = current_sheet()
     return {"language": i18n.language(), "strings": i18n.catalog() if i18n.language() != "en" else {},
             "expeditions": names, "current": settings().get("current") if s else None,
-            "sheet": plain(s) if s else None, "job": JOB, "platform": sys.platform, "version": __version__}
+            "sheet": plain(s) if s else None, "job": JOB, "platform": sys.platform, "version": __version__,
+            "program": sys.executable if getattr(sys, "frozen", False) else ""}   # for "Use with AI"
 
 
 @app.post("/api/language")
