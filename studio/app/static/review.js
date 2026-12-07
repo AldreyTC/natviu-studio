@@ -141,6 +141,8 @@ function spAll() {
 const groupLabel = (id) => (((R.view && R.view.groups) || []).find((g) => g.id === id) || {}).label || id;
 const groupSelect = (sc) => ((R.view && R.view.groups) || []).length ? `<select class="i grp" data-grp="${h(sc.scene)}" aria-label="${h(t("Not a bird? Choose the group"))}">
     <option value="">${h(t("Not a bird?"))}</option>${R.view.groups.map((g) => `<option value="${h(g.id)}">${h(g.label)}</option>`).join("")}</select>` : "";
+/** One tap per group, for a scene where the detector found no bird (an iguana, a landscape…). */
+const groupChips = (sc) => ((R.view && R.view.groups) || []).map((g) => `<button class="b small${sc.group === g.id && !sc.group_suggested ? " p" : ""}" type="button" data-pick="" data-group="${h(g.id)}" data-scene="${h(sc.scene)}">${h(g.label)}</button>`).join("");
 const hintOf = (sc) => (sc.group_suggested || (sc.status === "confirmed" && sc.group) ? sc.group : "");
 
 function sceneCard(sc) {
@@ -169,8 +171,13 @@ function sceneCard(sc) {
         ${sc.status !== "confirmed" && name ? `<button class="b p" type="button" data-pick="${h(name)}" data-scene="${h(sc.scene)}">${h(t("Confirm"))}</button>` : ""}
         ${sc.status === "confirmed" ? `<button class="b small" type="button" data-pick="" data-scene="${h(sc.scene)}">${h(t("Undo confirmation"))}</button>` : ""}
       </div>`
-    : `<div class="muted small">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>`}
-    ${sc.group_suggested ? "" : `<div class="seg">${groupSelect(sc)}</div>`}
+    : `${sc.confirmed ? `<div class="sugg"><span class="spname">${h(sc.confirmed)}</span></div>` : ""}
+      <div class="muted small">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>
+      <div class="small">${h(t("Not a bird? Choose the group (it stays out of eBird):"))}</div>
+      <div class="btns">${groupChips(sc)}</div>
+      <div class="seg"><input class="i" data-type="${h(sc.scene)}" placeholder="${h(t("Type the name"))}" aria-label="${h(t("Name"))}">
+        ${sc.status === "confirmed" ? `<button class="b small" type="button" data-pick="" data-scene="${h(sc.scene)}">${h(t("Undo confirmation"))}</button>` : ""}</div>`}
+    ${sc.group_suggested || !sc.birds.length ? "" : `<div class="seg">${groupSelect(sc)}</div>`}
   </div>`;
 }
 
@@ -182,14 +189,17 @@ function drawSpecies() {
   }
   const c = v.counts || {};
   const toCheck = (c.suggested || 0) + (c.pending || 0);
-  const shown = v.scenes.filter((s) => R.filter === "all" || s.status === "suggested" || s.status === "pending");
+  if (R.filter === "no_bird" && !c.no_bird) R.filter = "check";
+  const shown = v.scenes.filter((s) => R.filter === "all" || (R.filter === "no_bird" ? s.status === "no_bird" : s.status === "suggested" || s.status === "pending"));
   const ap = v.approved || {};
   $("#screen").innerHTML = `
     <div class="filters">
       <button class="b small${R.filter === "check" ? " p" : ""}" type="button" data-filter="check">${h(t("To check"))} (${toCheck})</button>
+      ${c.no_bird ? `<button class="b small${R.filter === "no_bird" ? " p" : ""}" type="button" data-filter="no_bird">${h(t("No bird"))} (${c.no_bird})</button>` : ""}
       <button class="b small${R.filter === "all" ? " p" : ""}" type="button" data-filter="all">${h(t("All"))} (${v.scenes.length})</button>
     </div>
-    <div class="scenes">${shown.map(sceneCard).join("") || `<div class="empty">${h(t("Nothing left to check on this day."))}</div>`}</div>
+    ${R.filter === "check" && c.no_bird ? `<div class="muted small">${h(t("Scenes with no bird found: {n}. An iguana or a landscape the detector missed is under “No bird”.", { n: c.no_bird }))}</div>` : ""}
+    <div class="scenes">${shown.map(sceneCard).join("") || `<div class="empty">${h(R.filter === "check" ? t("Nothing left to check on this day.") : t("No scene here."))}</div>`}</div>
     <div class="approve">
       <div class="small">${ap.at ? h(t("Day approved at {time}.", { time: ap.at.slice(11, 16) })) + " " : ""}${h(t("Suggested: {a}. Pending: {b}. Confirmed: {c}.", { a: c.suggested || 0, b: c.pending || 0, c: c.confirmed || 0 }))}</div>
       <button class="b p" type="button" id="approve">${h(ap.at ? t("Approve again") : t("Approve the day"))}</button>

@@ -118,8 +118,7 @@ project.
   Checked on 2026-12-05 with the real day (225 photos), at tablet and phone sizes in a browser:
   code, stars, reject, confirm, approve, and the computer's Library and Identify updated by
   themselves. Not yet tried on a real tablet or with the QR code scanned by a camera.
-- Still open: a "not a bird" button (an iguana scene stays "species pending"); Windows firewall
-  (both → phase 7).
+- Still open: Windows firewall (→ phase 7). The "not a bird" buttons: done in phase 7 (2026-12-07).
 
 ## Phase 4 · eBird checklists
 
@@ -209,6 +208,13 @@ most use for the birder for the least work first. Each item is committed on its 
    found no bird, so an iguana missed by the detector cannot be named from there.
    **Done when:** from the tablet and from Identify, a scene with no bird or a pending one can be
    marked "reptile" (or another group) in one tap, leaves "To check", and stays out of eBird.
+   **Done** (2026-12-07): the tablet has a "No bird" filter (and a line under "To check" saying how
+   many scenes are there); a scene with no bird shows one button per group and a field to type any
+   name ("Iguana-verde"), on the tablet and in Identify; the name shows on the card, with "Undo
+   confirmation". Checked in the browser at tablet and computer sizes with a test day: one tap on
+   "Landscape" and "Reptile", a typed name, a pending scene changed to "Reptile"; the photos went to
+   `groups.json`, which keeps them out of eBird. Found on the way: since light mode, the tablet page
+   stayed blank (the tablet server refused `theme.js`); fixed.
 2. **WikiAves' daily limit across days.** Count the photos sent to WikiAves per calendar day
    (the date the user sent them, from `publish_log.csv`), whatever expedition day they came from.
    **Done when:** after 60 photos sent today (60 = the limit set in Publish), Publish says "limit

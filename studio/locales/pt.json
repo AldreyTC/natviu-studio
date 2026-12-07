@@ -237,6 +237,7 @@
   "Confirmed": "Confirmadas",
   "Suggested": "Sugeridas",
   "No bird": "Sem ave",
+  "Scenes with no bird found: {n}. An iguana or a landscape the detector missed is under “No bird”.": "Cenas sem ave encontrada: {n}. Uma iguana ou uma paisagem que o detector não viu fica em “Sem ave”.",
   "not on your checklists": "fora das suas listas",
   "Scene {n}": "Cena {n}",
   "Low confidence or not on your checklists: confirm it or choose another.": "Pouca certeza ou fora das suas listas: confirme ou escolha outra.",

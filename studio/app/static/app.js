@@ -696,8 +696,13 @@ function sceneCard(sc) {
         ${sc.status === "confirmed" ? `<button class="b small" type="button" data-pick-sp="" data-scene="${h(sc.scene)}">${h(t("Undo confirmation"))}</button>` : ""}
       </div>
       <div class="small">${h(t("Edited photo name"))}: ${h(sc.file_name)}</div>`
-    : `<div class="muted small">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>`}
-    ${sc.group_suggested ? "" : `<div class="seg">${groupSelect(sc)}</div>`}
+    : `${sc.confirmed ? `<div class="sugg"><span class="spname">${h(sc.confirmed)}</span></div>` : ""}
+      <div class="muted small">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>
+      <div class="muted small">${h(t("Not a bird? Choose the group (it stays out of eBird):"))}</div>
+      <div class="btns">${(I.view.groups || []).map((g) => `<button class="b small${sc.group === g.id && !sc.group_suggested ? " p" : ""}" type="button" data-pick-sp="" data-group="${h(g.id)}" data-scene="${h(sc.scene)}">${h(g.label)}</button>`).join("")}</div>
+      <div class="seg"><input class="i" data-sp-input="${h(sc.scene)}" placeholder="${h(t("Type the name"))}" aria-label="${h(t("Name"))}">
+        ${sc.status === "confirmed" ? `<button class="b small" type="button" data-pick-sp="" data-scene="${h(sc.scene)}">${h(t("Undo confirmation"))}</button>` : ""}</div>`}
+    ${sc.group_suggested || !sc.birds.length ? "" : `<div class="seg">${groupSelect(sc)}</div>`}
   </div>`;
 }
 
