@@ -182,7 +182,8 @@ project.
     its own (`studio/desktop.py`, pywebview), downloads LightCraft (130 MB) on first launch and the
     detector and BioCLIP models on first use, into the data folder. `--selftest <photo.ARW>` checks
     RAW reading, detector, species model and LightCraft inside the built program. Still to do:
-    signing and notarisation with the Developer ID, a build on GitHub Actions, the download button.
+    a build on GitHub Actions. Version 0.6.0 is signed with the Developer ID, notarised by Apple and
+    published as a GitHub release (`NatviuStudio-mac.dmg`), with a "Download for Mac" button on the page.
   - **Windows:** not started (the file chooser already uses the window's own dialog).
 - Project page and help. The page lives at natviu.org/studio/ (built from `docs/` on each
   Natviu.org deploy, so a push here shows up there within a day; GitHub Pages stays as a mirror).
