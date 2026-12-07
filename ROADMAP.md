@@ -288,6 +288,13 @@ most use for the birder for the least work first. Each item is committed on its 
 9. **Fewer 5★.** On the real park day Studio gives 5★ to 93 photos and the photographer to 52.
    **Done when:** about as many 5★ as the photographer, still at least 40 of the photographer's 52
    among Studio's 5★ or "Only record".
+   **Partly done** (2026-12-07): the "Only record" mark took 13 poor scenes out of the 5★, and a new
+   rule keeps at most 4 five-stars per species and day (the photographer gave no 5★ in 27 of the 75
+   scenes, most of them a species with a 5★ in another scene). Park day: 70 photos at 5★ (93 before)
+   and 77 marked to develop (5★ + only record), with 36 of the photographer's 52 among them (40 of
+   93 before). Every setting tried trades one for the other: 2 per species gives 57 to develop with
+   29 of the 52; a higher "good" score, 58 with 32. The "done when" is not reached: the measures
+   still rank the photos of a scene unlike the photographer. Next: more reviewed days to tune on.
 10. **"About" in the menu.** The licence (GPL-3.0) and the credits of everything Studio uses (models,
    data and programs, with their licences), the Natviu family for birders (the portal, the Auvis
    app and Avistur), a line asking for help and a link to Natviu's support page.

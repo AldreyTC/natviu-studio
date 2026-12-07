@@ -23,6 +23,12 @@ scene_rating:
                                 # marked "only record" (developed anyway), unless the species has a
                                 # 5-star elsewhere that day (rule of 2026-12-07)
     good_scene_max: 5           # one per distinct pose, at most 5 per scene
+    # Then, per species and day, only the best this many 5-stars stay; the others go back to 4
+    # (rule of 2026-12-07: the photographer gave no 5-star in 27 of 75 scenes of a real day, most of
+    # them a species with a 5-star in another scene). 0 = no limit. Measured on that day (225 photos,
+    # 52 five-stars by the photographer): no limit 87 to develop, 37 of the 52 among them; 4 → 77, 36;
+    # 3 → 70, 32; 2 → 57, 29.
+    per_species_day_max: 4
     same_pose: 1                # same pose repeated: only the best of them
   # A "good" photo (4★, can become 5★): quality score (below) at least this. The score is measured
   # against the day's 90th percentile, so 1.0 is a top photo of that day. Measured on 2026-12-06 on a

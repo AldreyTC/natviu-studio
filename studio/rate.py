@@ -6,7 +6,7 @@ bird size, whole bird). Each scene is rated as a whole: every photo 1 to 4, then
 scene with only poor photos keeps its real stars, and its best photo is marked "only record" (it is
 developed so the species is registered; it may be a lifer) unless the species has a 5★ elsewhere that
 day; a scene with good photos gets one 5★ per pose, up to 5 (poses told apart by the BioCLIP vectors
-of the crops).
+of the crops); then each species keeps only its best few 5★ of the day (per_species_day_max).
 No bird: 1★ alone, 2★ in a burst.
 Writes ratings.json and rating.csv in <destination>/_studio/<day>/. Touches no RAW and no .xmp.
 
@@ -147,14 +147,25 @@ def make(sheet: dict, day: str) -> dict:
         for n, r in enumerate(picked):
             stars[r["file"]] = (5, "best_of_scene" if n == 0 else "another_pose")
 
-    # a species with a 5★ elsewhere on the day needs no record
-    has_five = set()
+    # 3. per species and day, only the best 5★ stay (the photographer keeps one or two of a species
+    # seen in many scenes); the others go back to 4★. A scene with no species name counts on its own.
+    species_of = {}
     for (sc, split_name), rs in by_scene.items():
         info = ids.get("scenes", {}).get(sc) or {}
+        top = translate(info["top"][0]["sci"], cc, "en") if info.get("namable") and info.get("top") else ""
         for r in rs:
+            species_of[r["file"]] = split_name or confirmed.get(Path(r["file"]).stem) or top or f"scene {sc}"
+    per_species = int(sr["promote_to_5"].get("per_species_day_max", 0) or 0)
+    if per_species:
+        fives = defaultdict(list)
+        for r in birds:
             if stars[r["file"]][0] == 5:
-                has_five.add(split_name or confirmed.get(Path(r["file"]).stem) or (
-                    translate(info["top"][0]["sci"], cc, "en") if info.get("namable") and info.get("top") else ""))
+                fives[species_of[r["file"]]].append(r)
+        for rs in fives.values():
+            for r in sorted(rs, key=lambda r: -r["score"])[per_species:]:
+                stars[r["file"]] = (4, "species_has_better_5")
+    # a species with a 5★ elsewhere on the day needs no record
+    has_five = {species_of[r["file"]] for r in birds if stars[r["file"]][0] == 5}
     records = {f for f, name in records.items() if not name or name not in has_five}
 
     lines = []
