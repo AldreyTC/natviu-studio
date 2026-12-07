@@ -65,7 +65,7 @@ def make(sheet: dict, day: str) -> dict:
     out = Path(sheet["destination"]) / WORK / day
     rows = list(csv.DictReader(open(out / "triage.csv", encoding="utf-8")))
     ids = read_json(out / "ids.json", {"photos": {}, "scenes": {}})
-    from .species import translate
+    from .species import fold, translate
     cc = ids.get("country", "")
     confirmed = {k: translate(v, cc, "en") for k, v in read_json(out / "species.json", {}).items()}
 
@@ -154,7 +154,8 @@ def make(sheet: dict, day: str) -> dict:
         info = ids.get("scenes", {}).get(sc) or {}
         top = translate(info["top"][0]["sci"], cc, "en") if info.get("namable") and info.get("top") else ""
         for r in rs:
-            species_of[r["file"]] = split_name or confirmed.get(Path(r["file"]).stem) or top or f"scene {sc}"
+            name = split_name or confirmed.get(Path(r["file"]).stem) or top or f"scene {sc}"
+            species_of[r["file"]] = fold(name)      # "Curica" and "curica" typed by hand are one species
     per_species = int(sr["promote_to_5"].get("per_species_day_max", 0) or 0)
     if per_species:
         fives = defaultdict(list)
@@ -166,7 +167,7 @@ def make(sheet: dict, day: str) -> dict:
                 stars[r["file"]] = (4, "species_has_better_5")
     # a species with a 5★ elsewhere on the day needs no record
     has_five = {species_of[r["file"]] for r in birds if stars[r["file"]][0] == 5}
-    records = {f for f, name in records.items() if not name or name not in has_five}
+    records = {f for f, name in records.items() if not name or fold(name) not in has_five}
 
     lines = []
     for r in rows:

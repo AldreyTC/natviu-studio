@@ -1689,6 +1689,7 @@ async function renderBook() {
     return;
   }
   const B = S.book;
+  $("#screen").innerHTML = `<div class="layout"><main class="main"><div class="empty">${h(t("Loading…"))}</div></main></div>`;
   try { B.view = await api("/api/book"); } catch (e) { fail(e); return; }
   if (!B.cover || !B.view.covers.some((c) => c.key === B.cover)) B.cover = B.view.best;
   drawBook();
@@ -1704,18 +1705,22 @@ function drawBook() {
       <div>${h(v.days_with_photos === 1 ? t("1 day with photos · {s} species · {p} photos", { s: v.species, p: v.photos }) : t("{d} days with photos · {s} species · {p} photos", { d: v.days_with_photos, s: v.species, p: v.photos }))}${v.others ? " · " + h(t("other animals or subjects: {n}", { n: v.others })) : ""}</div>
       ${v.missing.length ? `<div class="muted small2">${h(t("Days with no developed 5★ photo yet (they stay out): {days}.", { days: v.missing.map(fmtDay).join(", ") }))} <a href="#develop">${h(t("Develop"))}</a></div>` : ""}
       ${ready ? `
-      <div class="small2" style="display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center"><span>${h(t("Photos per page:"))}</span>
-        <label><input type="radio" name="bk-pp" value="1" ${B.per_page === 1 ? "checked" : ""}> ${h(t("1, the whole page ({n} pages)", { n: v.pages_by[B.size][B.order][1] }))}</label>
-        <label><input type="radio" name="bk-pp" value="2" ${B.per_page === 2 ? "checked" : ""}> ${h(t("2, large ({n} pages)", { n: v.pages_by[B.size][B.order][2] }))}</label>
-        <label><input type="radio" name="bk-pp" value="4" ${B.per_page === 4 ? "checked" : ""}> ${h(t("4, smaller ({n} pages)", { n: v.pages_by[B.size][B.order][4] }))}</label></div>
-      <div class="small2" style="display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center"><span>${h(t("Page size:"))}</span>
-        <label><input type="radio" name="bk-size" value="a4" ${B.size === "a4" ? "checked" : ""}> ${h(t("A4 (21 × 29.7 cm)"))}</label>
-        <label><input type="radio" name="bk-size" value="square" ${B.size === "square" ? "checked" : ""}> ${h(t("Square (21 × 21 cm), like a photo book"))}</label></div>
-      <div class="small2" style="display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center"><span>${h(t("Order of the photos:"))}</span>
-        <label><input type="radio" name="bk-order" value="day" ${B.order === "day" ? "checked" : ""}> ${h(t("By day"))}</label>
-        <label><input type="radio" name="bk-order" value="species" ${B.order === "species" ? "checked" : ""}> ${h(t("By species, A to Z"))}</label></div>
-      <label class="small2" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${h(t("Text on the cover:"))} <input class="i" id="bk-text" maxlength="200" style="flex:1;min-width:220px" placeholder="${h(t("e.g. A family trip to Pará"))}" value="${h(B.text)}"></label>
-      <label class="small2" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${h(t("Cover photo:"))} <select class="i" id="bk-cover" style="width:auto;max-width:100%">${opts}</select></label>
+      <div class="bkopts">
+        <span>${h(t("Photos per page:"))}</span>
+        <div class="bkchoice"><label><input type="radio" name="bk-pp" value="1" ${B.per_page === 1 ? "checked" : ""}> ${h(t("1, the whole page ({n} pages)", { n: v.pages_by[B.size][B.order][1] }))}</label>
+          <label><input type="radio" name="bk-pp" value="2" ${B.per_page === 2 ? "checked" : ""}> ${h(t("2, large ({n} pages)", { n: v.pages_by[B.size][B.order][2] }))}</label>
+          <label><input type="radio" name="bk-pp" value="4" ${B.per_page === 4 ? "checked" : ""}> ${h(t("4, smaller ({n} pages)", { n: v.pages_by[B.size][B.order][4] }))}</label></div>
+        <span>${h(t("Page size:"))}</span>
+        <div class="bkchoice"><label><input type="radio" name="bk-size" value="a4" ${B.size === "a4" ? "checked" : ""}> ${h(t("A4 (21 × 29.7 cm)"))}</label>
+          <label><input type="radio" name="bk-size" value="square" ${B.size === "square" ? "checked" : ""}> ${h(t("Square (21 × 21 cm), like a photo book"))}</label></div>
+        <span>${h(t("Order of the photos:"))}</span>
+        <div class="bkchoice"><label><input type="radio" name="bk-order" value="day" ${B.order === "day" ? "checked" : ""}> ${h(t("By day"))}</label>
+          <label><input type="radio" name="bk-order" value="species" ${B.order === "species" ? "checked" : ""}> ${h(t("By species, A to Z"))}</label></div>
+        <label for="bk-text">${h(t("Text on the cover:"))}</label>
+        <input class="i" id="bk-text" maxlength="200" placeholder="${h(t("e.g. A family trip to Pará"))}" value="${h(B.text)}">
+        <label for="bk-cover">${h(t("Cover photo:"))}</label>
+        <select class="i" id="bk-cover">${opts}</select>
+      </div>
       <div class="btns"><button class="b" type="button" id="bk-preview">${h(t("Show a preview"))}</button>
         <button class="b p" type="button" id="bk-make">${h(v.file ? t("Make the PDF again") : t("Make the PDF"))}</button>
         ${v.file ? `<button class="b" type="button" id="bk-open">${h(t("Open the PDF"))}</button>
@@ -1785,10 +1790,10 @@ function bookCaptions(v, B) {
   const n = v.book_photos.filter((p) => p.caption).length;
   return `<details class="card bkcaps" id="bk-caps" ${B.capsOpen ? "open" : ""}>
       <summary><b>${h(t("Your captions"))}</b> <span class="muted small2" id="bk-caps-n">${h(capsCount(n))}</span></summary>
-      <div class="bkcaplist">${v.book_photos.map((p) => `<div class="bkcap">
+      <div class="bkcaplist">${v.book_photos.map((p, i) => `<div class="bkcap">
         <img loading="lazy" src="/api/thumb/${encodeURIComponent(p.day)}/${encodeURIComponent(p.key)}" alt="">
         <div><div class="small2"><b>${h(p.name || t("Species pending"))}</b> <span class="muted">${h(fmtDay(p.day))} ${h(p.time)} · ${h(p.key)}</span></div>
-        <input class="i" maxlength="160" data-day="${h(p.day)}" data-key="${h(p.key)}" value="${h(p.caption)}" placeholder="${h(t("e.g. The first one we saw, right by the hotel"))}"></div></div>`).join("")}</div>
+        <input class="i" maxlength="160" data-day="${h(p.day)}" data-key="${h(p.key)}" value="${h(p.caption)}" ${i === 0 ? `placeholder="${h(t("e.g. The first one we saw, right by the hotel"))}"` : ""} aria-label="${h(t("Caption"))}"></div></div>`).join("")}</div>
     </details>`;
 }
 

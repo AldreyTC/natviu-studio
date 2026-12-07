@@ -125,6 +125,22 @@ def find(name: str, cc: str) -> str:
     return ""
 
 
+def local_name(name: str, group: str, cc: str, lang: str | None = None) -> str:
+    """A non-bird name in the language asked for: the group's own label ("Reptile" → "Réptil"), or the
+    species of the group's list ("Dusky Owl-Butterfly" → its Portuguese name). Unknown names stay."""
+    f = fold(name or "")
+    if not f or not group:
+        return name
+    v = rules()["groups"].get(group, {})
+    if f in {fold(x) for k, x in v.items() if k != "auvis"} | {fold(group)}:
+        return label(group, lang)
+    s = species(cc, group, lang, download=False)
+    for e in (s or {}).get("list", []):
+        if f in (fold(e["sci"]), fold(e["en"]), fold(e["name"])):
+            return display(e, lang)
+    return name
+
+
 def score(img: np.ndarray, bird_logits: np.ndarray, cc: str) -> list:
     """For each crop (img: crops × 512, unit vectors; bird_logits: crops × bird species, scale 100):
     the share of each group and the group's species logits. Returns per crop

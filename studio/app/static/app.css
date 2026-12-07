@@ -223,6 +223,14 @@ select.i.grp { width: auto; max-width: 100%; }
 .bkpages { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; margin-top: 10px; }
 .bkpage { margin: 0; cursor: zoom-in; }
 .bkcaps summary { cursor: pointer; }
+.bkcaps:not([open]) { gap: 0; }
+/* Book options: the question on the left, the choices on the right (one column on a narrow screen) */
+.bkopts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px 18px; align-items: center; font-size: 15px; }
+.bkopts > span, .bkopts > label { color: var(--muted); }
+.bkchoice { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.bkchoice label { white-space: nowrap; }
+.bkopts select.i { width: auto; max-width: 100%; justify-self: start; }
+@media (max-width: 700px) { .bkopts { grid-template-columns: 1fr; gap: 4px; } .bkopts > span, .bkopts > label { margin-top: 8px; } }
 .bkcaplist { display: grid; gap: 10px; margin-top: 12px; max-height: 520px; overflow: auto; }
 .bkcap { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; }
 .bkcap img { width: 84px; height: 56px; object-fit: cover; border-radius: 3px; background: var(--line); }

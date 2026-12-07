@@ -127,7 +127,7 @@ def collect(sheet: dict) -> dict:
             r = tri.get(k, {})
             name, group = names.get(k, ""), groups.get(k, "")
             e = entry(name, cc) if name and not group else None
-            shown = translate(name, cc, lang) if e else name
+            shown = translate(name, cc, lang) if e else (G.local_name(name, group, cc, lang) if group else name)
             place = r.get("place", "")
             score = next((v.get("score") or 0 for f, v in auto.items() if Path(f).stem == k), 0)
             photos.append(dict(key=k, file=str(jpg), name=shown, sci=e["sci"] if e else "", group=group,
@@ -363,16 +363,31 @@ def _section_pages(sec: dict, per_page: int, H: int):
             top += head_h
         chunk = photos[start:start + per_page]
         area_h = H - M - top - 40
+        if per_page > 1:
+            # the same photo size on every page of the book: the room left on a page with a heading;
+            # on the other pages the photos are centred in the extra room
+            first = H - M - (M + head_h) - 40
+            top += (area_h - first) // 2
+            area_h = first
         if per_page == 1:
             cells = [(M, top, W - 2 * M, area_h)]
         elif per_page == 2 and H > W:
             cells = [(M, top + i * area_h // 2, W - 2 * M, area_h // 2) for i in range(2)]
+            if len(chunk) == 1:                 # the last photo alone: in the middle of the page
+                cells = [(M, top + area_h // 4, W - 2 * M, area_h // 2)]
         elif per_page == 2:
             cw = (W - 2 * M - 60) // 2
             cells = [(M + i * (cw + 60), top, cw, area_h) for i in range(2)]
+            if len(chunk) == 1:
+                cells = [(M + (W - 2 * M - cw) // 2, top, cw, area_h)]
         else:
             cw, ch = (W - 2 * M - 60) // 2, area_h // 2
             cells = [(M + (i % 2) * (cw + 60), top + (i // 2) * ch, cw, ch) for i in range(4)]
+            mid = M + (W - 2 * M - cw) // 2
+            if len(chunk) == 1:
+                cells = [(mid, top + ch // 2, cw, ch)]
+            elif len(chunk) == 3:               # the third one centred under the first two
+                cells[2] = (mid, top + ch, cw, ch)
         big = per_page <= 2
         cap_h = CAPTION_H[big] + (OWN_CAPTION_H[big] if any(p["caption"] for p in chunk) else 0)
         for p, (x, y, cw, ch) in zip(chunk, cells):
@@ -420,7 +435,9 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
     if not days:
         raise RuntimeError(_("No developed 5★ photo yet. Develop and export some photos first."))
     all_photos = [p for d in days for p in d["photos"]]
-    title = sheet.get("title") or trip_title(sheet, lang)
+    title = sheet.get("title") or ""
+    if not title or title == sheet.get("expedition"):      # the folder code is the default title
+        title = trip_title(sheet, lang)
     order = order if order in ORDERS else "day"
     cover_text = " ".join((cover_text or "").split())[:200]
     total = _page_count(c, per_page, order, size)
@@ -521,8 +538,9 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
             else:
                 fn = font("serif", 30)
                 dr.text((M, y), _fit(dr, v[0], fn, 900), font=fn, fill=INK)
-                fr = font("sans", 26)
-                dr.text((W - M - _text_w(dr, v[1], fr), y + 4), v[1], font=fr, fill=SOFT)
+                if v[1] != v[0]:                # "Réptil", not "Réptil · Réptil"
+                    fr = font("sans", 26)
+                    dr.text((W - M - _text_w(dr, v[1], fr), y + 4), v[1], font=fr, fill=SOFT)
                 y += 52
         _footer(dr, pages + 1, title, H)
         add(page)
