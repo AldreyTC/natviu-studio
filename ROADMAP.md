@@ -13,7 +13,7 @@ project.
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
-| 7 | Improvements and the expedition book | **In progress**: 4 of 7 items and the book's first version (2026-12-07) |
+| 7 | Improvements and the expedition book | **In progress**: 5 of 7 items and the book's first version (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -101,7 +101,7 @@ project.
   exported twice with the same settings.
 - Preview after moving a slider: about 2.8 s on a Mac (1.4 s for LightCraft, plus a short wait so
   that it does not render on every step of the slider).
-- Still open: a hand-drawn crop; more controls (contrast, colour) (→ phase 7); Windows.
+- Still open: Windows. Hand-drawn crop, contrast and colour: done in phase 7.
 
 ## Phase 3b · Review from a tablet or phone
 
@@ -235,6 +235,16 @@ most use for the birder for the least work first. Each item is committed on its 
    sliders, saved in `develop.json` like the others.
    **Done when:** a photo cropped and coloured by hand comes out the same when exported again, and
    "Reset" brings back the automatic crop and light.
+   **Done** (2026-12-07): new sliders Contrast, and under "Colour" Temperature, Tint, Vibrance and
+   Saturation (LightCraft's `light.contrast`, `wb.temp`, `wb.tint`, `color.vibrance`,
+   `color.saturation`). Temperature and tint are a change from the camera's own white balance,
+   read once per photo ("6126 K (camera 4626, yours +1500)"). "Draw the crop" shows the whole frame
+   with the current crop: drag to draw, drag inside to move, drag a corner to resize; "Keep the
+   camera's shape" is on by default. The crop is kept in `develop.json` (`user_crop`); copying
+   settings to the burst copies light and colour, not the crop. Checked in the browser with a Sony
+   RAW and LightCraft 0.22: warmer and more saturated preview, a crop drawn around a duck, two full
+   exports pixel-identical (3486 × 2617, 56% of the 6224 × 4672 frame, the camera's 4:3), and
+   "Reset" back to the automatic light, colour and crop.
 6. **Windows firewall for the tablet.** Windows asks before letting the phone reach port 8766, and
    a "Cancel" there blocks the tablet with no message. Studio tells the user what to do, and the
    installer adds the rule for private networks only.

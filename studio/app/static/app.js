@@ -945,7 +945,10 @@ window.addEventListener("hashchange", closeSceneView);
 
 // ---------- Develop ----------
 
-const CTRL = () => ({ "light.exposure": t("Exposure"), "light.highlights": t("Highlights"), "light.shadows": t("Shadows"), "light.whites": t("Whites") });
+const CTRL = () => ({ "light.exposure": t("Exposure"), "light.contrast": t("Contrast"), "light.highlights": t("Highlights"), "light.shadows": t("Shadows"), "light.whites": t("Whites") });
+const COLOR = () => ({ "wb.temp": t("Temperature"), "wb.tint": t("Tint"), "color.vibrance": t("Vibrance"), "color.saturation": t("Saturation") });
+const RNG = { "light.exposure": [-2, 2, 0.05], "light.contrast": [-100, 100, 5], "light.highlights": [-100, 100, 5], "light.shadows": [-100, 100, 5],
+  "light.whites": [-100, 100, 5], "wb.temp": [-3000, 3000, 100], "wb.tint": [-60, 60, 2], "color.vibrance": [-100, 100, 5], "color.saturation": [-100, 100, 5] };
 
 async function renderDevelop() {
   if (!S.sheet) {
@@ -1032,16 +1035,36 @@ function drawControls() {
   if (!el || !p) return;
   const pv = D.pv || {};
   const auto = pv.auto || {}, adj = p.adjust || {};
-  const rng = { "light.exposure": [-2, 2, 0.05], "light.highlights": [-100, 100, 5], "light.shadows": [-100, 100, 5], "light.whites": [-100, 100, 5] };
+  const wb = pv.wb || {};
+  const slider = ([k, label]) => {
+    const [lo, hi, st] = RNG[k];
+    const d = +(adj[k] || 0);
+    const fin = pv.final && k in pv.final ? pv.final[k] : null;
+    const sign = (d > 0 ? "+" : "") + d;
+    const note = k.startsWith("wb.") ? (k in wb ? t("{v} (camera {a}, yours {d})", { v: fin ?? wb[k], a: wb[k], d: sign }) + (k === "wb.temp" ? " K" : "") : "")
+      : fin === null ? "" : t("{v} (auto {a}, yours {d})", { v: fin, a: auto[k] ?? 0, d: sign });
+    return `<label class="f slider">${h(label)} <span class="muted">${h(note)}</span>
+      <input type="range" min="${lo}" max="${hi}" step="${st}" value="${d}" data-ctl="${k}" ${p.respect ? "disabled" : ""}></label>`;
+  };
+  if (D.cropping) {
+    el.innerHTML = `<div class="r">${h(t("Crop"))}</div>
+      <div class="muted small">${h(t("Drag on the photo to draw the crop, inside it to move it, or a corner to resize it."))}</div>
+      <label class="row"><span><input type="checkbox" id="crop-lock" ${D.cropLock ? "checked" : ""}> ${h(t("Keep the camera's shape"))}</span></label>
+      <div class="btns"><button class="b p small" type="button" id="crop-ok">${h(t("Apply the crop"))}</button>
+        <button class="b small" type="button" id="crop-cancel">${h(t("Cancel"))}</button></div>
+      <div class="btns"><button class="b small" type="button" id="crop-auto">${h(t("Back to the automatic crop"))}</button></div>`;
+    bindCrop();
+    return;
+  }
   el.innerHTML = `<div class="btns"><button class="b small${D.before ? " p" : ""}" type="button" id="dev-ba">${h(D.before ? t("Before (camera)") : t("After"))}</button></div>
     ${p.respect ? `<div class="muted small">${h(t("This photo has your own .xmp: Studio keeps your light and crop."))}</div>` : ""}
-    ${Object.entries(CTRL()).map(([k, label]) => {
-      const [lo, hi, st] = rng[k];
-      const d = +(adj[k] || 0);
-      const fin = pv.final && k in pv.final ? pv.final[k] : null;
-      return `<label class="f slider">${h(label)} <span class="muted">${fin === null ? "" : h(t("{v} (auto {a}, yours {d})", { v: fin, a: auto[k] ?? 0, d: (d > 0 ? "+" : "") + d }))}</span>
-        <input type="range" min="${lo}" max="${hi}" step="${st}" value="${d}" data-ctl="${k}" ${p.respect ? "disabled" : ""}></label>`;
-    }).join("")}
+    <div class="r">${h(t("Light"))}</div>
+    ${Object.entries(CTRL()).map(slider).join("")}
+    <div class="r">${h(t("Colour"))}</div>
+    ${Object.entries(COLOR()).map(slider).join("")}
+    <div class="r">${h(t("Crop"))}</div>
+    <div class="small">${h(p.no_crop ? t("Whole frame.") : pv.user_crop ? t("Your crop.") : t("Automatic crop (the bird is never cut)."))}</div>
+    <div class="btns"><button class="b small" type="button" id="dev-crop" ${p.respect ? "disabled" : ""}>${h(t("Draw the crop"))}</button></div>
     <label class="row"><span><input type="checkbox" id="dev-nocrop" ${p.no_crop ? "checked" : ""} ${p.respect ? "disabled" : ""}> ${h(t("No crop (whole frame)"))}</span></label>
     <div class="btns">
       <button class="b small" type="button" id="dev-reset">${h(t("Reset"))}</button>
@@ -1067,8 +1090,9 @@ async function renderPhoto(change) {
     if (n !== D.busy || devPhoto() !== p) return;        // an older request: a newer one is coming
     if (!$("#dev-img")) return;                          // the user moved to another tab meanwhile
     D.pv = r; p.prepared = true; p.adjust = r.adjust; p.no_crop = r.no_crop; p.respect = r.respect;
+    p.crop = r.crop; p.user_crop = r.user_crop;
     D.after = r.url;
-    if (!D.before) $("#dev-img").src = r.url;
+    if (!D.before && !D.cropping) $("#dev-img").src = r.url;
     if (st) st.hidden = true;
     drawControls();
   } catch (e) { if (st) st.hidden = true; fail(e); }
@@ -1085,7 +1109,7 @@ function changeAdjust() {
 
 function toggleBefore() {
   const D = S.dev, p = devPhoto();
-  if (!p) return;
+  if (!p || D.cropping) return;
   D.before = !D.before;
   $("#dev-img").src = D.before || !D.after ? `/api/thumb/${D.day}/${encodeURIComponent(p.key)}?size=l` : D.after;
   const b = $("#dev-ba");
@@ -1097,7 +1121,8 @@ function bindControls() {
   document.querySelectorAll("[data-ctl]").forEach((el) => (el.oninput = changeAdjust));
   $("#dev-ba").onclick = toggleBefore;
   $("#dev-nocrop").onchange = (e) => renderPhoto({ no_crop: e.target.checked });
-  $("#dev-reset").onclick = () => renderPhoto({ adjust: {}, no_crop: false });
+  $("#dev-reset").onclick = () => renderPhoto({ adjust: {}, no_crop: false, crop: null });
+  $("#dev-crop").onclick = startCrop;
   $("#dev-copy").onclick = () => { D.clip = { adjust: { ...(p.adjust || {}) }, no_crop: !!p.no_crop }; toast(t("Settings copied.")); drawControls(); };
   $("#dev-paste").onclick = () => D.clip && renderPhoto({ adjust: D.clip.adjust, no_crop: D.clip.no_crop });
   $("#dev-burst").onclick = async () => {
@@ -1109,8 +1134,125 @@ function bindControls() {
   };
 }
 
+window.addEventListener("resize", () => drawCropBox());
+
+// ---------- crop drawn by hand: on the whole frame (the camera's preview), in fractions of it ----------
+
+function startCrop() {
+  const D = S.dev, p = devPhoto(), pv = D.pv || {};
+  if (!p) return;
+  D.cropping = true;
+  if (D.cropLock === undefined) D.cropLock = true;
+  D.box = (pv.user_crop || pv.crop || p.user_crop || p.crop || [0, 0, 1, 1]).slice();
+  const img = $("#dev-img");
+  img.onload = () => drawCropBox();
+  img.src = `/api/thumb/${D.day}/${encodeURIComponent(p.key)}?size=l`;
+  drawControls();
+  if (img.complete) drawCropBox();
+}
+
+function stopCrop() {
+  const D = S.dev;
+  D.cropping = false;
+  const layer = $("#crop-layer");
+  if (layer) {
+    const host = layer.parentElement;
+    host.onpointerdown = host.onpointermove = host.onpointerup = null;
+    host.classList.remove("cropping");
+    layer.remove();
+  }
+  const img = $("#dev-img");
+  if (img) { img.onload = null; if (D.after && !D.before) img.src = D.after; }
+}
+
+/** Where the picture really is inside the <img> box (object-fit: contain), relative to .devpic. */
+function picRect() {
+  const img = $("#dev-img"), host = img.parentElement.getBoundingClientRect(), r = img.getBoundingClientRect();
+  const s = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+  const w = img.naturalWidth * s, hh = img.naturalHeight * s;
+  return { x: r.left - host.left + (r.width - w) / 2, y: r.top - host.top + (r.height - hh) / 2, w, h: hh };
+}
+
+function drawCropBox() {
+  const D = S.dev, img = $("#dev-img");
+  if (!D.cropping || !img || !img.naturalWidth) return;
+  let layer = $("#crop-layer");
+  if (!layer) {
+    layer = document.createElement("div");
+    layer.id = "crop-layer";
+    layer.className = "croplayer";
+    layer.innerHTML = `<div class="cropbox"><i></i><i></i><i></i><i></i></div>`;
+    img.parentElement.appendChild(layer);
+    img.parentElement.classList.add("cropping");
+    bindCropDrag(img.parentElement, layer);
+  }
+  const R = picRect(), [l, tp, r, b] = D.box;
+  Object.assign(layer.style, { left: `${R.x}px`, top: `${R.y}px`, width: `${R.w}px`, height: `${R.h}px` });
+  Object.assign(layer.firstChild.style, { left: `${l * 100}%`, top: `${tp * 100}%`, width: `${(r - l) * 100}%`, height: `${(b - tp) * 100}%` });
+}
+
+/** Listens on the whole photo panel, so a corner on the frame's edge is easy to grab. */
+function bindCropDrag(host, layer) {
+  const D = S.dev;
+  let start = null;
+  const at = (e) => {
+    const r = layer.getBoundingClientRect();
+    return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+  };
+  host.onpointerdown = (e) => {
+    e.preventDefault();
+    host.setPointerCapture(e.pointerId);
+    const [x, y] = at(e), [l, tp, r, b] = D.box;
+    const near = 0.04, corner = [[l, tp, r, b], [r, tp, l, b], [l, b, r, tp], [r, b, l, tp]]
+      .find(([cx, cy]) => Math.abs(x - cx) < near && Math.abs(y - cy) < near);
+    if (corner) start = { x: corner[2], y: corner[3], box: D.box.slice(), move: false };   // resize from the opposite corner
+    else start = { x, y, box: D.box.slice(), move: x > l && x < r && y > tp && y < b };
+  };
+  host.onpointermove = (e) => {
+    if (!start) return;
+    const [x, y] = at(e);
+    if (start.move) {                                  // move the box, inside the frame
+      const [l, tp, r, b] = start.box, w = r - l, hh = b - tp;
+      const nl = Math.min(1 - w, Math.max(0, l + x - start.x)), nt = Math.min(1 - hh, Math.max(0, tp + y - start.y));
+      D.box = [nl, nt, nl + w, nt + hh];
+    } else {                                           // draw a new box from the first point
+      let w = Math.abs(x - start.x), hh = Math.abs(y - start.y);
+      if (D.cropLock) {                                // same share of width and height = the camera's shape
+        const side = Math.max(w, hh);
+        const room = Math.min(x >= start.x ? 1 - start.x : start.x, y >= start.y ? 1 - start.y : start.y);
+        w = hh = Math.min(side, room);
+      }
+      const l = x >= start.x ? start.x : start.x - w, tp = y >= start.y ? start.y : start.y - hh;
+      D.box = [l, tp, l + w, tp + hh];
+    }
+    drawCropBox();
+  };
+  host.onpointerup = () => { start = null; };
+}
+
+function bindCrop() {
+  const D = S.dev;
+  $("#crop-lock").onchange = (e) => {
+    D.cropLock = e.target.checked;
+    if (D.cropLock) {                                  // make the current box the camera's shape, around its centre
+      const [l, tp, r, b] = D.box, side = Math.min(r - l, b - tp), cx = (l + r) / 2, cy = (tp + b) / 2;
+      D.box = [cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2];
+      drawCropBox();
+    }
+  };
+  $("#crop-cancel").onclick = () => { stopCrop(); drawControls(); };
+  $("#crop-auto").onclick = () => { stopCrop(); renderPhoto({ crop: null }); };
+  $("#crop-ok").onclick = () => {
+    const [l, tp, r, b] = D.box;
+    if (r - l < 0.05 || b - tp < 0.05) { toast(t("The crop is too small."), true); return; }
+    stopCrop();
+    renderPhoto({ crop: D.box.map((v) => Math.round(v * 10000) / 10000) });
+  };
+}
+
 function devSelect(i) {
   const D = S.dev;
+  D.cropping = false;
   if (!D.view || !D.view.photos.length) return;
   D.sel = Math.min(Math.max(i, 0), D.view.photos.length - 1);
   D.pv = null; D.after = null; D.before = false;

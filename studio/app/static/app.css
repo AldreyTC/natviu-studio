@@ -151,6 +151,13 @@ kbd { border: 1px solid var(--edge); border-radius: 3px; padding: 0 5px; font: 1
 .devwrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: start; }
 .devpic { position: relative; flex: 999 1 520px; min-width: 0; background: var(--bar); padding: 8px; border-radius: 3px; }
 .devpic img { width: 100%; max-height: 72vh; object-fit: contain; display: block; }
+.croplayer { position: absolute; cursor: crosshair; touch-action: none; }
+.cropbox { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); cursor: move; pointer-events: none; }
+.cropbox i { position: absolute; width: 14px; height: 14px; background: #fff; }
+.cropbox i:nth-child(1) { left: -7px; top: -7px; } .cropbox i:nth-child(2) { right: -7px; top: -7px; }
+.cropbox i:nth-child(3) { left: -7px; bottom: -7px; } .cropbox i:nth-child(4) { right: -7px; bottom: -7px; }
+.devpic { overflow: hidden; }
+.devpic.cropping { user-select: none; -webkit-user-select: none; cursor: crosshair; touch-action: none; }
 .devstate { position: absolute; left: 16px; bottom: 16px; background: var(--pick); border: 1px solid var(--accent); padding: 6px 10px; border-radius: 3px; font-size: 14px; }
 .devctl { flex: 1 1 280px; display: flex; flex-direction: column; gap: 10px; }
 .slider input[type=range] { width: 100%; accent-color: var(--accent); min-height: 32px; }

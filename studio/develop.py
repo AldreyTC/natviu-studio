@@ -4,7 +4,10 @@ from __future__ import annotations
 Per photo, in <destination>/_studio/<day>/develop.json:
   {key: {"kind": "bird" | "landscape" | "other", "boxes": [[x1, y1, x2, y2], …] (as seen, the main bird
    first), "crop": [left, top, right, bottom] | null, "angle": degrees, "auto": {control: value} (light
-   measured on the bird), "adjust": {control: delta} (the user's sliders), "no_crop": bool}}
+   measured on the bird), "adjust": {control: delta} (the user's sliders), "no_crop": bool,
+   "user_crop": [left, top, right, bottom] (drawn by hand, replaces "crop"),
+   "wb": {"wb.temp": K, "wb.tint": n} (the camera's white balance, read once: temperature and tint
+   are set as a change from it)}}
 The automatic part is measured once and kept, so a photo adjusted by hand comes out the same when it
 is exported again. LightCraft always works on a COPY of the RAW; the original RAW and the user's .xmp
 are never changed. If the user has an .xmp of their own, its crop and light are respected.
@@ -31,7 +34,11 @@ from .inventory import xmp_info
 from .paths import DATA, RULES, WORK
 
 CONTROLS = {"light.exposure": (-2.0, 3.0), "light.highlights": (-100, 100), "light.shadows": (-100, 100),
-            "light.whites": (-100, 100)}
+            "light.whites": (-100, 100), "light.contrast": (-100, 100), "color.vibrance": (-100, 100),
+            "color.saturation": (-100, 100)}
+# White balance: the user's change from the camera's own value (LightCraft takes absolute values).
+WB = {"wb.temp": (-3000, 3000), "wb.tint": (-60, 60)}
+WB_LIMITS = {"wb.temp": (2000, 50000), "wb.tint": (-150, 150)}
 _LOCK = threading.Lock()          # one LightCraft at a time
 
 XMP_CROP = """<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Natviu Studio">
@@ -155,6 +162,34 @@ def _run(cli, env, w: Path, raw: Path, xmp_text: str, sets: dict, target: Path, 
         raise RuntimeError(f"{raw.name}: {r.stdout[-300:]} {r.stderr[-300:]}")
 
 
+def as_shot(raw: Path, w: Path | None = None) -> dict:
+    """The camera's white balance as LightCraft reads it ({"wb.temp": 4626, "wb.tint": 51})."""
+    cli, env = engine()
+    if not cli:
+        return {}
+
+    def read(w: Path) -> dict:
+        copy = w / raw.name
+        if not copy.exists():
+            shutil.copy2(raw, copy)
+        hide = {"creationflags": 0x08000000} if os.name == "nt" else {}
+        r = subprocess.run([cli, "run", "--library", str(w / "libwb"), "--import", str(copy), "develop.controls"],
+                           capture_output=True, text=True, env=env, timeout=300, **hide)
+        for line in r.stdout.splitlines():
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if d.get("command") == "develop.controls" and d.get("ok"):
+                return {c["id"]: c["value"] for c in d["result"] if c["id"] in WB}
+        return {}
+
+    if w:
+        return read(w)
+    with tempfile.TemporaryDirectory() as t:
+        return read(Path(t))
+
+
 def crop_xmp(crop) -> str:
     if not crop:
         return XMP_CROP.format(crop='crs:HasCrop="False"')
@@ -169,6 +204,9 @@ def prepare(sheet: dict, day: str, key: str, raw: Path) -> dict:
     data = load(sheet, day)
     info = data.get(key, {})
     if "auto" in info and "crop" in info:
+        if not info.get("wb") and any(k in WB for k in info.get("adjust", {})):
+            info["wb"] = as_shot(raw)          # settings pasted on a photo prepared before white balance
+            save(sheet, day, data)
         return info
     cli, env = engine()
     if not cli:
@@ -190,6 +228,7 @@ def prepare(sheet: dict, day: str, key: str, raw: Path) -> dict:
                 if not adjust_light(auto, *measure(test, info["kind"], info["boxes"], info["crop"]),
                                     info["kind"], ed["light"]):
                     break
+            info["wb"] = as_shot(raw, w)
         auto.pop("ceiling", None)
         info["auto"], info["respect"] = auto, False
     info.setdefault("adjust", {})
@@ -205,13 +244,23 @@ def final_values(info: dict) -> dict:
         if k in info.get("auto", {}) or k in info.get("adjust", {}):
             v = float(info.get("auto", {}).get(k, 0)) + float(info.get("adjust", {}).get(k, 0))
             out[k] = round(float(np.clip(v, lo, hi)), 2)
+    for k, (lo, hi) in WB_LIMITS.items():
+        if info.get("adjust", {}).get(k) and k in info.get("wb", {}) and not info.get("respect"):
+            out[k] = round(float(np.clip(float(info["wb"][k]) + float(info["adjust"][k]), lo, hi)))
     return out
+
+
+def crop_of(info: dict):
+    """The crop that goes out: none, the user's own, or the automatic one."""
+    if info.get("no_crop"):
+        return None
+    return info.get("user_crop") or info.get("crop")
 
 
 def xmp_for(raw: Path, info: dict) -> str:
     if info.get("respect"):
         return user_xmp(raw)
-    return crop_xmp(None if info.get("no_crop") else info.get("crop"))
+    return crop_xmp(crop_of(info))
 
 
 def render_preview(sheet: dict, day: str, key: str, raw: Path) -> Path:
@@ -220,7 +269,7 @@ def render_preview(sheet: dict, day: str, key: str, raw: Path) -> Path:
     sets = {} if info.get("respect") else final_values(info)
     if info.get("respect"):
         sets = {k: v for k, v in final_values(dict(info, auto={k: 0 for k in CONTROLS})).items() if v}
-    h = hashlib.sha1(json.dumps([sets, info.get("no_crop"), info.get("crop")], sort_keys=True).encode()).hexdigest()[:10]
+    h = hashlib.sha1(json.dumps([sets, crop_of(info)], sort_keys=True).encode()).hexdigest()[:10]
     out = work_dir(sheet, day) / "develop" / f"{key}_{h}.jpg"
     if out.exists():
         return out
@@ -235,7 +284,12 @@ def render_preview(sheet: dict, day: str, key: str, raw: Path) -> Path:
     return out
 
 
-def set_adjust(sheet: dict, day: str, key: str, adjust: dict | None = None, no_crop: bool | None = None) -> dict:
+_NO_CROP = object()
+
+
+def set_adjust(sheet: dict, day: str, key: str, adjust: dict | None = None, no_crop: bool | None = None,
+               crop=_NO_CROP, raw: Path | None = None) -> dict:
+    """The user's sliders, "no crop", and the crop drawn by hand (None = back to the automatic one)."""
     data = load(sheet, day)
     info = data.setdefault(key, {})
     if adjust is not None:
@@ -244,9 +298,22 @@ def set_adjust(sheet: dict, day: str, key: str, adjust: dict | None = None, no_c
             if k in CONTROLS and v not in (None, 0, 0.0):
                 lo, hi = CONTROLS[k]
                 clean[k] = round(float(np.clip(float(v), lo - hi, hi - lo)), 2)
+            elif k in WB and v not in (None, 0, 0.0):
+                clean[k] = round(float(np.clip(float(v), *WB[k])))
         info["adjust"] = clean
+        if any(k in WB for k in clean) and not info.get("wb") and raw:
+            info["wb"] = as_shot(raw)            # photos prepared before white balance was offered
     if no_crop is not None:
         info["no_crop"] = bool(no_crop)
+    if crop is not _NO_CROP:
+        if crop is None:
+            info.pop("user_crop", None)
+        else:
+            l, t, r, b = [float(np.clip(float(v), 0, 1)) for v in crop]
+            if r - l < 0.05 or b - t < 0.05:
+                raise ValueError("crop too small")
+            info["user_crop"] = [round(l, 4), round(t, 4), round(r, 4), round(b, 4)]
+            info["no_crop"] = False
     save(sheet, day, data)
     return info
 

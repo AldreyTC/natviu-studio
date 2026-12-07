@@ -816,10 +816,11 @@ def develop_view(day: str, min_stars: int = 5):
         photos.append(dict(key=k, scene=tri.get(k, {}).get("scene", ""), file_name=dv.file_name(sheet, day, k),
                            adjust=info.get("adjust", {}), no_crop=bool(info.get("no_crop")),
                            respect=bool(info.get("respect")), prepared="auto" in info,
+                           crop=info.get("crop"), user_crop=info.get("user_crop"),
                            exported=info.get("exported", {})))
     _ed, ex = dv.rules()
     return dict(day=day, engine=cli, ran=(Path(sheet["destination"]) / WORK / day / "ratings.json").exists(),
-                photos=photos, controls={k: list(v) for k, v in dv.CONTROLS.items()},
+                photos=photos, controls={k: list(v) for k, v in {**dv.CONTROLS, **dv.WB}.items()},
                 custom=ex["targets"]["custom"])
 
 
@@ -829,8 +830,14 @@ def develop_preview(day: str, key: str, body: dict = Body(...)):
     from .. import develop as dv
     sheet = need_sheet()
     raw = _dev_raw(sheet, day, key)
-    if "adjust" in body or "no_crop" in body:
-        dv.set_adjust(sheet, day, key, body.get("adjust"), body.get("no_crop"))
+    if "adjust" in body or "no_crop" in body or "crop" in body:
+        crop = body["crop"] if "crop" in body else dv._NO_CROP
+        if crop is not None and crop is not dv._NO_CROP and (not isinstance(crop, list) or len(crop) != 4):
+            raise HTTPException(400)
+        try:
+            dv.set_adjust(sheet, day, key, body.get("adjust"), body.get("no_crop"), crop, raw)
+        except (TypeError, ValueError):
+            raise HTTPException(400, _("The crop is too small."))
     try:
         out = dv.render_preview(sheet, day, key, raw)
     except RuntimeError as e:
@@ -838,7 +845,7 @@ def develop_preview(day: str, key: str, body: dict = Body(...)):
     info = dv.load(sheet, day).get(key, {})
     return dict(url=f"/api/develop/{day}/{key}/image/{out.stem.split('_')[-1]}", auto=info.get("auto", {}),
                 adjust=info.get("adjust", {}), final=dv.final_values(info), no_crop=bool(info.get("no_crop")),
-                respect=bool(info.get("respect")))
+                respect=bool(info.get("respect")), crop=info.get("crop"), user_crop=info.get("user_crop"), wb=info.get("wb", {}))
 
 
 @app.get("/api/develop/{day}/{key}/image/{h}")
