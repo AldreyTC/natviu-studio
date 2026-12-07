@@ -12,7 +12,7 @@ project.
 | 3b | Review from a tablet or phone | **Built, in test** (2026-12-05) |
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
-| 6 | Installers and launch | Planned |
+| 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
