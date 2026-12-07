@@ -135,14 +135,25 @@ def summary(sheet: dict) -> dict:
                 pages={pp: _page_count(c, pp) for pp in (2, 4)}, file=str(out_file(sheet)) if out_file(sheet).exists() else "",
                 covers=[dict(key=p["key"], name=p["name"] or p["group_label"], day=d["day"])
                         for d in c["days"] for p in sorted(d["photos"], key=lambda p: -p["score"])],
-                best=max((p for d in c["days"] for p in d["photos"]), key=lambda p: p["score"], default={}).get("key", ""))
+                best=(default_cover([p for d in c["days"] for p in d["photos"]]) or {}).get("key", ""))
+
+
+def default_cover(photos: list):
+    """The cover photo when the user picks none: the best-scored bird (another animal only if there
+    is no bird)."""
+    birds = [p for p in photos if not p["group"]]
+    return max(birds or photos, key=lambda p: p["score"], default=None)
 
 
 def _page_count(c: dict, per_page: int) -> int:
     from math import ceil
     body = sum(max(1, ceil(len(d["photos"]) / per_page)) for d in c["days"] if d["photos"])
-    rows = len({p["sci"] or p["name"] for d in c["days"] for p in d["photos"] if p["name"]})
-    return 1 + body + max(1, ceil(rows / ROWS_PER_PAGE))
+    # the same lines as the species list in build(): a heading, the birds, then the other animals
+    photos = [p for d in c["days"] for p in d["photos"]]
+    birds = {p["sci"] or p["name"] for p in photos if p["name"] and not p["group"]}
+    others = {(p["name"] or p["group_label"], p["group_label"]) for p in photos if p["group"]}
+    lines = [("h", None)] + [("b", None)] * len(birds) + ([("gap", None), ("h", None)] + [("o", None)] * len(others) if others else [])
+    return 1 + body + len(_list_pages(lines))
 
 
 def out_file(sheet: dict) -> Path:
@@ -284,7 +295,24 @@ def _day_pages(day: dict, per_page: int, lang: str, n_day: int):
         yield page, chunk
 
 
-ROWS_PER_PAGE = 34
+LINE_H = {"h": 90, "gap": 40, "b": 52, "o": 52}       # height of each line of the species list
+
+
+def _list_pages(lines: list) -> list:
+    """The species list cut into pages by the height of its lines (the footer stays clear)."""
+    pages, page, y = [], [], M
+    for line in lines:
+        step = LINE_H[line[0]]
+        if page and y + step > H - M:
+            pages.append(page)
+            page, y = [], M
+        if not page and line[0] == "gap":
+            continue                                # no blank line at the top of a page
+        page.append(line)
+        y += step
+    if page:
+        pages.append(page)
+    return pages
 
 
 def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, preview: bool = False) -> dict:
@@ -300,7 +328,7 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
     if not days:
         raise RuntimeError(_("No developed 5★ photo yet. Develop and export some photos first."))
     all_photos = [p for d in days for p in d["photos"]]
-    title = sheet.get("title") or pretty(sheet.get("expedition", ""))
+    title = (sheet.get("title") or pretty(sheet.get("expedition", ""))).replace("_", " ")
     total = 1 + sum(-(-len(d["photos"]) // per_page) for d in days) + 1
     f = out_file(sheet)
     dest = Path(sheet["destination"])
@@ -334,7 +362,7 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
                 birds.setdefault(p["sci"] or p["name"], dict(name=p["name"], sci=p["sci"], day=d["day"], page=None))
     page = Image.new("RGB", (W, H), "white")
     dr = ImageDraw.Draw(page)
-    best = next((p for p in all_photos if p["key"] == cover), None) or max(all_photos, key=lambda p: p["score"])
+    best = next((p for p in all_photos if p["key"] == cover), None) or default_cover(all_photos)
     img = _photo(best["file"], W - 2 * M, int(H * 0.55))
     page.paste(img, ((W - img.width) // 2, M + 40))
     y = M + 40 + img.height + 90
@@ -345,7 +373,8 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
     first, last = days[0]["day"], days[-1]["day"]
     dr.text((M, y + 20), long_date(first, lang) + ("" if first == last else " – " + long_date(last, lang)),
             font=font("serif_italic", 44), fill=SOFT)
-    stats = _("{d} days · {s} species · {p} photos", d=len(days), s=len(birds), p=len(all_photos))
+    stats = (_("1 day · {s} species · {p} photos", s=len(birds), p=len(all_photos)) if len(days) == 1
+             else _("{d} days · {s} species · {p} photos", d=len(days), s=len(birds), p=len(all_photos)))
     dr.text((M, y + 100), stats, font=font("sans", 36), fill=INK)
     dr.text((M, H - M), "Natviu Studio", font=font("sans", 28), fill=SOFT)
     add(page)
@@ -366,11 +395,11 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
     lines = [("h", _("Species of the trip ({n})", n=len(rows)))] + [("b", b) for b in rows]
     if others:
         lines += [("gap", None), ("h", _("Other animals and subjects"))] + [("o", o) for o in others]
-    for start in range(0, len(lines), ROWS_PER_PAGE):
+    for chunk in _list_pages(lines):
         page = Image.new("RGB", (W, H), "white")
         dr = ImageDraw.Draw(page)
         y = M
-        for kind, v in lines[start:start + ROWS_PER_PAGE]:
+        for kind, v in chunk:
             if kind == "h":
                 dr.text((M, y), v, font=font("serif_bold", 48), fill=INK)
                 y += 90

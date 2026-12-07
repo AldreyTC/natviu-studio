@@ -340,7 +340,13 @@ eBird taxonomy), other groups (`groups.json`), the developed JPEGs (`Edited/`, l
   "Show a preview" draws the same pages, 900 px wide, into `_studio/book_preview/` and shows them on
   the Book tab before any PDF is made (a click shows a page larger; changing the options hides an
   old preview). Checked in the browser: 7 pages at 2 a page, 5 at 4 a page, as announced.
-  **Still to do:** the real 21-day trip, opening on Windows, and a printed page.
+  Checked on 2026-12-07 with the real park day (35 developed photos, 29 species, 4 other animals):
+  20 pages in 4.2 s, 239 MB. Fixed on the way: the page count on the screen missed the "other animals"
+  lines (said 20, made 21); the default cover was an iguana (now the best-scored bird); "1 dias";
+  underscores in the title; the species list is now cut by the height of its lines, so a short
+  remainder no longer takes a page of its own.
+  **Still to do:** the real 21-day trip (only one day of it is processed so far), opening on
+  Windows, and a printed page.
 - **Later:** "per species" order instead of "per day", the user's own captions, a page with the
   map of the places, a square photo-book size, a cover text.
 

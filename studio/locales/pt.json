@@ -555,5 +555,6 @@
   "Once someone chose Cancel when Windows asked about this program. Studio can ask Windows to let the tablet in, on private networks only (home Wi-Fi).": "Alguém escolheu Cancelar quando o Windows perguntou sobre este programa. O Estúdio pode pedir ao Windows para liberar o tablet, só em redes privadas (Wi-Fi de casa).",
   "Let the tablet in": "Liberar o tablet",
   "Windows treats this Wi-Fi as a public network, and blocks the tablet there.": "O Windows trata este Wi-Fi como rede pública e, nela, bloqueia o tablet.",
-  "If it is your home Wi-Fi: open Settings › Network and internet › Wi-Fi › this network, and choose Private network. Then turn the tablet off and on here.": "Se for o Wi-Fi da sua casa: abra Configurações › Rede e Internet › Wi-Fi › esta rede e escolha Rede privada. Depois desligue e ligue o tablet aqui."
+  "If it is your home Wi-Fi: open Settings › Network and internet › Wi-Fi › this network, and choose Private network. Then turn the tablet off and on here.": "Se for o Wi-Fi da sua casa: abra Configurações › Rede e Internet › Wi-Fi › esta rede e escolha Rede privada. Depois desligue e ligue o tablet aqui.",
+  "1 day · {s} species · {p} photos": "1 dia · {s} espécies · {p} fotos"
 }
