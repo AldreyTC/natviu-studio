@@ -17,7 +17,7 @@ datas += collect_data_files("open_clip")
 datas += collect_data_files("ultralytics")
 datas += collect_data_files("webview")
 
-hidden = (collect_submodules("studio") + collect_submodules("uvicorn")
+hidden = (collect_submodules("studio") + collect_submodules("uvicorn") + collect_submodules("mcp")
           + ["webview.platforms.edgechromium", "webview.platforms.winforms", "clr"])
 
 a = Analysis([str(ROOT / "packaging" / "launcher.py")], pathex=[str(ROOT)], datas=datas,

@@ -135,6 +135,8 @@
   "Folder not found: {path}": "Pasta não encontrada: {path}",
   "Opens Studio in the web browser (this computer only)": "Abre o Estúdio no navegador (só neste computador)",
   "does not open the browser": "não abre o navegador",
+  "Lets Claude and other AI tools use Studio (MCP server over stdio)": "Deixa o Claude e outras IAs usarem o Estúdio (servidor MCP por stdio)",
+  "port of the open Studio (default 8765)": "porta do Estúdio aberto (padrão 8765)",
   "Studio": "Estúdio",
   "Steps": "Etapas",
   "Coming in a later phase": "Chega numa próxima fase",

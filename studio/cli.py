@@ -23,6 +23,9 @@ def main() -> None:
     sv.add_argument("--port", type=int, default=8765)
     sv.add_argument("--no-browser", action="store_true", help=_("does not open the browser"))
 
+    mc = sub.add_parser("mcp", help=_("Lets Claude and other AI tools use Studio (MCP server over stdio)"))
+    mc.add_argument("--port", type=int, default=None, help=_("port of the open Studio (default 8765)"))
+
     it = sub.add_parser("itinerary", help=_("Builds the itinerary from the eBird export (MyEBirdData.csv)"))
     it.add_argument("csv")
     it.add_argument("--start", required=True, help="YYYY-MM-DD")
@@ -80,6 +83,9 @@ def main() -> None:
     if a.step == "serve":
         from .app.server import serve
         sys.exit(serve(a.port, not a.no_browser))
+    if a.step == "mcp":
+        from .mcp_server import main as mcp_main
+        sys.exit(mcp_main(a.port))
     if a.step == "itinerary":
         from .itinerary import run
         sys.exit(run(a.csv, a.start, a.end))

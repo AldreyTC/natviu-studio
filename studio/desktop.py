@@ -125,6 +125,9 @@ def main() -> int:
     os.chdir(DATA)      # models that download into the current folder land in the user's data folder
     if len(sys.argv) > 2 and sys.argv[1] == "--selftest":
         return selftest(sys.argv[2])
+    if len(sys.argv) > 1 and sys.argv[1] == "--mcp":      # Claude's extension runs the program this way
+        from .mcp_server import main as mcp_main
+        return mcp_main()
     import webview  # pywebview: only the installed program needs it
 
     from .app import server
