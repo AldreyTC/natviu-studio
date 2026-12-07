@@ -1,0 +1,3 @@
+This Natviu Studio answers Claude and other AI tools (MCP): run it with --mcp.
+The Claude launcher (packaging/claude/plugin/launcher.js) looks for this file, so an older
+installed program (which would open its window instead) is not started by Claude.

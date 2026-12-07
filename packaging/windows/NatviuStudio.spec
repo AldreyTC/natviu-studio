@@ -12,6 +12,7 @@ datas = [
     (str(ROOT / "studio" / "app" / "static"), "studio/app/static"),
     (str(ROOT / "studio" / "locales"), "studio/locales"),
     (str(ROOT / "LICENSE"), "."),
+    (str(ROOT / "packaging" / "claude" / "mcp-ready.txt"), "."),   # tells the Claude launcher --mcp works
 ]
 datas += collect_data_files("open_clip")
 datas += collect_data_files("ultralytics")

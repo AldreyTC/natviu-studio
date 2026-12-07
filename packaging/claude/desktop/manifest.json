@@ -1,0 +1,66 @@
+{
+  "manifest_version": "0.3",
+  "name": "natviu-studio",
+  "display_name": "Natviu Studio",
+  "version": "0.6.0",
+  "description": "Ask Claude about your bird photos: species, stars, exports, checklists and the expedition book. Photos stay on your computer.",
+  "long_description": "Natviu Studio is a free, open-source photo workflow for birders. With this extension Claude can list your expeditions, summarise a day, look at a small preview of a photo, confirm species, give stars, export JPEGs for WikiAves or eBird, build the eBird import file and make the expedition book. Every change is shown to you first and only happens after your OK; nothing is ever deleted. Needs Natviu Studio installed (natviu.org/studio).",
+  "author": { "name": "Natviu", "url": "https://natviu.org/studio/" },
+  "repository": { "type": "git", "url": "https://github.com/AldreyTC/natviu-studio" },
+  "homepage": "https://natviu.org/studio/",
+  "support": "https://github.com/AldreyTC/natviu-studio/issues",
+  "icon": "icon.png",
+  "license": "GPL-3.0",
+  "keywords": ["birds", "birding", "photography", "ebird", "wikiaves", "raw"],
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": {
+        "NATVIU_STUDIO_SOURCE": "${user_config.studio_source}",
+        "NATVIU_STUDIO_PYTHON": "${user_config.python}"
+      }
+    }
+  },
+  "tools": [
+    { "name": "list_expeditions", "description": "Expeditions, the open one, its days and places" },
+    { "name": "day_summary", "description": "One day: photos, stars, species, scenes to check" },
+    { "name": "list_photos", "description": "A day's photos with time, place, stars and species" },
+    { "name": "day_scenes", "description": "A day's scenes with the model's suggestions" },
+    { "name": "photo_preview", "description": "A small JPEG of one photo, with no metadata" },
+    { "name": "checklists_view", "description": "The day's eBird checklists against the photos" },
+    { "name": "job_status", "description": "Progress of the long task running in Studio" },
+    { "name": "organise_card", "description": "Folder plan from the card; moves files after your OK (undo kept)" },
+    { "name": "undo_organise", "description": "Puts back what one organise moved, after your OK" },
+    { "name": "identify_day", "description": "Finds the birds, suggests species and stars, after your OK" },
+    { "name": "set_species", "description": "Confirms or changes a scene's species, after your OK" },
+    { "name": "set_rating", "description": "Gives stars to photos, after your OK" },
+    { "name": "discard_photos", "description": "Marks photos as discarded (never deletes), after your OK" },
+    { "name": "write_xmp", "description": "Stars and species into the .xmp files Studio made, after your OK" },
+    { "name": "develop_and_export", "description": "JPEGs of the 5-star photos, after your OK" },
+    { "name": "build_checklist_file", "description": "The eBird import file for outings with no checklist, after your OK" },
+    { "name": "make_book", "description": "The expedition book (PDF), after your OK" }
+  ],
+  "user_config": {
+    "studio_source": {
+      "type": "directory",
+      "title": "Studio source folder (optional)",
+      "description": "Only if you run Studio from its source code instead of the installed program: the natviu-studio folder.",
+      "required": false,
+      "default": ""
+    },
+    "python": {
+      "type": "file",
+      "title": "Python (optional)",
+      "description": "Only with the source folder: the Python to use (3.10 or newer, with Studio's requirements). Default: the folder's .venv.",
+      "required": false,
+      "default": ""
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32"],
+    "runtimes": { "node": ">=16.0.0" }
+  }
+}

@@ -38,6 +38,49 @@ Project page: <https://aldreytc.github.io/natviu-studio/> (English) · <https://
 - **Your photos stay on your computer.** No cloud service, no account, no paid AI required.
 - **Rules live in plain-text YAML** (`rules/`), so advanced users can tune them.
 
+## Use with Claude
+
+Ask in plain words instead of clicking: *"how many species did I photograph on the 12th?"*,
+*"show me the best photo of the kingfisher"*, *"give 5 stars to these three"*, *"export today's
+5★ for WikiAves"*, *"make the book with 4 photos a page"*. Studio includes an MCP server (Model
+Context Protocol), so Claude and other AI tools that speak MCP can use it.
+
+- **Your photos stay on your computer.** The AI gets text, and a small preview (400 px, no
+  location or other metadata) only when it asks to look at one frame.
+- **Every change waits for your OK.** Claude first shows the plan (what changes, how many files,
+  where) and asks; only then is anything done. Nothing is deleted, moves keep their undo log, and
+  your own `.xmp` files are never changed: the same rules as the screens.
+- **Left out on purpose:** publishing on eBird and WikiAves (you do it, with the browser
+  extension), and anything that deletes.
+
+**Claude Desktop (one click).** Install Natviu Studio, download `natviu-studio.mcpb` from the
+[latest release](https://github.com/AldreyTC/natviu-studio/releases/latest) and double-click it;
+Claude Desktop asks to install the extension. If Studio is open, Claude works with the same
+expedition you see on the screen. *(The extension and an installer that answers it come with the
+version after 0.6.0.)*
+
+**Claude Code.** The plugin is in [`packaging/claude/plugin`](packaging/claude/plugin) (try it with
+`claude --plugin-dir packaging/claude/plugin`; it needs Node). Or add the server yourself:
+
+```bash
+claude mcp add natviu-studio -- "/Applications/Natviu Studio.app/Contents/MacOS/Natviu Studio" --mcp
+```
+
+From the source code (Python 3.10 or newer, with `requirements.txt` installed):
+
+```bash
+claude mcp add natviu-studio -- /path/to/natviu-studio/.venv/bin/python -m studio mcp
+```
+
+| What Claude can do | Changes files? |
+|---|---|
+| List expeditions and days; summarise a day; list photos and scenes; look at a photo; compare with your eBird checklists; follow a long task | No |
+| Organise the card (and undo); identify a day; confirm species; give stars or discard; write the `.xmp`; export JPEGs; build the eBird import file; make the book | Yes, after your OK |
+
+Developers: the server is [`studio/mcp_server.py`](studio/mcp_server.py) (official MCP Python SDK,
+stdio). It talks to the open Studio on `127.0.0.1:8765` (`STUDIO_PORT`) or, when none is open,
+runs the same API inside itself. Build the Desktop extension with `sh packaging/claude/build.sh`.
+
 ## Repository layout
 
 | Folder | What it is |

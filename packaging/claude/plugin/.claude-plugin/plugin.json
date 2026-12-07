@@ -1,0 +1,10 @@
+{
+  "name": "natviu-studio",
+  "version": "0.6.0",
+  "description": "Ask Claude about your bird photos in Natviu Studio: species, stars, exports, eBird checklists and the expedition book. Photos stay on your computer; every change waits for your OK.",
+  "author": { "name": "Natviu", "url": "https://natviu.org/studio/" },
+  "homepage": "https://natviu.org/studio/",
+  "repository": "https://github.com/AldreyTC/natviu-studio",
+  "license": "GPL-3.0",
+  "keywords": ["birds", "birding", "photography", "ebird", "wikiaves"]
+}
