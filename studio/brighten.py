@@ -1,10 +1,10 @@
-from __future__ import annotations
 """Basic automatic edit, ONLY to see the photos better in review (changes neither RAW nor .xmp).
 
 Brightens underexposed photos and recovers blown skies, close to the starting point of `base` and the
 `dark_bird` profile in rules/editing.yaml: exposure from the median of the bird crop, shadows lifted,
 highlights compressed. The same EV is later used in step 7 as the .xmp's Exposure2012.
 """
+from __future__ import annotations
 import csv
 from pathlib import Path
 

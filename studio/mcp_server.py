@@ -4,7 +4,9 @@ Claude (or any tool that speaks MCP, the Model Context Protocol) asks in plain w
 turns each question into the calls the screens already make, through Studio's local API:
 - when Studio is open (the program or `python -m studio serve`), it talks to it on 127.0.0.1:8765
   (`STUDIO_PORT`), so the screens and the AI see the same expedition;
-- when it is not, it runs the same API inside this process (nothing listens on the network).
+- when it is not, it serves the same API from this process on that port (127.0.0.1 only), so a
+  Studio window opened later shows this same Studio instead of starting a second one on the same
+  files. If the port cannot be used, the API runs inside this process without listening.
 
 The photos never leave the computer: tools return text, and `photo_preview` a small JPEG with no
 metadata. Tools that change files work in two calls: the first returns the plan and a plan code,
@@ -50,11 +52,15 @@ How to work:
 - Long tasks (reading the card, identify, export, the book) run in the background: check
   job_status until running is false, and report the result or the error.
 - Nothing is ever deleted: "discard" only marks a photo; older files go to a _to_delete folder.
+- Passing expedition=... opens that expedition in Studio, also in the user's open window: tell the
+  user when you switch to another expedition.
 - Answer in the user's language. Species names come in the language set in Studio.
 - Publishing on eBird or WikiAves is done by the user, with Studio's browser extension.
 """
 
 READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+# Reads that take expedition=... may switch the expedition open in Studio, so they are not read-only.
+LOOK = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
 
 mcp = MCPServer("Natviu Studio", instructions=INSTRUCTIONS)
@@ -67,34 +73,66 @@ class StudioError(ToolError):
     """A message for the AI to read (and pass on to the user)."""
 
 
-_inside = None      # httpx transport to the API in this process, made the first time it is needed
+_inside = None      # httpx transport to the API in this process, when the port could not be served
+_serving = False    # True once this process serves Studio's API on the port itself
 
 
 def _base() -> str:
     return f"http://127.0.0.1:{PORT}"
 
 
+def _serve_here() -> bool:
+    """Serves Studio's API from this process on 127.0.0.1:PORT (a thread), so the program, if the
+    user opens it now, finds this Studio and shows it instead of starting a second one."""
+    import socket
+    import threading
+    import time
+
+    import uvicorn
+
+    from .app import server
+    server.PORT = PORT                  # the API checks the Host header against its port
+    with socket.socket() as s:
+        if s.connect_ex(("127.0.0.1", PORT)) == 0:
+            return False                # something else took the port
+    srv = uvicorn.Server(uvicorn.Config(server.app, host="127.0.0.1", port=PORT, log_level="warning",
+                                        access_log=False, log_config=None))
+    threading.Thread(target=srv.run, daemon=True, name="studio-api").start()
+    for _ in range(100):
+        if srv.started:
+            return True
+        if not any(t.name == "studio-api" for t in threading.enumerate()):
+            return False                # could not bind
+        time.sleep(0.05)
+    return srv.started
+
+
 async def _client() -> httpx.AsyncClient:
-    """The open Studio when it answers on the port, otherwise Studio's API inside this process.
-    Only a refused connection (nothing listening) means "not open": a busy Studio is waited for, so
-    the AI never ends up talking to two different Studios."""
-    global _inside
+    """The Studio that answers on the port (the open program, or this process once it serves it);
+    otherwise Studio's API inside this process. Only a refused connection (nothing listening) means
+    "not open": a busy Studio is waited for, so the AI never ends up talking to two Studios."""
+    global _inside, _serving
     headers = {"x-studio": "1"}
+    if _inside is not None:             # stay with the Studio already chosen in this process
+        return httpx.AsyncClient(transport=_inside, base_url=_base(), headers=headers, timeout=600)
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=0.8)) as c:
             r = await c.get(_base() + "/api/state")
             if r.status_code == 200 and "expeditions" in r.json():
-                return httpx.AsyncClient(base_url=_base(), headers=headers, timeout=120)
+                return httpx.AsyncClient(base_url=_base(), headers=headers, timeout=600)
     except (httpx.ConnectError, httpx.ConnectTimeout):
-        pass                                   # Studio is not open
+        if _serving:
+            raise StudioError("Studio stopped answering. Try again in a moment.")
+        if _serve_here():
+            _serving = True
+            return httpx.AsyncClient(base_url=_base(), headers=headers, timeout=600)
     except httpx.TimeoutException:
         raise StudioError("Studio is open but not answering (busy?). Try again in a minute.")
     except (httpx.HTTPError, ValueError):
         pass                                   # something else on that port: not Studio
-    if _inside is None:
-        from .app import server
-        server.PORT = PORT              # the API checks the Host header against its port
-        _inside = httpx.ASGITransport(app=server.app)
+    from .app import server
+    server.PORT = PORT
+    _inside = httpx.ASGITransport(app=server.app)
     return httpx.AsyncClient(transport=_inside, base_url=_base(), headers=headers, timeout=600)
 
 
@@ -172,7 +210,7 @@ async def list_expeditions() -> dict:
     return out
 
 
-@mcp.tool(annotations=READ)
+@mcp.tool(annotations=LOOK)
 async def day_summary(day: str, expedition: str | None = None) -> dict:
     """One day in numbers: photos, stars, species (confirmed or suggested), scenes still to check."""
     await use(expedition)
@@ -193,7 +231,7 @@ async def day_summary(day: str, expedition: str | None = None) -> dict:
     return out
 
 
-@mcp.tool(annotations=READ)
+@mcp.tool(annotations=LOOK)
 async def list_photos(day: str, min_stars: int | None = None, species: str | None = None,
                       include_discarded: bool = True, expedition: str | None = None, limit: int = 300) -> dict:
     """A day's photos: key, time, place, stars (and who gave them), species confirmed or suggested.
@@ -213,7 +251,7 @@ async def list_photos(day: str, min_stars: int | None = None, species: str | Non
     return {"day": day, "count": len(rows), "photos": rows[:limit], "truncated": len(rows) > limit}
 
 
-@mcp.tool(annotations=READ)
+@mcp.tool(annotations=LOOK)
 async def day_scenes(day: str, status: str | None = None, expedition: str | None = None) -> dict:
     """A day's scenes (bursts of the same bird) with the model's top suggestions.
     status filter: pending, suggested, confirmed, no_bird, discarded."""
@@ -234,7 +272,7 @@ async def day_scenes(day: str, status: str | None = None, expedition: str | None
     return {"day": day, "counts": v["counts"], "scenes": scenes}
 
 
-@mcp.tool(annotations=READ)
+@mcp.tool(annotations=LOOK)
 async def photo_preview(day: str, key: str, size: str = "small", expedition: str | None = None) -> Image:
     """A small JPEG of one photo (from the preview inside the RAW), to look at it.
     size: small (400 px) or large (1024 px). No metadata is sent."""
@@ -249,7 +287,7 @@ async def photo_preview(day: str, key: str, size: str = "small", expedition: str
     return Image(data=buf.getvalue(), format="jpeg")
 
 
-@mcp.tool(annotations=READ)
+@mcp.tool(annotations=LOOK)
 async def checklists_view(day: str, expedition: str | None = None) -> dict:
     """The day's eBird checklists compared with the photos: species photographed but missing from a
     checklist, and outings with photos but no checklist (for build_checklist_file)."""
@@ -505,24 +543,32 @@ async def build_checklist_file(day: str, outings: list[str] | None = None, plan_
 
 
 @mcp.tool(annotations=WRITE)
-async def make_book(per_page: int = 2, cover: str | None = None, plan_code: str | None = None,
-                    expedition: str | None = None) -> dict:
-    """Two calls: the plan first, then the change after the user's OK. Changes files: draws the expedition book, a printable A4 PDF of the developed 5★ photos, into
-    the expedition's Book folder (an older PDF goes to _to_delete). per_page: 2 or 4. cover: a photo key."""
+async def make_book(per_page: int = 2, size: str = "a4", order: str = "day", cover: str | None = None,
+                    cover_text: str = "", plan_code: str | None = None, expedition: str | None = None) -> dict:
+    """Two calls: the plan first, then the change after the user's OK. Changes files: draws the
+    expedition book, a printable PDF of the photos marked to develop (or the 5★ ones) that were
+    already exported, into the expedition's Book folder (an older PDF goes to _to_delete).
+    per_page: 1, 2 or 4 photos a page. size: "a4" or "square" (21 x 21 cm). order: "day" (a chapter
+    a day) or "species" (A to Z). cover: a photo key. cover_text: a short line under the title."""
     st = await use(expedition)
     b = await api("GET", "/api/book")
-    per_page = 4 if per_page == 4 else 2
+    per_page = per_page if per_page in (1, 2, 4) else 2
+    size = "square" if size == "square" else "a4"
+    order = "species" if order == "species" else "day"
     cover = cover or b.get("best") or ""
+    cover_text = (cover_text or "")[:200]
+    by = b.get("pages_by", {}).get(size, {}).get(order, {})
     shown = dict(expedition=st["current"], photos=b["photos"], species=b["species"], other_animals=b["others"],
-                 pages=b["pages"].get(str(per_page), b["pages"].get(per_page)), per_page=per_page, cover=cover,
-                 days_left_out=b["missing"], replaces_old_pdf=bool(b["file"]))
+                 pages=by.get(str(per_page), by.get(per_page)), per_page=per_page, size=size, order=order,
+                 cover=cover, cover_text=cover_text, days_left_out=b["missing"], replaces_old_pdf=bool(b["file"]))
     if not b["photos"]:
-        raise StudioError("No developed 5★ photo yet: export some first (develop_and_export).")
-    ask = plan_or_go("make_book", {"per_page": per_page, "cover": cover}, shown, plan_code)
+        raise StudioError("No exported photo for the book yet: export some first (develop_and_export).")
+    args = {"per_page": per_page, "size": size, "order": order, "cover": cover, "cover_text": cover_text}
+    ask = plan_or_go("make_book", args, shown, plan_code)
     if ask:
         return ask
     await busy()
-    return started(await api("POST", "/api/book", {"per_page": per_page, "cover": cover}), "Drawing the book.")
+    return started(await api("POST", "/api/book", args), "Drawing the book.")
 
 
 def main(port: int | None = None) -> int:

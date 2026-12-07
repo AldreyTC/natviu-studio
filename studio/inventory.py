@@ -1,8 +1,8 @@
-from __future__ import annotations
 """Step 1: inventory. READ-ONLY: nothing is moved, renamed, deleted or changed.
 
 Output: <data>/inventory.csv (one file per line) and <data>/inventory_summary.txt.
 """
+from __future__ import annotations
 import csv
 import fnmatch
 import os

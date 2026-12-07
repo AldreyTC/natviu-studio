@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Step 6: eBird checklists from the photos (phase 4).
 
 compare(): each photo with a bird is either covered by one of the user's eBird checklists of the day
@@ -16,6 +15,7 @@ Species of a photo: the user's confirmation, else the suggestion fit for the fil
 the file names). Photos with the species pending are counted, never guessed. Photos of another group
 (reptile, butterfly…, groups.py), chosen by the user or suggested by BioCLIP, are left out.
 """
+from __future__ import annotations
 import csv
 import json
 import re

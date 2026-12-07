@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Review from a tablet or phone on the same Wi-Fi (phase 3b).
 
 Off by default. When the user turns it on in the computer's interface, a second, small server starts
@@ -15,6 +14,7 @@ Safety:
 - Plain HTTP: fine on the home Wi-Fi, not on a public one (the interface says so).
 Turning it off stops the server and forgets every device.
 """
+from __future__ import annotations
 import json
 import re
 import secrets
@@ -120,8 +120,10 @@ def look_at_firewall() -> None:
 def fix_firewall() -> dict:
     """Asks Windows (its administrator prompt) to let the tablet in; then looks again."""
     from . import firewall
-    if STATE["fixing"]:
-        return status()
+    with _lock:                       # a double click must not open two administrator prompts
+        if STATE["fixing"]:
+            return status()
+        STATE["fixing"] = True
 
     def run():
         try:
@@ -129,7 +131,6 @@ def fix_firewall() -> dict:
             STATE["firewall"] = firewall.check()
         finally:
             STATE["fixing"] = False
-    STATE["fixing"] = True
     threading.Thread(target=run, daemon=True).start()
     return status()
 

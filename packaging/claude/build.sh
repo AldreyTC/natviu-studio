@@ -15,6 +15,6 @@ cp "$HERE/plugin/launcher.js" "$STAGE/server/index.js"
 # the extension's version follows Studio's
 sed -i.bak "s/\"version\": \"[^\"]*\"/\"version\": \"$VER\"/" "$STAGE/manifest.json" && rm "$STAGE/manifest.json.bak"
 mkdir -p "$OUT"
-npx -y @anthropic-ai/mcpb@2 validate "$STAGE/manifest.json"
-npx -y @anthropic-ai/mcpb@2 pack "$STAGE" "$OUT/natviu-studio.mcpb"
+npx -y @anthropic-ai/mcpb@2.1.2 validate "$STAGE/manifest.json"
+npx -y @anthropic-ai/mcpb@2.1.2 pack "$STAGE" "$OUT/natviu-studio.mcpb"
 echo "$OUT/natviu-studio.mcpb"

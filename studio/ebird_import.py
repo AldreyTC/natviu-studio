@@ -1,10 +1,10 @@
-from __future__ import annotations
 """`studio ebird-import <sheet> <MyEBirdData.csv>`: splits the "My eBird Data" export by expedition day.
 
 Writes <data>/ebird_checklists/<YYYY-MM-DD>.json (the day's checklists, with time, place, coordinates
 and species) and <data>/ebird_places.json (coordinates of each place, to locate photos with GPS).
 Read-only on the CSV.
 """
+from __future__ import annotations
 import csv
 import json
 from collections import defaultdict

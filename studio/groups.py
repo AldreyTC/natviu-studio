@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Photos that are not of a bird (rules/groups.yaml).
 
 Groups with a species list (reptiles, butterflies, mammals, amphibians) use the lists of Natviu's
@@ -10,6 +9,7 @@ by hand; Studio just does not suggest them.
 Per day, the user's choice is kept in <destination>/_studio/<day>/groups.json: {photo key: group}.
 A photo not in it is a bird.
 """
+from __future__ import annotations
 import json
 import math
 import urllib.request

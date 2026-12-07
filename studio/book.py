@@ -1,4 +1,3 @@
-from __future__ import annotations
 """The expedition book (phase 7): one printable A4 PDF made from an expedition.
 
   - cover: the expedition's title, dates, number of days, species and photos, one big photo;
@@ -13,6 +12,7 @@ Pages are drawn with Pillow and written as PDF one page at a time (JpegPdf: each
 so memory stays low even for a long trip). Text uses a font
 already on the computer (Georgia or Arial on Mac and Windows, DejaVu on Linux).
 """
+from __future__ import annotations
 import csv
 import os
 from datetime import date
@@ -102,8 +102,10 @@ def collect(sheet: dict) -> dict:
         captions = _read_json(w / CAPTIONS, {})
         data = dv.load(sheet, day)
         auto = _read_json(w / "ratings.json", {})
-        tri = {Path(r["file"]).stem: r for r in csv.DictReader(open(w / "triage.csv", encoding="utf-8"))} \
-            if (w / "triage.csv").exists() else {}
+        tri = {}
+        if (w / "triage.csv").exists():
+            with open(w / "triage.csv", encoding="utf-8") as fh:
+                tri = {Path(r["file"]).stem: r for r in csv.DictReader(fh)}
         photos = []
         for k in dv.to_develop(sheet, day, 5):
             files = data.get(k, {}).get("exported", {}).get("files") or []
@@ -254,6 +256,11 @@ class JpegPdf:
         self._obj(page, b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Contents %d 0 R "
                         b"/Resources << /XObject << /Im %d 0 R >> >> >>" % (w_pt, h_pt, content, image))
         self.kids.append(page)
+
+    def __del__(self):
+        # a build that stopped half way (an unreadable JPEG) must not keep the .part file locked on Windows
+        if not self.f.closed:
+            self.f.close()
 
     def close(self):
         self._obj(2, b"<< /Type /Pages /Count %d /Kids [%s] >>" % (len(self.kids), b" ".join(b"%d 0 R" % k for k in self.kids)))

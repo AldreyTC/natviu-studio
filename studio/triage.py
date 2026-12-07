@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Step 3: automatic triage of one day (bird detector + arithmetic; no generative AI).
 
 For each photo in the day folders (RAW, or JPEG with no RAW):
@@ -13,6 +12,7 @@ For each photo in the day folders (RAW, or JPEG with no RAW):
 READ-ONLY on the RAW files. Writes to <destination>/_studio/<day>/ (prev/, crops/, triage.csv, sharp.json).
 Writes no .xmp (that is step 5).
 """
+from __future__ import annotations
 import csv
 import io
 import json

@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Phase 3: develop the RAW files and export the JPEGs, with LightCraft (rules/editing.yaml, export.yaml).
 
 Per photo, in <destination>/_studio/<day>/develop.json:
@@ -12,6 +11,7 @@ The automatic part is measured once and kept, so a photo adjusted by hand comes 
 is exported again. LightCraft always works on a COPY of the RAW; the original RAW and the user's .xmp
 are never changed. If the user has an .xmp of their own, its crop and light are respected.
 """
+from __future__ import annotations
 import csv
 import hashlib
 import json
@@ -41,6 +41,7 @@ CONTROLS = {"light.exposure": (-2.0, 3.0), "light.highlights": (-100, 100), "lig
 WB = {"wb.temp": (-3000, 3000), "wb.tint": (-60, 60)}
 WB_LIMITS = {"wb.temp": (2000, 50000), "wb.tint": (-150, 150)}
 _LOCK = threading.Lock()          # one LightCraft at a time
+_DATA = threading.RLock()         # one read-change-write of develop.json at a time (export runs beside the screen)
 
 XMP_CROP = """<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Natviu Studio">
  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -203,12 +204,15 @@ def crop_xmp(crop) -> str:
 
 def prepare(sheet: dict, day: str, key: str, raw: Path) -> dict:
     """Subject, crop and the light measured on the subject (LightCraft test renders), kept in develop.json."""
-    data = load(sheet, day)
-    info = data.get(key, {})
+    info = load(sheet, day).get(key, {})
     if "auto" in info and "crop" in info:
-        if not info.get("wb") and any(k in WB for k in info.get("adjust", {})):
-            info["wb"] = as_shot(raw)          # settings pasted on a photo prepared before white balance
-            save(sheet, day, data)
+        if _needs_wb(info, info.get("adjust", {})):
+            wb = as_shot(raw)                  # settings pasted on a photo prepared before white balance
+            with _DATA:
+                data = load(sheet, day)
+                info = data.setdefault(key, info)
+                info["wb"], info["wb_read"] = wb, True
+                save(sheet, day, data)
         return info
     cli, env = engine()
     if not cli:
@@ -230,14 +234,24 @@ def prepare(sheet: dict, day: str, key: str, raw: Path) -> dict:
                 if not adjust_light(auto, *measure(test, info["kind"], info["boxes"], info["crop"]),
                                     info["kind"], ed["light"]):
                     break
-            info["wb"] = as_shot(raw, w)
+            info["wb"], info["wb_read"] = as_shot(raw, w), True
         auto.pop("ceiling", None)
         info["auto"], info["respect"] = auto, False
     info.setdefault("adjust", {})
-    data = load(sheet, day)
-    data[key] = info
-    save(sheet, day, data)
+    with _DATA:
+        data = load(sheet, day)
+        now = data.get(key, {})
+        for k in ("adjust", "no_crop", "user_crop", "exported"):   # set meanwhile on the screen or by an export
+            if k in now:
+                info[k] = now[k]
+        data[key] = info
+        save(sheet, day, data)
     return info
+
+
+def _needs_wb(info: dict, adjust: dict) -> bool:
+    """The camera's white balance is read once, the first time a white-balance slider is used."""
+    return not info.get("wb") and not info.get("wb_read") and any(k in WB for k in adjust)
 
 
 def final_values(info: dict) -> dict:
@@ -286,12 +300,23 @@ def render_preview(sheet: dict, day: str, key: str, raw: Path) -> Path:
     return out
 
 
-_NO_CROP = object()
+NO_CROP = object()
 
 
 def set_adjust(sheet: dict, day: str, key: str, adjust: dict | None = None, no_crop: bool | None = None,
-               crop=_NO_CROP, raw: Path | None = None) -> dict:
+               crop=NO_CROP, raw: Path | None = None) -> dict:
     """The user's sliders, "no crop", and the crop drawn by hand (None = back to the automatic one)."""
+    wb = None
+    if adjust is not None and raw and _needs_wb(load(sheet, day).get(key, {}), {k: v for k, v in adjust.items() if v}):
+        try:
+            wb = as_shot(raw)                    # photos prepared before white balance was offered
+        except (OSError, subprocess.TimeoutExpired):
+            wb = {}
+    with _DATA:
+        return _set_adjust(sheet, day, key, adjust, no_crop, crop, wb)
+
+
+def _set_adjust(sheet, day, key, adjust, no_crop, crop, wb) -> dict:
     data = load(sheet, day)
     info = data.setdefault(key, {})
     if adjust is not None:
@@ -303,11 +328,11 @@ def set_adjust(sheet: dict, day: str, key: str, adjust: dict | None = None, no_c
             elif k in WB and v not in (None, 0, 0.0):
                 clean[k] = round(float(np.clip(float(v), *WB[k])))
         info["adjust"] = clean
-        if any(k in WB for k in clean) and not info.get("wb") and raw:
-            info["wb"] = as_shot(raw)            # photos prepared before white balance was offered
+        if wb is not None and not info.get("wb"):
+            info["wb"], info["wb_read"] = wb, True
     if no_crop is not None:
         info["no_crop"] = bool(no_crop)
-    if crop is not _NO_CROP:
+    if crop is not NO_CROP:
         if crop is None:
             info.pop("user_crop", None)
         else:
@@ -321,6 +346,11 @@ def set_adjust(sheet: dict, day: str, key: str, adjust: dict | None = None, no_c
 
 
 def copy_settings(sheet: dict, day: str, source: str, targets: list) -> int:
+    with _DATA:
+        return _copy_settings(sheet, day, source, targets)
+
+
+def _copy_settings(sheet: dict, day: str, source: str, targets: list) -> int:
     data = load(sheet, day)
     src = data.get(source, {})
     for k in targets:
@@ -466,10 +496,11 @@ def export_day(sheet: dict, day: str, keys: list, targets: dict, progress=None) 
                 q = on.get("quality") if isinstance(on, dict) else rule.get("quality", 92)
                 save_jpeg(im, extra, f, side, int(q or 92), rule.get("max_mb"))
                 made.append(str(f.relative_to(dest)))
-            data = load(sheet, day)
-            data.setdefault(key, {})["exported"] = dict(when=f"{datetime.now():%Y-%m-%d %H:%M}", files=made,
-                                                        settings=sets, noise=strength)
-            save(sheet, day, data)
+            with _DATA:
+                data = load(sheet, day)
+                data.setdefault(key, {})["exported"] = dict(when=f"{datetime.now():%Y-%m-%d %H:%M}", files=made,
+                                                            settings=sets, noise=strength)
+                save(sheet, day, data)
             lines.append(dict(file=raw.name, iso=iso, ai_noise=strength, files=" | ".join(made),
                               **{k: v for k, v in sets.items()}))
             done += 1

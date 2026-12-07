@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Step 4: suggests the species of each scene with BioCLIP.
 
 The model first looks at every species of the country (local copy, species.py). Then the species on
@@ -10,6 +9,7 @@ The same crops are also compared with reptiles, butterflies, mammals and amphibi
 scene that looks like another group gets that group and its species as suggestions, never a bird name.
 Writes <destination>/_studio/<day>/ids.json.
 """
+from __future__ import annotations
 import csv
 import json
 from collections import defaultdict

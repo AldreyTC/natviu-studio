@@ -6,8 +6,9 @@
 #   - Before packing, the built program runs its self-test (--selftest) on a public sample RAW
 #     (NASA photo from rawpy's own tests): RAW reading, detector, BioCLIP and LightCraft.
 #
-# Runs by hand (Actions tab) or on a version tag (v0.6.1...). On a tag the installer is attached
-# to the GitHub release of that tag, keeping a fixed name so the page's "latest" link works.
+# Runs by hand (Actions tab) or on a version tag (v0.7.0...). On a tag, once every build passed, the
+# job "release" puts the files in a draft release of that tag (made if missing), keeping fixed names
+# so the page's "latest" link works; the maintainer reads it and publishes it.
 name: Installers
 
 on:
@@ -22,7 +23,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read        # only the "release" job may write
 
 jobs:
   windows:
@@ -78,12 +79,6 @@ jobs:
           name: NatviuStudio-windows
           path: dist/NatviuStudio-windows.exe
           retention-days: 14
-
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" dist/NatviuStudio-windows.exe --clobber
 
   # Mac (Apple silicon): signed with the Developer ID and notarised by Apple.
   # Secrets (Settings > Secrets and variables > Actions), saved once by the maintainer:
@@ -154,12 +149,6 @@ jobs:
           path: dist/NatviuStudio-mac.dmg
           retention-days: 14
 
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" dist/NatviuStudio-mac.dmg --clobber
-
   # The Claude Desktop extension (natviu-studio.mcpb): a small launcher that runs the installed
   # program with --mcp. Same version number as the installers.
   claude:
@@ -181,8 +170,27 @@ jobs:
           path: dist/natviu-studio.mcpb
           retention-days: 14
 
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/')
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, mac, claude]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: Draft release with the three files
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" dist/natviu-studio.mcpb --clobber
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -l files
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --verify-tag \
+            --title "Natviu Studio ${TAG#v}" --notes "Draft: notes to be written before publishing."
+          gh release upload "$TAG" files/NatviuStudio-mac.dmg files/NatviuStudio-windows.exe \
+            files/natviu-studio.mcpb --clobber

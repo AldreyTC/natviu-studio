@@ -1,10 +1,10 @@
-from __future__ import annotations
 """The species of a country, with names in the user's language. Kept as a local copy, so Studio works
 offline after the first download.
 
 Source: the Natviu API (the same eBird taxonomy and names as Natviu's Auvis app).
 Copy: <data>/species/<CC>_<locale>.json, a list of {"code", "sci", "en", "name", "order", "family"}.
 """
+from __future__ import annotations
 import json
 import re
 import unicodedata

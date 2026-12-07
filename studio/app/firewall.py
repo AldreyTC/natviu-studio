@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Windows Firewall and the tablet review (phase 7).
 
 The first time the tablet server listens on the Wi-Fi, Windows asks whether the program may accept
@@ -15,6 +14,7 @@ allow(ports): asks Windows (its own "Do you want to allow…" prompt, as adminis
 
 STUDIO_FAKE_FIREWALL=blocked|public shows the message on any computer (to check the interface).
 """
+from __future__ import annotations
 import base64
 import json
 import os

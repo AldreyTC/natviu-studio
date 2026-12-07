@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Step 7: publishing the edited photos on eBird and WikiAves (phase 5).
 
 plan(): what can go out from one day (rules/publish.yaml).
@@ -12,6 +11,7 @@ approve(): the user's OK for a batch. The batch goes to <data>/publish_queue.jso
   (POST /api/publish/done) and Studio writes it to <destination>/_studio/publish_log.csv.
 Studio never logs in and never sees a password: the extension works inside the user's own browser.
 """
+from __future__ import annotations
 import csv
 import json
 from collections import Counter, defaultdict
@@ -81,13 +81,20 @@ def wikiaves_today(when: datetime | None = None) -> dict:
     Photos marked "already sent by hand" do not count: they may have been sent on another day."""
     today = f"{when or datetime.now():%Y-%m-%d}"
     sent_today = 0
-    logs = {Path(yaml.safe_load(f.read_text(encoding="utf-8")).get("destination") or "") / WORK / "publish_log.csv"
-            for f in (DATA / "expeditions").glob("*.yaml")} if (DATA / "expeditions").is_dir() else set()
+    logs = set()
+    for f in (DATA / "expeditions").glob("*.yaml") if (DATA / "expeditions").is_dir() else []:
+        try:
+            exp = yaml.safe_load(f.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            continue
+        if isinstance(exp, dict) and exp.get("destination"):     # an empty or broken file is skipped
+            logs.add(Path(exp["destination"]) / WORK / "publish_log.csv")
     for f in logs:
         if f.is_file():
-            sent_today += sum(1 for r in csv.DictReader(open(f, encoding="utf-8"))
-                              if r.get("site") == "wikiaves" and r.get("how") != "by_hand"
-                              and (r.get("when") or "").startswith(today))
+            with open(f, encoding="utf-8") as fh:
+                sent_today += sum(1 for r in csv.DictReader(fh)
+                                  if r.get("site") == "wikiaves" and r.get("how") != "by_hand"
+                                  and (r.get("when") or "").startswith(today))
     waiting = sum(1 for i in queue() if i["site"] == "wikiaves")
     limit = wikiaves_per_day()
     return dict(sent=sent_today, waiting=waiting, limit=limit, left=max(0, limit - sent_today - waiting))

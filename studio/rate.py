@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Step 5: batch stars on top of the triage, and writing them to the .xmp.
 
 make(): every photo with a bird gets a quality score (rules/stars.yaml: sharpest spot, sharpness,
@@ -13,6 +12,7 @@ Writes ratings.json and rating.csv in <destination>/_studio/<day>/. Touches no R
 write_xmp(): stars (the user's, else the automatic ones), reject mark and species to the .xmp, ONLY
 for RAW files with no .xmp or with one written by Studio. The user's .xmp is never changed.
 """
+from __future__ import annotations
 import csv
 import json
 import re

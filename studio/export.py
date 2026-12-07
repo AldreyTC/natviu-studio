@@ -1,9 +1,9 @@
-from __future__ import annotations
 """Crop, light and horizon helpers for developing (develop.py), and `studio export` on the command line.
 
 Engine: LightCraft (rules/editing.yaml › lightcraft_export); the RawNIND noise model is optional.
 The crop keeps the camera's aspect ratio and never cuts the bird; the light is measured on the bird.
 """
+from __future__ import annotations
 import io
 import math
 import re

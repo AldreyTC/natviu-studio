@@ -1,10 +1,10 @@
-from __future__ import annotations
 """Step 7: edit in the .xmp (Camera Raw format) for 4★ and 5★ photos (and those marked as landscape).
 
 Settings from rules/editing.yaml (base + profile). A 3:2 crop around the bird when it is small in the
 frame. Writes only to Studio's own .xmp files that have no crs: settings yet (never to the user's .xmp,
 never over existing settings). The RAW is never touched.
 """
+from __future__ import annotations
 import csv
 import json
 import math

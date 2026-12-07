@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Local server for the browser interface: `python -m studio serve`.
 
 Listens only on 127.0.0.1. The photos never leave the computer: the browser asks this server for
@@ -12,6 +11,7 @@ Two screens in phase 1:
 - Library: days, places, thumbnails, large view, metadata, filters, stars. Writes only to
   <destination>/_studio/<day>/ (review.json, species.json, subject.json). Never touches a RAW or an .xmp.
 """
+from __future__ import annotations
 import csv
 import io
 import json
@@ -850,8 +850,10 @@ def develop_preview(day: str, key: str, body: dict = Body(...)):
     sheet = need_sheet()
     raw = _dev_raw(sheet, day, key)
     if "adjust" in body or "no_crop" in body or "crop" in body:
-        crop = body["crop"] if "crop" in body else dv._NO_CROP
-        if crop is not None and crop is not dv._NO_CROP and (not isinstance(crop, list) or len(crop) != 4):
+        crop = body["crop"] if "crop" in body else dv.NO_CROP
+        if crop is not None and crop is not dv.NO_CROP and (
+                not isinstance(crop, list) or len(crop) != 4
+                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in crop)):
             raise HTTPException(400)
         try:
             dv.set_adjust(sheet, day, key, body.get("adjust"), body.get("no_crop"), crop, raw)
@@ -1083,6 +1085,15 @@ def publish_drop(body: dict = Body(...)):
 
 # ---------- the expedition book (book.py) ----------
 
+def _book_args(body: dict) -> dict:
+    """The book options of POST /api/book and /api/book/preview, checked once."""
+    return dict(per_page=body.get("per_page") if body.get("per_page") in (1, 2, 4) else 2,
+                cover=str(body.get("cover") or ""),
+                order="species" if body.get("order") == "species" else "day",
+                cover_text=str(body.get("cover_text") or "")[:200],
+                size="square" if body.get("size") == "square" else "a4")
+
+
 @app.get("/api/book")
 def book_view():
     from .. import book
@@ -1094,13 +1105,8 @@ def book_make(body: dict = Body(...)):
     """{"per_page": 1|2|4, "cover": key, "order": "day"|"species", "cover_text": str, "size": "a4"|"square"}: draws the PDF into <expedition>/Book/."""
     from .. import book
     sheet = need_sheet()
-    per_page = body.get("per_page") if body.get("per_page") in (1, 2, 4) else 2
-    cover = str(body.get("cover") or "")
-    order = "species" if body.get("order") == "species" else "day"
-    text = str(body.get("cover_text") or "")[:200]
-    size = "square" if body.get("size") == "square" else "a4"
-    return start_job("book", lambda progress: book.build(sheet, per_page, cover, progress,
-                                                         order=order, cover_text=text, size=size))
+    a = _book_args(body)
+    return start_job("book", lambda progress: book.build(sheet, progress=progress, **a))
 
 
 @app.post("/api/book/preview")
@@ -1108,13 +1114,8 @@ def book_preview(body: dict = Body(...)):
     """The same body as POST /api/book: the same pages as the PDF, smaller, to show on screen."""
     from .. import book
     sheet = need_sheet()
-    per_page = body.get("per_page") if body.get("per_page") in (1, 2, 4) else 2
-    cover = str(body.get("cover") or "")
-    order = "species" if body.get("order") == "species" else "day"
-    text = str(body.get("cover_text") or "")[:200]
-    size = "square" if body.get("size") == "square" else "a4"
-    return start_job("book", lambda progress: book.build(sheet, per_page, cover, progress, preview=True,
-                                                         order=order, cover_text=text, size=size))
+    a = _book_args(body)
+    return start_job("book", lambda progress: book.build(sheet, progress=progress, preview=True, **a))
 
 
 @app.post("/api/book/caption")

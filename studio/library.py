@@ -1,9 +1,9 @@
-from __future__ import annotations
 """The photos of an organised expedition, read straight from its day folders (read-only).
 
 Shared by the interface and the day steps (triage, identify, stars), so they do not depend on the
 inventory or the folder plan still being in the data folder.
 """
+from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 from pathlib import Path

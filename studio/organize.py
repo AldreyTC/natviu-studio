@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Step 2: folder plan (`organize`) and `undo`.
 
 Without --run (default): reads the inventory only and writes <data>/folder_plan.csv plus a summary.
@@ -9,6 +8,7 @@ Never touches the photos.
 The plan's `reason` column holds a code and, after ":", a detail (a path, a folder). `describe()`
 turns it into text in the interface language.
 """
+from __future__ import annotations
 import csv
 import os
 import re
