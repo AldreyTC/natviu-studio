@@ -7,6 +7,7 @@
 #
 # Needs a Python with requirements.txt + requirements-build.txt installed (PYTHON, default python3).
 # MAC_NOTARY_PROFILE is a profile saved once with `xcrun notarytool store-credentials`.
+# MAC_SELFTEST_RAW=<photo> runs the program's self-test on that RAW before signing.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 PY=${PYTHON:-python3}
@@ -16,6 +17,11 @@ APP="$OUT/Natviu Studio.app"
 DMG="$OUT/NatviuStudio-$VER-mac.dmg"
 
 "$PY" -m PyInstaller --noconfirm --clean --distpath "$OUT" --workpath build/pyinstaller packaging/mac/NatviuStudio.spec
+
+# Optional check of the built program on one RAW (GitHub uses a public sample photo).
+if [[ -n "${MAC_SELFTEST_RAW:-}" ]]; then
+  STUDIO_DATA="$(mktemp -d)" "$APP/Contents/MacOS/Natviu Studio" --selftest "$MAC_SELFTEST_RAW"
+fi
 
 if [[ -n "${MAC_SIGN_ID:-}" ]]; then
   # Inside out: every library and program first, the bundle last.

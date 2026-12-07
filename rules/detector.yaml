@@ -3,6 +3,9 @@
 # main-bird rule). Licence AGPL-3.0, compatible with the project's GPL-3.0.
 kind: yolo                 # yolo (ultralytics) or transformers
 model: "yolov8m.pt"        # about 50 MB, downloaded on first use
+# Fixed address of the model file, downloaded by Studio itself into <data folder>/models/
+# (the automatic download of ultralytics failed on Windows, 2026-12-07).
+model_url: "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8m.pt"
 image_side: 1280
 confidence: 0.08           # triage: below this it does not count as a bird
 

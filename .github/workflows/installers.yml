@@ -1,5 +1,6 @@
 # Installers built on GitHub's own machines.
 #
+#   - Mac: signed and notarised (job "mac", needs the secrets listed there).
 #   - Windows: PyInstaller + Inno Setup -> NatviuStudio-windows.exe (not signed yet: Windows shows
 #     "Windows protected your PC"; the page explains "More info > Run anyway").
 #   - Before packing, the built program runs its self-test (--selftest) on a public sample RAW
@@ -11,6 +12,12 @@ name: Installers
 
 on:
   workflow_dispatch:
+    inputs:
+      which:
+        description: "Which installers"
+        type: choice
+        options: [all, windows, mac]
+        default: all
   push:
     tags: ["v*"]
 
@@ -19,6 +26,7 @@ permissions:
 
 jobs:
   windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.which != 'mac'
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -32,7 +40,7 @@ jobs:
       - name: Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt -r requirements-build.txt
+          pip install -r requirements.txt -r requirements-build.txt -c packaging/constraints.txt
 
       - name: Program (PyInstaller)
         run: pyinstaller --noconfirm --clean --distpath dist --workpath build packaging/windows/NatviuStudio.spec
@@ -68,3 +76,73 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ github.ref_name }}" dist/NatviuStudio-windows.exe --clobber
+
+  # Mac (Apple silicon): signed with the Developer ID and notarised by Apple.
+  # Secrets (Settings > Secrets and variables > Actions), saved once by the maintainer:
+  #   MAC_CERT_P12_BASE64  the "Developer ID Application" certificate with its key, exported as .p12, in base64
+  #   MAC_CERT_PASSWORD    the password chosen when exporting the .p12
+  #   APPLE_ID             the Apple account e-mail
+  #   APPLE_APP_PASSWORD   an app-specific password (account.apple.com)
+  mac:
+    if: github.event_name != 'workflow_dispatch' || inputs.which != 'windows'
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      MAC_SIGN_ID: "Developer ID Application: Aldrey Cruz (LCZ47X4LU6)"
+      TEAM_ID: LCZ47X4LU6
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-build.txt -c packaging/constraints.txt
+
+      - name: Signing keychain (temporary, deleted with the machine)
+        env:
+          P12: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          [[ -n "$P12" ]] || { echo "::error::Secret MAC_CERT_P12_BASE64 is missing"; exit 1; }
+          KC="$RUNNER_TEMP/sign.keychain-db"; KC_PW=$(uuidgen)
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KC_PW" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KC_PW" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          curl -sSL -o "$RUNNER_TEMP/g2.cer" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          security import "$RUNNER_TEMP/g2.cer" -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KC_PW" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -s "$KC"
+          rm "$RUNNER_TEMP/cert.p12"
+          security find-identity -v -p codesigning "$KC"
+          xcrun notarytool store-credentials natviu-notary --apple-id "$APPLE_ID" \
+            --team-id "$TEAM_ID" --password "$APPLE_APP_PASSWORD" --keychain "$KC"
+
+      - name: Build, self-test, sign, notarise
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/sample.NEF" https://github.com/letmaik/rawpy/raw/main/test/iss030e122639.NEF
+          PYTHON=python OUT=dist MAC_SELFTEST_RAW="$RUNNER_TEMP/sample.NEF" \
+            MAC_NOTARY_PROFILE=natviu-notary bash packaging/mac/build.sh
+          cp dist/NatviuStudio-*-mac.dmg dist/NatviuStudio-mac.dmg
+          spctl -a -t open --context context:primary-signature -v dist/NatviuStudio-mac.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NatviuStudio-mac
+          path: dist/NatviuStudio-mac.dmg
+          retention-days: 14
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" dist/NatviuStudio-mac.dmg --clobber

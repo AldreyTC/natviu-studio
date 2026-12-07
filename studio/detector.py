@@ -8,7 +8,7 @@ import os
 
 import yaml
 
-from .paths import RULES
+from .paths import DATA, RULES
 
 _LOADED = None
 COCO_BIRD = 14  # YOLOv8's "bird" class
@@ -24,13 +24,31 @@ def _device():
         "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
 
+def _weights(r: dict) -> str:
+    """The YOLO model file: a path given in the rules, or the file kept in <data folder>/models/
+    (downloaded once from model_url)."""
+    name = r["model"]
+    if os.path.isabs(name) or not r.get("model_url"):
+        return name
+    f = DATA / "models" / name
+    if not f.exists():
+        import shutil
+        import urllib.request
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".part")
+        with urllib.request.urlopen(r["model_url"], timeout=60) as resp, open(tmp, "wb") as out:
+            shutil.copyfileobj(resp, out, 1 << 20)
+        tmp.replace(f)
+    return str(f)
+
+
 def _load():
     global _LOADED
     if _LOADED is None:
         r = rules()
         if r.get("kind", "yolo") == "yolo":
             from ultralytics import YOLO
-            _LOADED = YOLO(r["model"]), None, COCO_BIRD, _device(), r
+            _LOADED = YOLO(_weights(r)), None, COCO_BIRD, _device(), r
         else:
             from transformers import AutoImageProcessor, AutoModelForObjectDetection
             device = _device()
