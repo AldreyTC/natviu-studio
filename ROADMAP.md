@@ -13,7 +13,7 @@ project.
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
-| 7 | Improvements and the expedition book | **In progress**: 9 of 13 items and the book's first version (2026-12-07) |
+| 7 | Improvements and the expedition book | **In progress**: 10 of 13 items and the book's first version (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -330,6 +330,13 @@ most use for the birder for the least work first. Each item is committed on its 
    **Done when:** a caption written on the screen shows in the preview and the PDF under its photo
    (up to two lines, the photo a little smaller to make room), is still there after a restart, and
    an empty caption removes it.
+   **Done** (2026-12-07): "Your captions" on the Book screen opens a list of the book's photos (a
+   thumbnail, the species, day, time and file) with one field each; leaving the field keeps the
+   text (up to 160 characters) and an empty field removes it. In the book the caption is the last
+   line under the photo, in italics, up to two lines; on a page with a caption the photos are a
+   little smaller, so the page count does not change. Checked in the browser on the test
+   expedition: two captions (one long, on two lines) showed in the preview, the file kept them
+   across a restart, and clearing one removed it.
 13. **Book: a square size.** Besides A4, a square page (21 × 21 cm, the size of many photo books),
    and "1 photo a page" for both sizes, so a single photo can fill a square page.
    **Done when:** the screen's page count is right for each size, order and photos per page, the

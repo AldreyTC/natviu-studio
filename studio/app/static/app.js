@@ -1718,6 +1718,7 @@ function drawBook() {
       ${v.file ? `<div class="muted small2">${h(v.file)}</div>` : ""}`
       : `<div class="muted">${h(t("No developed 5★ photo yet. Develop and export some photos first."))} <a href="#develop">${h(t("Develop"))}</a></div>`}
     </div>
+    ${ready ? bookCaptions(v, B) : ""}
     ${ready && B.preview ? bookPreview(B.preview) : ""}`;
   $("#screen").innerHTML = `<div class="layout"><main class="main">${main}</main></div>`;
   $("#foot").innerHTML = `<span>${h(t("The book uses only the photos you developed. An older PDF goes to the _to_delete folder."))}</span>`;
@@ -1744,6 +1745,20 @@ function drawBook() {
       });
     } catch (e) { fail(e); }
   };
+  const caps = $("#bk-caps");
+  if (caps) caps.ontoggle = () => { B.capsOpen = caps.open; };
+  document.querySelectorAll("#bk-caps input[data-key]").forEach((el) => (el.onchange = async () => {
+    try {
+      const r = await api("/api/book/caption", { day: el.dataset.day, key: el.dataset.key, text: el.value });
+      const p = v.book_photos.find((x) => x.key === el.dataset.key && x.day === el.dataset.day);
+      if (p) p.caption = r.caption;
+      el.value = r.caption;
+      const n = v.book_photos.filter((x) => x.caption).length;
+      $("#bk-caps-n").textContent = capsCount(n);
+      toast(r.caption ? t("Caption kept.") : t("Caption removed."));
+      if (B.preview) { B.preview = null; const pv = $("#bk-pages"); if (pv) pv.remove(); }
+    } catch (e) { fail(e); }
+  }));
   document.querySelectorAll("#bk-pages .bkpage").forEach((el) => (el.onclick = () => el.classList.toggle("big")));
   const make = $("#bk-make");
   if (make) make.onclick = async () => {
@@ -1755,6 +1770,20 @@ function drawBook() {
   const open = (folder) => async () => { try { await api("/api/book/open", { folder }); } catch (e) { fail(e); } };
   if ($("#bk-open")) $("#bk-open").onclick = open(false);
   if ($("#bk-folder")) $("#bk-folder").onclick = open(true);
+}
+
+const capsCount = (n) => (n === 1 ? t("1 written") : n ? t("{n} written", { n }) : t("optional: a short text of yours under any photo"));
+
+// The user's own captions: one line per photo of the book, kept as soon as the field is left.
+function bookCaptions(v, B) {
+  const n = v.book_photos.filter((p) => p.caption).length;
+  return `<details class="card bkcaps" id="bk-caps" ${B.capsOpen ? "open" : ""}>
+      <summary><b>${h(t("Your captions"))}</b> <span class="muted small2" id="bk-caps-n">${h(capsCount(n))}</span></summary>
+      <div class="bkcaplist">${v.book_photos.map((p) => `<div class="bkcap">
+        <img loading="lazy" src="/api/thumb/${encodeURIComponent(p.day)}/${encodeURIComponent(p.key)}" alt="">
+        <div><div class="small2"><b>${h(p.name || t("Species pending"))}</b> <span class="muted">${h(fmtDay(p.day))} ${h(p.time)} · ${h(p.key)}</span></div>
+        <input class="i" maxlength="160" data-day="${h(p.day)}" data-key="${h(p.key)}" value="${h(p.caption)}" placeholder="${h(t("e.g. The first one we saw, right by the hotel"))}"></div></div>`).join("")}</div>
+    </details>`;
 }
 
 function bookPreview(pv) {

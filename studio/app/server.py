@@ -1115,6 +1115,15 @@ def book_preview(body: dict = Body(...)):
                                                          order=order, cover_text=text))
 
 
+@app.post("/api/book/caption")
+def book_caption(body: dict = Body(...)):
+    """{"day", "key", "text"}: the user's own caption under a photo of the book ("" removes it)."""
+    from .. import book
+    day, key = str(body.get("day") or ""), str(body.get("key") or "")
+    _find(day, key)
+    return {"ok": True, "caption": book.save_caption(need_sheet(), day, key, str(body.get("text") or ""))}
+
+
 @app.get("/api/book/page/{n}")
 def book_page(n: int):
     from .. import book

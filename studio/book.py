@@ -97,6 +97,7 @@ def collect(sheet: dict) -> dict:
         cc = ids.get("country", "") or sheet.get("country_code", "")
         names = _read_json(w / "species.json", {})
         groups = _read_json(w / "groups.json", {})
+        captions = _read_json(w / CAPTIONS, {})
         data = dv.load(sheet, day)
         auto = _read_json(w / "ratings.json", {})
         tri = {Path(r["file"]).stem: r for r in csv.DictReader(open(w / "triage.csv", encoding="utf-8"))} \
@@ -115,13 +116,35 @@ def collect(sheet: dict) -> dict:
             score = next((v.get("score") or 0 for f, v in auto.items() if Path(f).stem == k), 0)
             photos.append(dict(key=k, file=str(jpg), name=shown, sci=e["sci"] if e else "", group=group,
                                group_label=G.label(group, lang) if group else "", place=place,
-                               time=(r.get("datetime") or "")[11:16], captive=place in captive, score=float(score or 0), day=day))
+                               time=(r.get("datetime") or "")[11:16], captive=place in captive, score=float(score or 0), day=day,
+                               caption=str(captions.get(k) or "")))
         photos.sort(key=lambda p: (p["time"], p["key"]))
         it = itinerary.get(day, {})
         places = [s.get("place") for s in it.get("segments", []) if s.get("place")] or [it.get("folder", "")]
         places = list(dict.fromkeys(p for p in places if p))
         days.append(dict(day=day, places=places, photos=photos))
     return dict(days=days)
+
+
+CAPTIONS = "captions.json"           # the user's own captions of one day: {key: text}
+CAPTION_MAX = 160
+
+
+def save_caption(sheet: dict, day: str, key: str, text: str) -> str:
+    """Keeps (or, when empty, removes) the user's caption of one photo; returns the text kept."""
+    import json
+    f = Path(sheet["destination"]) / WORK / day / CAPTIONS
+    caps = _read_json(f, {})
+    text = " ".join((text or "").split())[:CAPTION_MAX]
+    if text:
+        caps[key] = text
+    else:
+        caps.pop(key, None)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(caps, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(f)
+    return text
 
 
 def summary(sheet: dict) -> dict:
@@ -135,6 +158,8 @@ def summary(sheet: dict) -> dict:
                 pages={o: {pp: _page_count(c, pp, o) for pp in (2, 4)} for o in ORDERS}, file=str(out_file(sheet)) if out_file(sheet).exists() else "",
                 covers=[dict(key=p["key"], name=p["name"] or p["group_label"], day=d["day"])
                         for d in c["days"] for p in sorted(d["photos"], key=lambda p: -p["score"])],
+                book_photos=[dict(key=p["key"], day=d["day"], name=p["name"] or p["group_label"], time=p["time"],
+                             caption=p["caption"]) for d in c["days"] for p in d["photos"]],
                 best=(default_cover([p for d in c["days"] for p in d["photos"]]) or {}).get("key", ""))
 
 
@@ -284,9 +309,19 @@ def _caption(d, p: dict, x: int, y: int, width: int, big: bool, dated: bool = Fa
     if p["captive"]:
         where += " · " + _("captive")
     d.text((x, y), _fit(d, where, f3, width), font=f3, fill=SOFT)
+    if p.get("caption"):
+        y += int(f3.size * 1.5)
+        f4 = font("serif_italic", 30 if big else 25)
+        lines = _wrap(d, p["caption"], f4, width)
+        if len(lines) > 2:
+            lines = [lines[0], _fit(d, " ".join(lines[1:]), f4, width)]
+        for line in lines:
+            d.text((x, y), line, font=f4, fill=INK)
+            y += int(f4.size * 1.3)
 
 
 CAPTION_H = {True: 170, False: 140}
+OWN_CAPTION_H = {True: 100, False: 85}   # room for two lines of the user's own caption
 
 
 def _section_pages(sec: dict, per_page: int):
@@ -311,8 +346,9 @@ def _section_pages(sec: dict, per_page: int):
             cw, ch = (W - 2 * M - 60) // 2, area_h // 2
             cells = [(M + (i % 2) * (cw + 60), top + (i // 2) * ch, cw, ch) for i in range(4)]
         big = per_page == 2
+        cap_h = CAPTION_H[big] + (OWN_CAPTION_H[big] if any(p["caption"] for p in chunk) else 0)
         for p, (x, y, cw, ch) in zip(chunk, cells):
-            img = _photo(p["file"], cw, ch - CAPTION_H[big] - 30)
+            img = _photo(p["file"], cw, ch - cap_h - 30)
             page.paste(img, (x + (cw - img.width) // 2 if not big else x + (cw - img.width) // 2, y))
             _caption(d, p, x + (cw - img.width) // 2, y + img.height + 20, max(img.width, cw // 2), big, sec["dated"])
         yield page, chunk

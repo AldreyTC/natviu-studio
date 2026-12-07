@@ -220,6 +220,11 @@ select.i.grp { width: auto; max-width: 100%; }
 /* the book's on-screen preview: pages side by side, a click shows one larger */
 .bkpages { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; margin-top: 10px; }
 .bkpage { margin: 0; cursor: zoom-in; }
+.bkcaps summary { cursor: pointer; }
+.bkcaplist { display: grid; gap: 10px; margin-top: 12px; max-height: 520px; overflow: auto; }
+.bkcap { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; }
+.bkcap img { width: 84px; height: 56px; object-fit: cover; border-radius: 3px; background: var(--line); }
+.bkcap .i { width: 100%; margin-top: 4px; }
 .bkpage img { width: 100%; display: block; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.35); border-radius: 2px; }
 .bkpage figcaption { text-align: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
 .bkpage.big { grid-column: 1 / -1; cursor: zoom-out; max-width: 820px; justify-self: center; width: 100%; }
