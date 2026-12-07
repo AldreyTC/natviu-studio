@@ -13,7 +13,7 @@ const S = {
   tab: { on: false, changes: null, open: false, info: null },
   chk: { day: null, view: null, pick: {}, built: null },
   pub: { day: null, view: null, pick: { ebird: {}, wikiaves: {} } },
-  book: { view: null, per_page: 2, cover: "", order: "day", text: "" },
+  book: { view: null, per_page: 2, cover: "", order: "day", text: "", size: "a4" },
 };
 
 // ---------- helpers ----------
@@ -1698,14 +1698,18 @@ function drawBook() {
   const ready = v.photos > 0;
   const opts = v.covers.map((c) => `<option value="${h(c.key)}" ${c.key === B.cover ? "selected" : ""}>${h(fmtDay(c.day))} · ${h(c.name || t("Species pending"))} · ${h(c.key)}</option>`).join("");
   const main = `<div><div class="r">${h(t("Book"))}</div><h2>${h(t("The expedition book"))}</h2>
-      <p class="lead">${h(t("A PDF to keep, give or print on A4: a cover, the edited 5★ photos by day or by species, species, place and time, and the species list of the trip."))}</p></div>
+      <p class="lead">${h(t("A PDF to keep, give or print (A4 or square): a cover, the edited 5★ photos by day or by species, species, place and time, and the species list of the trip."))}</p></div>
     <div class="card">
       <div>${h(t("{d} days with photos · {s} species · {p} photos", { d: v.days_with_photos, s: v.species, p: v.photos }))}${v.others ? " · " + h(t("other animals or subjects: {n}", { n: v.others })) : ""}</div>
       ${v.missing.length ? `<div class="muted small2">${h(t("Days with no developed 5★ photo yet (they stay out): {days}.", { days: v.missing.map(fmtDay).join(", ") }))} <a href="#develop">${h(t("Develop"))}</a></div>` : ""}
       ${ready ? `
       <div class="small2" style="display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center"><span>${h(t("Photos per page:"))}</span>
-        <label><input type="radio" name="bk-pp" value="2" ${B.per_page === 2 ? "checked" : ""}> ${h(t("2, large ({n} pages)", { n: v.pages[B.order][2] }))}</label>
-        <label><input type="radio" name="bk-pp" value="4" ${B.per_page === 4 ? "checked" : ""}> ${h(t("4, smaller ({n} pages)", { n: v.pages[B.order][4] }))}</label></div>
+        <label><input type="radio" name="bk-pp" value="1" ${B.per_page === 1 ? "checked" : ""}> ${h(t("1, the whole page ({n} pages)", { n: v.pages_by[B.size][B.order][1] }))}</label>
+        <label><input type="radio" name="bk-pp" value="2" ${B.per_page === 2 ? "checked" : ""}> ${h(t("2, large ({n} pages)", { n: v.pages_by[B.size][B.order][2] }))}</label>
+        <label><input type="radio" name="bk-pp" value="4" ${B.per_page === 4 ? "checked" : ""}> ${h(t("4, smaller ({n} pages)", { n: v.pages_by[B.size][B.order][4] }))}</label></div>
+      <div class="small2" style="display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center"><span>${h(t("Page size:"))}</span>
+        <label><input type="radio" name="bk-size" value="a4" ${B.size === "a4" ? "checked" : ""}> ${h(t("A4 (21 × 29.7 cm)"))}</label>
+        <label><input type="radio" name="bk-size" value="square" ${B.size === "square" ? "checked" : ""}> ${h(t("Square (21 × 21 cm), like a photo book"))}</label></div>
       <div class="small2" style="display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center"><span>${h(t("Order of the photos:"))}</span>
         <label><input type="radio" name="bk-order" value="day" ${B.order === "day" ? "checked" : ""}> ${h(t("By day"))}</label>
         <label><input type="radio" name="bk-order" value="species" ${B.order === "species" ? "checked" : ""}> ${h(t("By species, A to Z"))}</label></div>
@@ -1725,6 +1729,7 @@ function drawBook() {
   // a change of options makes the preview old: show it again with the new ones
   const again = () => { if (B.preview) { B.preview = null; drawBook(); } };
   document.querySelectorAll("[name=bk-pp]").forEach((el) => (el.onchange = () => { B.per_page = Number(el.value); again(); }));
+  document.querySelectorAll("[name=bk-size]").forEach((el) => (el.onchange = () => { B.size = el.value; B.preview = null; drawBook(); }));
   document.querySelectorAll("[name=bk-order]").forEach((el) => (el.onchange = () => { B.order = el.value; B.preview = null; drawBook(); }));
   const txt = $("#bk-text");
   if (txt) {
@@ -1736,7 +1741,7 @@ function drawBook() {
   const prev = $("#bk-preview");
   if (prev) prev.onclick = async () => {
     try {
-      await api("/api/book/preview", { per_page: B.per_page, cover: B.cover, order: B.order, cover_text: B.text });
+      await api("/api/book/preview", { per_page: B.per_page, cover: B.cover, order: B.order, cover_text: B.text, size: B.size });
       await watchJob(async (r) => {
         B.preview = { pages: r.pages, stamp: Date.now() };
         drawBook();
@@ -1763,7 +1768,7 @@ function drawBook() {
   const make = $("#bk-make");
   if (make) make.onclick = async () => {
     try {
-      await api("/api/book", { per_page: B.per_page, cover: B.cover, order: B.order, cover_text: B.text });
+      await api("/api/book", { per_page: B.per_page, cover: B.cover, order: B.order, cover_text: B.text, size: B.size });
       await watchJob(async (r) => { toast(t("Book ready: {n} pages.", { n: r.pages })); await renderBook(); });
     } catch (e) { fail(e); }
   };

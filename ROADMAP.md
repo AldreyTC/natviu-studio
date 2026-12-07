@@ -13,7 +13,7 @@ project.
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
-| 7 | Improvements and the expedition book | **In progress**: 10 of 13 items and the book's first version (2026-12-07) |
+| 7 | Improvements and the expedition book | **In progress**: 11 of 13 items and the book's first version (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -342,6 +342,14 @@ most use for the birder for the least work first. Each item is committed on its 
    **Done when:** the screen's page count is right for each size, order and photos per page, the
    preview and the PDF agree, and on the square page nothing (cover, captions, species list)
    overflows.
+   **Done** (2026-12-07): "Page size: A4 / Square (21 × 21 cm), like a photo book" and "1, the whole
+   page" on the Book screen. On a square page two photos stand side by side; the cover photo gets
+   the room the title and the cover text leave (both up to two lines, a longer one ends in "…").
+   Captions may now use the whole width of their column. On the test expedition all 12 choices
+   (2 sizes × 2 orders × 1, 2 or 4 a page) gave the page count the screen announced; on the real
+   park day too (A4: 37, 20 and 11 pages; square: 38, 21 and 12). The square PDF made from the
+   screen has 4 pages of 21 × 21 cm. Also fixed: the book summary keeps `pages` as before (A4, by
+   day) for the AI assistant; the other choices are in `pages_by`.
 
 ### The expedition book
 
@@ -381,8 +389,8 @@ eBird taxonomy), other groups (`groups.json`), the developed JPEGs (`Edited/`, l
   remainder no longer takes a page of its own.
   **Still to do:** the real 21-day trip (only one day of it is processed so far), opening on
   Windows, and a printed page.
-- **Later:** the user's own captions, a page with the map of the places, a square photo-book size
-  ("per species" order and a cover text: phase 7, item 11).
+- **Later:** a page with the map of the places ("per species" order, a cover text, the user's own
+  captions and a square size: phase 7, items 11 to 13).
 
 ## AI assistants (MCP)
 

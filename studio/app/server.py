@@ -1091,15 +1091,16 @@ def book_view():
 
 @app.post("/api/book")
 def book_make(body: dict = Body(...)):
-    """{"per_page": 2|4, "cover": key, "order": "day"|"species", "cover_text": str}: draws the PDF into <expedition>/Book/."""
+    """{"per_page": 1|2|4, "cover": key, "order": "day"|"species", "cover_text": str, "size": "a4"|"square"}: draws the PDF into <expedition>/Book/."""
     from .. import book
     sheet = need_sheet()
-    per_page = 4 if body.get("per_page") == 4 else 2
+    per_page = body.get("per_page") if body.get("per_page") in (1, 2, 4) else 2
     cover = str(body.get("cover") or "")
     order = "species" if body.get("order") == "species" else "day"
     text = str(body.get("cover_text") or "")[:200]
+    size = "square" if body.get("size") == "square" else "a4"
     return start_job("book", lambda progress: book.build(sheet, per_page, cover, progress,
-                                                         order=order, cover_text=text))
+                                                         order=order, cover_text=text, size=size))
 
 
 @app.post("/api/book/preview")
@@ -1107,12 +1108,13 @@ def book_preview(body: dict = Body(...)):
     """The same body as POST /api/book: the same pages as the PDF, smaller, to show on screen."""
     from .. import book
     sheet = need_sheet()
-    per_page = 4 if body.get("per_page") == 4 else 2
+    per_page = body.get("per_page") if body.get("per_page") in (1, 2, 4) else 2
     cover = str(body.get("cover") or "")
     order = "species" if body.get("order") == "species" else "day"
     text = str(body.get("cover_text") or "")[:200]
+    size = "square" if body.get("size") == "square" else "a4"
     return start_job("book", lambda progress: book.build(sheet, per_page, cover, progress, preview=True,
-                                                         order=order, cover_text=text))
+                                                         order=order, cover_text=text, size=size))
 
 
 @app.post("/api/book/caption")

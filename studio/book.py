@@ -25,7 +25,9 @@ from .i18n import _, language
 from .paths import RULES, WORK
 
 DPI = 200
-W, H = 1654, 2339                    # A4 at 200 dpi
+W = 1654                             # 21 cm at 200 dpi: the width of both sizes
+SIZES = {"a4": 2339, "square": 1654}  # page height of each size, at 200 dpi (A4; 21 × 21 cm)
+PER_PAGE = (1, 2, 4)
 M = 140                              # margin
 INK, SOFT, LINE = (24, 22, 18), (110, 104, 94), (200, 194, 184)
 
@@ -155,7 +157,8 @@ def summary(sheet: dict) -> dict:
     return dict(days=len(c["days"]), days_with_photos=sum(1 for d in c["days"] if d["photos"]),
                 photos=n, species=len(birds), others=len({p["name"] for d in c["days"] for p in d["photos"] if p["group"]}),
                 missing=[d["day"] for d in c["days"] if not d["photos"]],
-                pages={o: {pp: _page_count(c, pp, o) for pp in (2, 4)} for o in ORDERS}, file=str(out_file(sheet)) if out_file(sheet).exists() else "",
+                pages={pp: _page_count(c, pp) for pp in (2, 4)},       # A4, by day (as before)
+                pages_by={z: {o: {pp: _page_count(c, pp, o, z) for pp in PER_PAGE} for o in ORDERS} for z in SIZES}, file=str(out_file(sheet)) if out_file(sheet).exists() else "",
                 covers=[dict(key=p["key"], name=p["name"] or p["group_label"], day=d["day"])
                         for d in c["days"] for p in sorted(d["photos"], key=lambda p: -p["score"])],
                 book_photos=[dict(key=p["key"], day=d["day"], name=p["name"] or p["group_label"], time=p["time"],
@@ -189,7 +192,7 @@ def _sections(days: list, order: str, lang: str) -> list:
                  photos=photos, dated=True)]
 
 
-def _page_count(c: dict, per_page: int, order: str = "day") -> int:
+def _page_count(c: dict, per_page: int, order: str = "day", size: str = "a4") -> int:
     from math import ceil
     days = [d for d in c["days"] if d["photos"]]
     if not days:
@@ -200,7 +203,7 @@ def _page_count(c: dict, per_page: int, order: str = "day") -> int:
     birds = {p["sci"] or p["name"] for p in photos if p["name"] and not p["group"]}
     others = {(p["name"] or p["group_label"], p["group_label"]) for p in photos if p["group"]}
     lines = [("h", None)] + [("b", None)] * len(birds) + ([("gap", None), ("h", None)] + [("o", None)] * len(others) if others else [])
-    return 1 + body + len(_list_pages(lines))
+    return 1 + body + len(_list_pages(lines, SIZES.get(size, SIZES["a4"])))
 
 
 def out_file(sheet: dict) -> Path:
@@ -286,7 +289,7 @@ def _photo(path: str, box_w: int, box_h: int) -> Image.Image:
         return im.copy()
 
 
-def _footer(d, page: int, title: str):
+def _footer(d, page: int, title: str, H: int):
     f = font("sans", 26)
     d.line((M, H - M + 30, W - M, H - M + 30), fill=LINE, width=2)
     d.text((M, H - M + 48), _fit(d, title, f, W - 2 * M - 120), font=f, fill=SOFT)
@@ -324,8 +327,9 @@ CAPTION_H = {True: 170, False: 140}
 OWN_CAPTION_H = {True: 100, False: 85}   # room for two lines of the user's own caption
 
 
-def _section_pages(sec: dict, per_page: int):
-    """Yields (Image, photos on it) for the pages of one section (a day, or all by species)."""
+def _section_pages(sec: dict, per_page: int, H: int):
+    """Yields (Image, photos on it) for the pages of one section (a day, or all by species). H: the
+    page height (A4 or square). On a square page two photos stand side by side, not one above."""
     photos = sec["photos"]
     head_h = 230
     for start in range(0, len(photos), per_page):
@@ -340,24 +344,30 @@ def _section_pages(sec: dict, per_page: int):
             top += head_h
         chunk = photos[start:start + per_page]
         area_h = H - M - top - 40
-        if per_page == 2:
+        if per_page == 1:
+            cells = [(M, top, W - 2 * M, area_h)]
+        elif per_page == 2 and H > W:
             cells = [(M, top + i * area_h // 2, W - 2 * M, area_h // 2) for i in range(2)]
+        elif per_page == 2:
+            cw = (W - 2 * M - 60) // 2
+            cells = [(M + i * (cw + 60), top, cw, area_h) for i in range(2)]
         else:
             cw, ch = (W - 2 * M - 60) // 2, area_h // 2
             cells = [(M + (i % 2) * (cw + 60), top + (i // 2) * ch, cw, ch) for i in range(4)]
-        big = per_page == 2
+        big = per_page <= 2
         cap_h = CAPTION_H[big] + (OWN_CAPTION_H[big] if any(p["caption"] for p in chunk) else 0)
         for p, (x, y, cw, ch) in zip(chunk, cells):
             img = _photo(p["file"], cw, ch - cap_h - 30)
-            page.paste(img, (x + (cw - img.width) // 2 if not big else x + (cw - img.width) // 2, y))
-            _caption(d, p, x + (cw - img.width) // 2, y + img.height + 20, max(img.width, cw // 2), big, sec["dated"])
+            page.paste(img, (x + (cw - img.width) // 2, y))
+            left = x + (cw - img.width) // 2
+            _caption(d, p, left, y + img.height + 20, x + cw - left, big, sec["dated"])
         yield page, chunk
 
 
 LINE_H = {"h": 90, "gap": 40, "b": 52, "o": 52}       # height of each line of the species list
 
 
-def _list_pages(lines: list) -> list:
+def _list_pages(lines: list, H: int) -> list:
     """The species list cut into pages by the height of its lines (the footer stays clear)."""
     pages, page, y = [], [], M
     for line in lines:
@@ -375,14 +385,16 @@ def _list_pages(lines: list) -> list:
 
 
 def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, preview: bool = False,
-          order: str = "day", cover_text: str = "") -> dict:
+          order: str = "day", cover_text: str = "", size: str = "a4") -> dict:
     """Draws the book and writes it to <expedition>/Book/<expedition>.pdf (an older one goes to
-    _to_delete/). per_page: 2 or 4 photos a page. preview=True: the same pages, smaller, as JPEGs in
+    _to_delete/). per_page: 1, 2 or 4 photos a page. size: "a4" or "square" (21 × 21 cm). preview=True: the same pages, smaller, as JPEGs in
     _studio/book_preview/ to show on screen; no PDF is written. order: "day" (a chapter a day) or
     "species" (A to Z, each caption with its date). cover_text: a line of the user's under the title."""
     from .develop import keep_old
-    if per_page not in (2, 4):
+    if per_page not in PER_PAGE:
         per_page = 2
+    size = size if size in SIZES else "a4"
+    H = SIZES[size]
     lang = language()
     c = collect(sheet)
     days = [d for d in c["days"] if d["photos"]]
@@ -392,7 +404,7 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
     title = (sheet.get("title") or pretty(sheet.get("expedition", ""))).replace("_", " ")
     order = order if order in ORDERS else "day"
     cover_text = " ".join((cover_text or "").split())[:200]
-    total = _page_count(c, per_page, order)
+    total = _page_count(c, per_page, order, size)
     f = out_file(sheet)
     dest = Path(sheet["destination"])
     tmp = f.with_name(f.stem + ".part.pdf")
@@ -426,16 +438,21 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
     page = Image.new("RGB", (W, H), "white")
     dr = ImageDraw.Draw(page)
     best = next((p for p in all_photos if p["key"] == cover), None) or default_cover(all_photos)
-    img = _photo(best["file"], W - 2 * M, int(H * 0.55))
+    ft, fc = font("serif_bold", 96), font("serif_italic", 52)
+    def two(text, f):                      # at most two lines; a longer text ends in "…"
+        lines = _wrap(dr, text, f, W - 2 * M)
+        return lines if len(lines) <= 2 else [lines[0], _fit(dr, " ".join(lines[1:]), f, W - 2 * M)]
+    t_lines = two(title, ft)
+    c_lines = two(cover_text, fc) if cover_text else []
+    text_h = 90 + 112 * len(t_lines) + (66 * len(c_lines) + 20 if c_lines else 0) + 160 + 80
+    img = _photo(best["file"], W - 2 * M, min(int(H * 0.55), H - 2 * M - 40 - text_h))
     page.paste(img, ((W - img.width) // 2, M + 40))
     y = M + 40 + img.height + 90
-    ft = font("serif_bold", 96)
-    for line in _wrap(dr, title, ft, W - 2 * M):
+    for line in t_lines:
         dr.text((M, y), line, font=ft, fill=INK)
         y += 112
-    if cover_text:
-        fc = font("serif_italic", 52)
-        for line in _wrap(dr, cover_text, fc, W - 2 * M)[:2]:
+    if c_lines:
+        for line in c_lines:
             dr.text((M, y + 10), line, font=fc, fill=INK)
             y += 66
         y += 20
@@ -450,8 +467,8 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
 
     # the photos: a chapter a day, or all by species
     for sec in _sections(days, order, lang):
-        for img, chunk in _section_pages(sec, per_page):
-            _footer(ImageDraw.Draw(img), pages + 1, title)
+        for img, chunk in _section_pages(sec, per_page, H):
+            _footer(ImageDraw.Draw(img), pages + 1, title, H)
             for p in chunk:
                 b = birds.get(p["sci"] or p["name"])
                 if b and b["page"] is None and not p["group"]:
@@ -464,7 +481,7 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
     lines = [("h", _("Species of the trip ({n})", n=len(rows)))] + [("b", b) for b in rows]
     if others:
         lines += [("gap", None), ("h", _("Other animals and subjects"))] + [("o", o) for o in others]
-    for chunk in _list_pages(lines):
+    for chunk in _list_pages(lines, H):
         page = Image.new("RGB", (W, H), "white")
         dr = ImageDraw.Draw(page)
         y = M
@@ -488,11 +505,11 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
                 fr = font("sans", 26)
                 dr.text((W - M - _text_w(dr, v[1], fr), y + 4), v[1], font=fr, fill=SOFT)
                 y += 52
-        _footer(dr, pages + 1, title)
+        _footer(dr, pages + 1, title, H)
         add(page)
 
     if pdf is None:
-        return dict(pages=pages, photos=len(all_photos), species=len(birds), per_page=per_page,
+        return dict(pages=pages, photos=len(all_photos), species=len(birds), per_page=per_page, size=size,
                     cover=best["key"], preview=True)
     pdf.close()
     keep_old(dest, f)
