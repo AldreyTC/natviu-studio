@@ -13,7 +13,7 @@ project.
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
-| 7 | Improvements and the expedition book | **In progress**: 6 of 7 items and the book's first version (2026-12-07) |
+| 7 | Improvements and the expedition book | **In progress**: 6 of 10 items and the book's first version (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -268,6 +268,23 @@ most use for the birder for the least work first. Each item is committed on its 
    52, the same stars as the photographer in 128 of 225 photos (117 before). The eye model added
    nothing on top. Still open: fewer 5★ (93 against the photographer's 52; the pose rule promotes
    too many), and more days to check these weights.
+8. **Two marks besides the stars: "Develop" and "Only record".** Stars say only how good a photo is.
+   "Develop" says which photos go on to Develop, eBird, WikiAves and the book; it starts on the 5★
+   (and landscapes with 4★) and the user turns it on or off on any photo. "Only record" is put by
+   Studio on the best photo of a scene with no good photo (until now that photo got 5★ to be
+   registered); it stays at its real stars and is marked to develop. Both go to the `.xmp` Studio
+   writes (a green label for "Develop"), never to the user's own `.xmp`.
+   **Done when:** on the real park day a poor-but-only photo keeps 3★ or less and is still listed
+   in Develop; a mark changed on the tablet or the computer shows on the other, and Develop,
+   publishing and the book follow it.
+9. **Fewer 5★.** On the real park day Studio gives 5★ to 93 photos and the photographer to 52.
+   **Done when:** about as many 5★ as the photographer, still at least 40 of the photographer's 52
+   among Studio's 5★ or "Only record".
+10. **"About" in the menu.** The licence (GPL-3.0) and the credits of everything Studio uses (models,
+   data and programs, with their licences), the Natviu family for birders (the portal, the Auvis
+   app and Avistur), a line asking for help and a link to Natviu's support page.
+   **Done when:** the page opens from the menu in Portuguese and English and every model and list
+   Studio downloads is credited with its licence.
 
 ### The expedition book
 
