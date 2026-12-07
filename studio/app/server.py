@@ -980,6 +980,19 @@ def publish_mark(day: str, body: dict = Body(...)):
     return {"marked": P.mark_sent(sheet, day, site, [str(k) for k in body.get("keys") or []])}
 
 
+@app.post("/api/publish/limit")
+def publish_limit(body: dict = Body(...)):
+    """{"wikiaves_per_day": 60}: the user's WikiAves limit, which depends on their status there."""
+    try:
+        n = int(body.get("wikiaves_per_day"))
+    except (TypeError, ValueError):
+        raise HTTPException(400)
+    if not 1 <= n <= 1000:
+        raise HTTPException(400)
+    save_settings(wikiaves_per_day=n)
+    return {"wikiaves_per_day": n}
+
+
 @app.post("/api/publish/captive")
 def publish_captive(body: dict = Body(...)):
     """{"place": "...", "captive": true}: a place with captive birds is never published."""

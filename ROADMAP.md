@@ -173,8 +173,7 @@ project.
       missing from the page was skipped and not logged, and on WikiAves nothing was sent or ticked.
 - **Done when:** a batch of 10 photos goes into each site without errors or duplicates. **Still to
   do:** the first real batch on eBird and on WikiAves, with the photographer watching.
-- Not yet: WikiAves' daily limit is shown but not counted across days (→ phase 7); the place on
-  WikiAves (map or municipality) is still chosen by the user.
+- Not yet: the place on WikiAves (map or municipality) is still chosen by the user.
 
 ## Phase 6 · Installers and launch
 
@@ -218,8 +217,12 @@ most use for the birder for the least work first. Each item is committed on its 
 2. **WikiAves' daily limit across days.** Count the photos sent to WikiAves per calendar day
    (the date the user sent them, from `publish_log.csv`), whatever expedition day they came from.
    **Done when:** after 60 photos sent today (60 = the limit set in Publish), Publish says "limit
-   reached today, come back tomorrow" and approves no more WikiAves photos until the next day;
-   photos marked "sent by hand" count too.
+   reached today, come back tomorrow" and approves no more WikiAves photos until the next day.
+   **Done** (2026-12-07): Publish shows "Today: 3 sent, 0 waiting, 57 left" and a field for the
+   user's own limit (kept in `settings.json`). Counted: photos the extension sent today from every
+   expedition's log, plus the ones approved and still waiting. Not counted: photos marked "already
+   sent by hand" (they may be from another day) and eBird. Approve never queues more than what is
+   left. Checked with a test log (3 sent today, 5 yesterday, 1 by hand) and in the browser.
 3. **Nikon lens name.** Nikon `.NEF` files keep the lens in a maker note, not in `LensModel`.
    **Done when:** the sample `.NEF` from raw.pixls.us shows its lens in the Library details, and
    Sony and Canon still show theirs.

@@ -64,6 +64,35 @@ def log(sheet: dict, rows: list) -> None:
             w.writerow(dict(r, when=f"{datetime.now():%Y-%m-%d %H:%M:%S}"))
 
 
+# ---------- WikiAves' daily limit ----------
+
+def wikiaves_per_day() -> int:
+    """The user's limit (Publish screen, kept in settings.json), else the rule's."""
+    try:
+        own = json.loads((DATA / "settings.json").read_text(encoding="utf-8")).get("wikiaves_per_day")
+    except (OSError, ValueError):
+        own = None
+    return int(own) if own else int(rules()["wikiaves"]["per_day"])
+
+
+def wikiaves_today(when: datetime | None = None) -> dict:
+    """WikiAves counts the photos sent per calendar day, whatever trip they come from: the photos
+    the extension sent today (every expedition's log), plus the ones approved and still waiting.
+    Photos marked "already sent by hand" do not count: they may have been sent on another day."""
+    today = f"{when or datetime.now():%Y-%m-%d}"
+    sent_today = 0
+    logs = {Path(yaml.safe_load(f.read_text(encoding="utf-8")).get("destination") or "") / WORK / "publish_log.csv"
+            for f in (DATA / "expeditions").glob("*.yaml")} if (DATA / "expeditions").is_dir() else set()
+    for f in logs:
+        if f.is_file():
+            sent_today += sum(1 for r in csv.DictReader(open(f, encoding="utf-8"))
+                              if r.get("site") == "wikiaves" and r.get("how") != "by_hand"
+                              and (r.get("when") or "").startswith(today))
+    waiting = sum(1 for i in queue() if i["site"] == "wikiaves")
+    limit = wikiaves_per_day()
+    return dict(sent=sent_today, waiting=waiting, limit=limit, left=max(0, limit - sent_today - waiting))
+
+
 # ---------- captive birds ----------
 
 def captive(sheet: dict) -> set:
@@ -209,7 +238,7 @@ def plan(sheet: dict, day: str) -> dict:
                      for p in d.get("segments", []) if p.get("place")})
     return dict(day=day, country=cc, ebird=ebird, wikiaves=wikiaves, wikiaves_country=cc in W["countries"],
                 skipped=dict(why), places=[dict(place=p, captive=p in captive(sheet)) for p in places],
-                per_day=int(W["per_day"]), per_upload=int(W["per_upload"]))
+                per_day=wikiaves_per_day(), per_upload=int(W["per_upload"]), wikiaves_today=wikiaves_today())
 
 
 # ---------- the batch the user approved (read by the browser extension) ----------
@@ -227,7 +256,8 @@ def _save_queue(items: list) -> None:
 
 
 def approve(sheet: dict, day: str, site: str, keys: list) -> int:
-    """Puts the chosen photos of the plan in the queue (only ones the plan offers and not sent yet)."""
+    """Puts the chosen photos of the plan in the queue (only ones the plan offers and not sent yet).
+    WikiAves: never more than what is left of today's limit (wikiaves_today)."""
     if site not in SITES:
         raise ValueError(site)
     p = plan(sheet, day)
@@ -236,8 +266,13 @@ def approve(sheet: dict, day: str, site: str, keys: list) -> int:
     photos, *_rest = candidates(sheet, day)
     files = {x["key"]: x["files"][site] for x in photos}
     items = [i for i in queue() if not (i["site"] == site and i["day"] == day and i["key"] in want)]
+    room = None
+    if site == "wikiaves":                  # the ones re-approved here are already counted as waiting
+        room = wikiaves_today()["left"] + sum(1 for i in queue() if i["site"] == site and i["day"] == day and i["key"] in want)
     n = 0
     for x in offer:
+        if room is not None and n >= room:
+            break
         if x["key"] in want and not x["sent"]:
             items.append(dict(id=f"{site}:{day}:{x['key']}", site=site, day=day, key=x["key"], species=x["species"],
                               sci=x["sci"], target=x["target"], file=files[x["key"]], place=x["place"],

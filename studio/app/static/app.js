@@ -1402,6 +1402,7 @@ function drawPublish() {
     </label>`;
   };
   const n = (site) => Object.values(P.pick[site]).filter(Boolean).length;
+  const wt = v.wikiaves_today || { sent: 0, waiting: 0, left: v.per_day };
   const side = `<div class="list"><div class="r">${h(t("Expedition days"))}</div>
       ${L.days.map((d) => `<button class="dayitem${d.day === P.day ? " on" : ""}" type="button" data-pday="${d.day}">${h(fmtDay(d.day))} · ${h(pretty(d.place || d.folders[0]))}</button>`).join("")}
     </div>
@@ -1442,10 +1443,15 @@ function drawPublish() {
       <button class="b small" type="button" data-mark="ebird" ${n("ebird") ? "" : "disabled"}>${h(t("I already sent these"))}</button>
     </div>
     <h3>WikiAves</h3>
-    <div class="muted small2">${h(t("The best 2 of each species of the day. Your limit: {n} photos a day, {u} per upload.", { n: v.per_day, u: v.per_upload }))}</div>
+    <div class="muted small2">${h(t("The best 2 of each species of the day, {u} per upload.", { u: v.per_upload }))}</div>
+    ${v.wikiaves_country ? `<div class="row small2"><label>${h(t("Your WikiAves limit (photos a day):"))}
+      <input class="i" type="number" min="1" max="1000" id="wa-limit" value="${v.per_day}" style="width:90px"></label></div>
+      <div class="small2">${h(t("Today: {sent} sent, {waiting} waiting for the extension, {left} left.", wt))}</div>
+      ${wt.left === 0 ? `<div class="warn small2">${h(t("WikiAves limit reached for today. Come back tomorrow."))}</div>`
+        : n("wikiaves") > wt.left ? `<div class="warn small2">${h(t("Only {left} more today: the first {left} ticked go to the queue, the others wait for tomorrow.", wt))}</div>` : ""}` : ""}
     ${wa}
     ${v.wikiaves_country ? `<div class="btns">
-      <button class="b p" type="button" data-approve="wikiaves" ${n("wikiaves") ? "" : "disabled"}>${h(t("Approve for WikiAves ({n} photos)", { n: n("wikiaves") }))}</button>
+      <button class="b p" type="button" data-approve="wikiaves" ${n("wikiaves") && wt.left ? "" : "disabled"}>${h(t("Approve for WikiAves ({n} photos)", { n: n("wikiaves") }))}</button>
       <button class="b small" type="button" data-mark="wikiaves" ${n("wikiaves") ? "" : "disabled"}>${h(t("I already sent these"))}</button>
     </div>` : ""}`;
   $("#screen").innerHTML = `<div class="bar2"><div class="crumb">${h(L.destination)} › <b>${h(day.folders.join(" · "))}</b></div></div>
@@ -1470,6 +1476,10 @@ function drawPublish() {
     if (!confirm(t("Mark {n} photos as already sent? They will not be offered again.", { n: keys.length }))) return;
     try { await api(`/api/publish/${P.day}/mark`, { site, keys }); await loadPublish(); } catch (e) { fail(e); }
   }));
+  const lim = $("#wa-limit");
+  if (lim) lim.onchange = async () => {
+    try { await api("/api/publish/limit", { wikiaves_per_day: Number(lim.value) }); await loadPublish(); } catch (e) { fail(e); }
+  };
   const drop = $("#pub-drop");
   if (drop) drop.onclick = async () => {
     try { await api("/api/publish/drop", { ids: v.queue.map((i) => i.id) }); await loadPublish(); } catch (e) { fail(e); }
