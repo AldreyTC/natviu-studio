@@ -184,7 +184,11 @@ project.
     RAW reading, detector, species model and LightCraft inside the built program. Still to do:
     a build on GitHub Actions. Version 0.6.0 is signed with the Developer ID, notarised by Apple and
     published as a GitHub release (`NatviuStudio-mac.dmg`), with a "Download for Mac" button on the page.
-  - **Windows:** not started (the file chooser already uses the window's own dialog).
+  - **Windows (in test):** built on GitHub Actions (`.github/workflows/installers.yml`):
+    PyInstaller plus an Inno Setup installer (per user, desktop shortcut), self-test on the runner.
+    Not signed yet, so SmartScreen warns ("More info › Run anyway"). Attached to release 0.6.0 as
+    `NatviuStudio-windows.exe`, with a "Download for Windows" button on the page. The same workflow
+    can build and notarise the Mac `.dmg` once the signing secrets are saved.
 - Project page and help. The page lives at natviu.org/studio/ (built from `docs/` on each
   Natviu.org deploy, so a push here shows up there within a day; GitHub Pages stays as a mirror).
 - Light mode and a "Send feedback" button (e-mail to contato@natviu.org) in the header: done.
