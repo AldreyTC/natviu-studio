@@ -1080,6 +1080,25 @@ def book_make(body: dict = Body(...)):
     return start_job("book", lambda progress: book.build(sheet, per_page, cover, progress))
 
 
+@app.post("/api/book/preview")
+def book_preview(body: dict = Body(...)):
+    """{"per_page": 2|4, "cover": key}: the same pages as the PDF, smaller, to show on screen."""
+    from .. import book
+    sheet = need_sheet()
+    per_page = 4 if body.get("per_page") == 4 else 2
+    cover = str(body.get("cover") or "")
+    return start_job("book", lambda progress: book.build(sheet, per_page, cover, progress, preview=True))
+
+
+@app.get("/api/book/page/{n}")
+def book_page(n: int):
+    from .. import book
+    f = book.preview_dir(need_sheet()) / f"page-{n:03d}.jpg"
+    if not f.is_file():
+        raise HTTPException(404, _("Show the preview first."))
+    return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/book/pdf")
 def book_pdf():
     from .. import book

@@ -535,5 +535,10 @@
   "Clarity": "Definição",
   "Noise reduction": "Redução de ruído",
   "Detail": "Detalhe",
-  "The export also removes noise by the photo's ISO.": "Na exportação o ruído também é reduzido conforme o ISO da foto."
+  "The export also removes noise by the photo's ISO.": "Na exportação o ruído também é reduzido conforme o ISO da foto.",
+  "Show a preview": "Ver prévia",
+  "Preview": "Prévia",
+  "{n} pages, as they will be printed. Click a page to see it larger.": "{n} páginas, como serão impressas. Clique numa página para vê-la maior.",
+  "Page {n}": "Página {n}",
+  "Show the preview first.": "Veja a prévia primeiro."
 }

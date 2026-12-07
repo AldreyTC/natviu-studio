@@ -1675,17 +1675,34 @@ function drawBook() {
         <label><input type="radio" name="bk-pp" value="2" ${B.per_page === 2 ? "checked" : ""}> ${h(t("2, large ({n} pages)", { n: v.pages[2] }))}</label>
         <label><input type="radio" name="bk-pp" value="4" ${B.per_page === 4 ? "checked" : ""}> ${h(t("4, smaller ({n} pages)", { n: v.pages[4] }))}</label></div>
       <label class="small2" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${h(t("Cover photo:"))} <select class="i" id="bk-cover" style="width:auto;max-width:100%">${opts}</select></label>
-      <div class="btns"><button class="b p" type="button" id="bk-make">${h(v.file ? t("Make the PDF again") : t("Make the PDF"))}</button>
+      <div class="btns"><button class="b" type="button" id="bk-preview">${h(t("Show a preview"))}</button>
+        <button class="b p" type="button" id="bk-make">${h(v.file ? t("Make the PDF again") : t("Make the PDF"))}</button>
         ${v.file ? `<button class="b" type="button" id="bk-open">${h(t("Open the PDF"))}</button>
         <button class="b small" type="button" id="bk-folder">${h(t("Open the folder"))}</button>` : ""}</div>
       ${v.file ? `<div class="muted small2">${h(v.file)}</div>` : ""}`
       : `<div class="muted">${h(t("No developed 5★ photo yet. Develop and export some photos first."))} <a href="#develop">${h(t("Develop"))}</a></div>`}
-    </div>`;
+    </div>
+    ${ready && B.preview ? bookPreview(B.preview) : ""}`;
   $("#screen").innerHTML = `<div class="layout"><main class="main">${main}</main></div>`;
   $("#foot").innerHTML = `<span>${h(t("The book uses only the photos you developed. An older PDF goes to the _to_delete folder."))}</span>`;
-  document.querySelectorAll("[name=bk-pp]").forEach((el) => (el.onchange = () => { B.per_page = Number(el.value); }));
+  // a change of options makes the preview old: show it again with the new ones
+  const again = () => { if (B.preview) { B.preview = null; drawBook(); } };
+  document.querySelectorAll("[name=bk-pp]").forEach((el) => (el.onchange = () => { B.per_page = Number(el.value); again(); }));
   const cov = $("#bk-cover");
-  if (cov) cov.onchange = () => { B.cover = cov.value; };
+  if (cov) cov.onchange = () => { B.cover = cov.value; again(); };
+  const prev = $("#bk-preview");
+  if (prev) prev.onclick = async () => {
+    try {
+      await api("/api/book/preview", { per_page: B.per_page, cover: B.cover });
+      await watchJob(async (r) => {
+        B.preview = { pages: r.pages, stamp: Date.now() };
+        drawBook();
+        const el = $("#bk-pages");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    } catch (e) { fail(e); }
+  };
+  document.querySelectorAll("#bk-pages .bkpage").forEach((el) => (el.onclick = () => el.classList.toggle("big")));
   const make = $("#bk-make");
   if (make) make.onclick = async () => {
     try {
@@ -1696,6 +1713,16 @@ function drawBook() {
   const open = (folder) => async () => { try { await api("/api/book/open", { folder }); } catch (e) { fail(e); } };
   if ($("#bk-open")) $("#bk-open").onclick = open(false);
   if ($("#bk-folder")) $("#bk-folder").onclick = open(true);
+}
+
+function bookPreview(pv) {
+  const pages = Array.from({ length: pv.pages }, (_, i) => i + 1);
+  return `<div class="card" id="bk-pages">
+      <div class="r">${h(t("Preview"))}</div>
+      <div class="muted small2">${h(t("{n} pages, as they will be printed. Click a page to see it larger.", { n: pv.pages }))}</div>
+      <div class="bkpages">${pages.map((n) => `<figure class="bkpage" title="${h(t("Page {n}", { n }))}">
+        <img loading="lazy" src="/api/book/page/${n}?v=${pv.stamp}" alt="${h(t("Page {n}", { n }))}"><figcaption>${n}</figcaption></figure>`).join("")}</div>
+    </div>`;
 }
 
 // ---------- start ----------

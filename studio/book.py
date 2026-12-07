@@ -152,6 +152,14 @@ def out_file(sheet: dict) -> Path:
     return Path(sheet["destination"]) / folder / f"{sheet.get('expedition', 'expedition')}.pdf"
 
 
+PREVIEW_SIDE = 900                   # page width of the on-screen preview, in pixels
+
+
+def preview_dir(sheet: dict) -> Path:
+    """The pages of the on-screen preview (cached images Studio made; rebuilt on demand)."""
+    return Path(sheet["destination"]) / WORK / "book_preview"
+
+
 # ---------- a small PDF writer: one JPEG per page ----------
 
 class JpegPdf:
@@ -279,9 +287,10 @@ def _day_pages(day: dict, per_page: int, lang: str, n_day: int):
 ROWS_PER_PAGE = 34
 
 
-def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None) -> dict:
+def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, preview: bool = False) -> dict:
     """Draws the book and writes it to <expedition>/Book/<expedition>.pdf (an older one goes to
-    _to_delete/). per_page: 2 or 4 photos a page."""
+    _to_delete/). per_page: 2 or 4 photos a page. preview=True: the same pages, smaller, as JPEGs in
+    _studio/book_preview/ to show on screen; no PDF is written."""
     from .develop import keep_old
     if per_page not in (2, 4):
         per_page = 2
@@ -296,13 +305,23 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None) -> dic
     f = out_file(sheet)
     dest = Path(sheet["destination"])
     tmp = f.with_name(f.stem + ".part.pdf")
-    f.parent.mkdir(parents=True, exist_ok=True)
     pages = 0
-    pdf = JpegPdf(tmp)
+    if preview:
+        pdf, shown = None, preview_dir(sheet)
+        shown.mkdir(parents=True, exist_ok=True)
+        for old in shown.glob("page-*.jpg"):
+            old.unlink()
+    else:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        pdf = JpegPdf(tmp)
 
     def add(img: Image.Image):
         nonlocal pages
-        pdf.add(img)
+        if pdf is None:
+            small = img.resize((PREVIEW_SIDE, round(PREVIEW_SIDE * H / W)), Image.LANCZOS)
+            small.save(shown / f"page-{pages + 1:03d}.jpg", quality=82)
+        else:
+            pdf.add(img)
         pages += 1
         if progress:
             progress(min(pages, total), total)
@@ -374,6 +393,9 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None) -> dic
         _footer(dr, pages + 1, title)
         add(page)
 
+    if pdf is None:
+        return dict(pages=pages, photos=len(all_photos), species=len(birds), per_page=per_page,
+                    cover=best["key"], preview=True)
     pdf.close()
     keep_old(dest, f)
     tmp.replace(f)

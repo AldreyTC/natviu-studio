@@ -297,6 +297,9 @@ eBird taxonomy), other groups (`groups.json`), the developed JPEGs (`Edited/`, l
   already on the computer (Georgia or Arial; DejaVu on Linux), because Pillow's own font has no
   accents. Checked with a 2-day test expedition, in Portuguese, at 2 and 4 photos a page: macOS reads
   the PDF as A4 pages; an older PDF went to `_to_delete/`. 40 photos of 24 MP: 2.6 s, 163 MB.
+  "Show a preview" draws the same pages, 900 px wide, into `_studio/book_preview/` and shows them on
+  the Book tab before any PDF is made (a click shows a page larger; changing the options hides an
+  old preview). Checked in the browser: 7 pages at 2 a page, 5 at 4 a page, as announced.
   **Still to do:** the real 21-day trip, opening on Windows, and a printed page.
 - **Later:** "per species" order instead of "per day", the user's own captions, a page with the
   map of the places, a square photo-book size, a cover text.
