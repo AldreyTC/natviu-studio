@@ -13,7 +13,7 @@ project.
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
-| 7 | Improvements and the expedition book | **In progress**: 8 of 10 items and the book's first version (2026-12-07) |
+| 7 | Improvements and the expedition book | **In progress**: 8 of 11 items and the book's first version (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -313,6 +313,11 @@ most use for the birder for the least work first. Each item is committed on its 
    Studio, with links), the GPL-3.0 in plain words with links to the code and the licence, and the
    credits table (the models and lists Studio downloads, then the programs it is built on). Checked
    in the browser in Portuguese; the English texts are the code's own.
+11. **Book: order by species, and a text on the cover.** Besides "by day", the photos can follow the
+   species from A to Z (the other animals at the end), each caption then with its date; and a line of
+   the user's own on the cover ("A family trip to Pará").
+   **Done when:** the preview and the PDF show the same pages in both orders, the page count on the
+   screen is right for both, and the cover text shows under the title.
 
 ### The expedition book
 
@@ -352,8 +357,8 @@ eBird taxonomy), other groups (`groups.json`), the developed JPEGs (`Edited/`, l
   remainder no longer takes a page of its own.
   **Still to do:** the real 21-day trip (only one day of it is processed so far), opening on
   Windows, and a printed page.
-- **Later:** "per species" order instead of "per day", the user's own captions, a page with the
-  map of the places, a square photo-book size, a cover text.
+- **Later:** the user's own captions, a page with the map of the places, a square photo-book size
+  ("per species" order and a cover text: phase 7, item 11).
 
 ## AI assistants (MCP)
 
