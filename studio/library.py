@@ -65,8 +65,8 @@ def exif(p: Path) -> dict:
             t = exif_cr3(p)
         else:
             import exifread
-            with open(p, "rb") as f:
-                t = exifread.process_file(f, details=False)
+            with open(p, "rb") as f:              # Nikon keeps the lens in its maker note
+                t = exifread.process_file(f, details=p.suffix.lower() == ".nef")
     except Exception:
         t = {}
     g = lambda *ks: next((str(t[k]) for k in ks if k in t), "")
@@ -75,6 +75,8 @@ def exif(p: Path) -> dict:
                 model=g("Image Model"), make=g("Image Make"), lens=g("EXIF LensModel"),
                 focal=g("EXIF FocalLength"), fnumber=g("EXIF FNumber"), exposure=g("EXIF ExposureTime"),
                 iso=g("EXIF ISOSpeedRatings", "EXIF PhotographicSensitivity"))
+    if not info["lens"]:
+        info["lens"] = nikon_lens(t)
     try:
         info["datetime"] = datetime.strptime(info["datetime"][:19], "%Y:%m:%d %H:%M:%S").isoformat()
     except ValueError:
@@ -87,6 +89,26 @@ def exif(p: Path) -> dict:
         info["focal"] = f"{float(a) / float(b):.0f}"
     _cache[str(p)] = (st.st_mtime, info)
     return info
+
+
+def nikon_lens(t: dict) -> str:
+    """Nikon writes no lens name: only the focal range, the widest aperture and a type code (maker
+    note). From them: "300mm f/4E VR", "200-500mm f/5.6E VR", "18-140mm f/3.5-5.6G VR"."""
+    mm = t.get("MakerNote LensMinMaxFocalMaxAperture")
+    try:
+        lo, hi, a1, a2 = [float(v.num) / float(v.den) if hasattr(v, "num") else float(v) for v in mm.values]
+    except (AttributeError, TypeError, ValueError, ZeroDivisionError):
+        return ""
+    if not lo:
+        return ""
+    focal = f"{lo:g}mm" if lo == hi else f"{lo:g}-{hi:g}mm"
+    aperture = f"f/{a1:g}" if a1 == a2 or not a2 else f"f/{a1:g}-{a2:g}"
+    try:
+        kind = int(str(t.get("MakerNote LensType", "0")))
+    except ValueError:
+        kind = 0
+    letter = "E" if kind & 64 else "G" if kind & 4 else "D" if kind & 2 else ""
+    return f"{focal} {aperture}{letter}" + (" VR" if kind & 8 else "")
 
 
 def taken_at(sheet: dict, p: Path) -> datetime | None:

@@ -36,7 +36,7 @@ project.
 - **Done when:** a card folder becomes an organised expedition, and undo puts everything back.
   Checked on 2026-12-04 with 20 Sony test photos: organised through the interface, rated in the
   Library, then put back with Undo.
-- Still open: anything on Windows (including the folder chooser); the Nikon lens name is not read (→ phase 7).
+- Still open: anything on Windows (including the folder chooser); the Nikon lens name: read since phase 7.
 
 ## Phase 2 · Identify and rate — built, in test
 
@@ -226,6 +226,9 @@ most use for the birder for the least work first. Each item is committed on its 
 3. **Nikon lens name.** Nikon `.NEF` files keep the lens in a maker note, not in `LensModel`.
    **Done when:** the sample `.NEF` from raw.pixls.us shows its lens in the Library details, and
    Sony and Canon still show theirs.
+   **Done** (2026-12-07): Nikon writes no lens name, only the focal range, the widest aperture and a
+   type code, so Studio builds one from them: the D500 sample shows "300mm f/4E VR" in the Library
+   (the lens there is the AF-S 300mm f/4E PF ED VR). Canon (CR2, CR3) and Sony (ARW) unchanged.
 4. **The expedition book, first version** (see below).
 5. **Develop: hand-drawn crop, contrast and colour.** Draw the crop on the photo (the camera's shape
    is kept unless the user frees it), plus contrast, saturation and white balance (temperature)
