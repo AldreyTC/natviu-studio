@@ -339,6 +339,9 @@ Packaging, so a non-programmer installs it with one click:
   module when Studio runs from the source code;
 - a Claude Code plugin with a `.mcp.json`;
 - a "Use with Claude" section in the README and on the site.
+- The installers workflow builds `natviu-studio.mcpb` and attaches it to the next release with the
+  installers (owner's OK, 2026-12-07); each built program is checked to answer Claude
+  (`packaging/claude/check_mcp.py`). On Windows that check only warns until it has passed once.
 
 **Done when:** from Claude Code, on a test expedition, the read-only tools answer and one ✏️ tool
 (stars or species) changes the day after the user's OK. Publishing the extension or the plugin
