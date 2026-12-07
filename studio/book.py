@@ -115,7 +115,7 @@ def collect(sheet: dict) -> dict:
             score = next((v.get("score") or 0 for f, v in auto.items() if Path(f).stem == k), 0)
             photos.append(dict(key=k, file=str(jpg), name=shown, sci=e["sci"] if e else "", group=group,
                                group_label=G.label(group, lang) if group else "", place=place,
-                               time=(r.get("datetime") or "")[11:16], captive=place in captive, score=float(score or 0)))
+                               time=(r.get("datetime") or "")[11:16], captive=place in captive, score=float(score or 0), day=day))
         photos.sort(key=lambda p: (p["time"], p["key"]))
         it = itinerary.get(day, {})
         places = [s.get("place") for s in it.get("segments", []) if s.get("place")] or [it.get("folder", "")]
@@ -132,7 +132,7 @@ def summary(sheet: dict) -> dict:
     return dict(days=len(c["days"]), days_with_photos=sum(1 for d in c["days"] if d["photos"]),
                 photos=n, species=len(birds), others=len({p["name"] for d in c["days"] for p in d["photos"] if p["group"]}),
                 missing=[d["day"] for d in c["days"] if not d["photos"]],
-                pages={pp: _page_count(c, pp) for pp in (2, 4)}, file=str(out_file(sheet)) if out_file(sheet).exists() else "",
+                pages={o: {pp: _page_count(c, pp, o) for pp in (2, 4)} for o in ORDERS}, file=str(out_file(sheet)) if out_file(sheet).exists() else "",
                 covers=[dict(key=p["key"], name=p["name"] or p["group_label"], day=d["day"])
                         for d in c["days"] for p in sorted(d["photos"], key=lambda p: -p["score"])],
                 best=(default_cover([p for d in c["days"] for p in d["photos"]]) or {}).get("key", ""))
@@ -145,9 +145,31 @@ def default_cover(photos: list):
     return max(birds or photos, key=lambda p: p["score"], default=None)
 
 
-def _page_count(c: dict, per_page: int) -> int:
+ORDERS = ("day", "species")
+
+
+def _sections(days: list, order: str, lang: str) -> list:
+    """The body of the book as sections, each opening with a heading: one per day, or one with all
+    the photos by species (birds from A to Z, then the other animals, then those still unnamed)."""
+    if order != "species":
+        return [dict(label=_("Day {n}", n=n).upper(), title=long_date(d["day"], lang),
+                     sub=" · ".join(pretty(p) for p in d["places"]), photos=d["photos"], dated=False)
+                for n, d in enumerate(days, 1)]
+    photos = [p for d in days for p in d["photos"]]
+    photos.sort(key=lambda p: (2 if not p["name"] else 1 if p["group"] else 0,
+                               (p["group_label"] if p["group"] else "").lower(), p["name"].lower(), p["day"], p["time"]))
+    first, last = days[0]["day"], days[-1]["day"]
+    return [dict(label=_("The species").upper(), title=_("From A to Z"),
+                 sub=long_date(first, lang) + ("" if first == last else " – " + long_date(last, lang)),
+                 photos=photos, dated=True)]
+
+
+def _page_count(c: dict, per_page: int, order: str = "day") -> int:
     from math import ceil
-    body = sum(max(1, ceil(len(d["photos"]) / per_page)) for d in c["days"] if d["photos"])
+    days = [d for d in c["days"] if d["photos"]]
+    if not days:
+        return 0
+    body = sum(max(1, ceil(len(s["photos"]) / per_page)) for s in _sections(days, order, "en"))
     # the same lines as the species list in build(): a heading, the birds, then the other animals
     photos = [p for d in c["days"] for p in d["photos"]]
     birds = {p["sci"] or p["name"] for p in photos if p["name"] and not p["group"]}
@@ -247,7 +269,7 @@ def _footer(d, page: int, title: str):
     d.text((W - M - _text_w(d, s, f), H - M + 48), s, font=f, fill=SOFT)
 
 
-def _caption(d, p: dict, x: int, y: int, width: int, big: bool) -> None:
+def _caption(d, p: dict, x: int, y: int, width: int, big: bool, dated: bool = False) -> None:
     f1, f2, f3 = font("serif_bold", 40 if big else 32), font("serif_italic", 32 if big else 26), font("sans", 28 if big else 24)
     name = p["name"] or _("Species pending")
     if p["group"] and p["name"] != p["group_label"]:
@@ -257,7 +279,8 @@ def _caption(d, p: dict, x: int, y: int, width: int, big: bool) -> None:
     if p["sci"]:
         d.text((x, y), _fit(d, p["sci"], f2, width), font=f2, fill=INK)
         y += int(f2.size * 1.3)
-    where = " · ".join(s for s in (pretty(p["place"]), p["time"]) if s)
+    when = f"{p['day'][8:10]}/{p['day'][5:7]} {p['time']}".strip() if dated else p["time"]
+    where = " · ".join(s for s in (pretty(p["place"]), when) if s)
     if p["captive"]:
         where += " · " + _("captive")
     d.text((x, y), _fit(d, where, f3, width), font=f3, fill=SOFT)
@@ -266,18 +289,18 @@ def _caption(d, p: dict, x: int, y: int, width: int, big: bool) -> None:
 CAPTION_H = {True: 170, False: 140}
 
 
-def _day_pages(day: dict, per_page: int, lang: str, n_day: int):
-    """Yields (Image, [(key, sci or name)]) for the pages of one day."""
-    photos = day["photos"]
+def _section_pages(sec: dict, per_page: int):
+    """Yields (Image, photos on it) for the pages of one section (a day, or all by species)."""
+    photos = sec["photos"]
     head_h = 230
     for start in range(0, len(photos), per_page):
         page = Image.new("RGB", (W, H), "white")
         d = ImageDraw.Draw(page)
         top = M
         if start == 0:
-            d.text((M, top), _("Day {n}", n=n_day).upper(), font=font("sans", 30), fill=SOFT)
-            d.text((M, top + 44), long_date(day["day"], lang), font=font("serif_bold", 64), fill=INK)
-            d.text((M, top + 130), _fit(d, " · ".join(pretty(p) for p in day["places"]), font("serif_italic", 36), W - 2 * M),
+            d.text((M, top), sec["label"], font=font("sans", 30), fill=SOFT)
+            d.text((M, top + 44), sec["title"], font=font("serif_bold", 64), fill=INK)
+            d.text((M, top + 130), _fit(d, sec["sub"], font("serif_italic", 36), W - 2 * M),
                    font=font("serif_italic", 36), fill=SOFT)
             top += head_h
         chunk = photos[start:start + per_page]
@@ -291,7 +314,7 @@ def _day_pages(day: dict, per_page: int, lang: str, n_day: int):
         for p, (x, y, cw, ch) in zip(chunk, cells):
             img = _photo(p["file"], cw, ch - CAPTION_H[big] - 30)
             page.paste(img, (x + (cw - img.width) // 2 if not big else x + (cw - img.width) // 2, y))
-            _caption(d, p, x + (cw - img.width) // 2, y + img.height + 20, max(img.width, cw // 2), big)
+            _caption(d, p, x + (cw - img.width) // 2, y + img.height + 20, max(img.width, cw // 2), big, sec["dated"])
         yield page, chunk
 
 
@@ -315,10 +338,12 @@ def _list_pages(lines: list) -> list:
     return pages
 
 
-def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, preview: bool = False) -> dict:
+def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, preview: bool = False,
+          order: str = "day", cover_text: str = "") -> dict:
     """Draws the book and writes it to <expedition>/Book/<expedition>.pdf (an older one goes to
     _to_delete/). per_page: 2 or 4 photos a page. preview=True: the same pages, smaller, as JPEGs in
-    _studio/book_preview/ to show on screen; no PDF is written."""
+    _studio/book_preview/ to show on screen; no PDF is written. order: "day" (a chapter a day) or
+    "species" (A to Z, each caption with its date). cover_text: a line of the user's under the title."""
     from .develop import keep_old
     if per_page not in (2, 4):
         per_page = 2
@@ -329,7 +354,9 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
         raise RuntimeError(_("No developed 5★ photo yet. Develop and export some photos first."))
     all_photos = [p for d in days for p in d["photos"]]
     title = (sheet.get("title") or pretty(sheet.get("expedition", ""))).replace("_", " ")
-    total = 1 + sum(-(-len(d["photos"]) // per_page) for d in days) + 1
+    order = order if order in ORDERS else "day"
+    cover_text = " ".join((cover_text or "").split())[:200]
+    total = _page_count(c, per_page, order)
     f = out_file(sheet)
     dest = Path(sheet["destination"])
     tmp = f.with_name(f.stem + ".part.pdf")
@@ -370,6 +397,12 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
     for line in _wrap(dr, title, ft, W - 2 * M):
         dr.text((M, y), line, font=ft, fill=INK)
         y += 112
+    if cover_text:
+        fc = font("serif_italic", 52)
+        for line in _wrap(dr, cover_text, fc, W - 2 * M)[:2]:
+            dr.text((M, y + 10), line, font=fc, fill=INK)
+            y += 66
+        y += 20
     first, last = days[0]["day"], days[-1]["day"]
     dr.text((M, y + 20), long_date(first, lang) + ("" if first == last else " – " + long_date(last, lang)),
             font=font("serif_italic", 44), fill=SOFT)
@@ -379,9 +412,9 @@ def build(sheet: dict, per_page: int = 2, cover: str = "", progress=None, previe
     dr.text((M, H - M), "Natviu Studio", font=font("sans", 28), fill=SOFT)
     add(page)
 
-    # days
-    for n, d in enumerate(days, 1):
-        for img, chunk in _day_pages(d, per_page, lang, n):
+    # the photos: a chapter a day, or all by species
+    for sec in _sections(days, order, lang):
+        for img, chunk in _section_pages(sec, per_page):
             _footer(ImageDraw.Draw(img), pages + 1, title)
             for p in chunk:
                 b = birds.get(p["sci"] or p["name"])

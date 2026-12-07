@@ -13,7 +13,7 @@ project.
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
-| 7 | Improvements and the expedition book | **In progress**: 8 of 11 items and the book's first version (2026-12-07) |
+| 7 | Improvements and the expedition book | **In progress**: 9 of 11 items and the book's first version (2026-12-07) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -318,6 +318,11 @@ most use for the birder for the least work first. Each item is committed on its 
    the user's own on the cover ("A family trip to Pará").
    **Done when:** the preview and the PDF show the same pages in both orders, the page count on the
    screen is right for both, and the cover text shows under the title.
+   **Done** (2026-12-07): the Book screen has "Order of the photos: by day / by species, A to Z" and
+   "Text on the cover" (up to two lines, in italics under the title). By species, the birds come
+   from A to Z, then the other animals by group, then the photos with no species yet; each caption
+   shows its date and time. On the test expedition the screen, the preview and the PDF agree: 7 and
+   5 pages by day, 6 and 4 by species; on the copy of the real park day, 20 and 11 in both orders.
 
 ### The expedition book
 
