@@ -14,6 +14,7 @@ const S = {
   chk: { day: null, view: null, pick: {}, built: null },
   pub: { day: null, view: null, pick: { ebird: {}, wikiaves: {} } },
   book: { view: null, per_page: 2, cover: "", order: "day", text: "", size: "a4" },
+  posts: { view: null, cur: null, slide: 0, layer: -1, picking: null, picked: [], stamp: 0 },
 };
 
 // ---------- helpers ----------
@@ -74,7 +75,7 @@ function daysBetween(a, b) {
 
 const TABS = [
   ["organize", "Organise"], ["library", "Library"], ["identify", "Identify"], ["develop", "Develop"],
-  ["checklists", "eBird checklists"], ["publish", "Publish"], ["book", "Book"], ["ai", "Use with AI"], ["about", "About"],
+  ["checklists", "eBird checklists"], ["publish", "Publish"], ["book", "Book"], ["posts", "Posts"], ["ai", "Use with AI"], ["about", "About"],
 ];
 const READY = new Set(TABS.map(([id]) => id));
 const screen = () => (location.hash.slice(1) || (S.sheet ? "library" : "organize"));
@@ -1807,6 +1808,286 @@ function bookPreview(pv) {
     </div>`;
 }
 
+// ---------- Posts for Instagram and Facebook (posts.py): made here, posted by the user ----------
+
+const ICON_NAMES = () => ({ natviu: t("Natviu mark"), pin: t("Place pin"), star: t("Star"), heart: t("Heart"), camera: t("Camera") });
+const STYLE_NAMES = () => ({ serif_bold: t("Title"), serif: t("Plain"), serif_italic: t("Italic"), sans: t("Simple") });
+const STATUS_NAMES = () => ({ draft: t("Draft"), ready: t("Ready to post"), posted: t("Posted") });
+
+async function renderPosts() {
+  if (!S.sheet) {
+    $("#screen").innerHTML = `<div class="main"><div class="empty">${h(t("No expedition yet."))} <a href="#organize">${h(t("Organise one first."))}</a></div></div>`;
+    return;
+  }
+  $("#screen").innerHTML = `<div class="layout"><main class="main"><div class="empty">${h(t("Loading…"))}</div></main></div>`;
+  try { S.posts.view = await api("/api/posts"); } catch (e) { fail(e); return; }
+  const P = S.posts;
+  if (P.cur && !P.view.posts.some((p) => p.id === P.cur)) P.cur = null;
+  drawPosts();
+}
+
+const curPost = () => S.posts.view.posts.find((p) => p.id === S.posts.cur);
+const slideSrc = (p, i, w) => `/api/posts/${p.id}/slide/${i}?w=${w}&v=${S.posts.stamp || 0}`;
+const whenText = (w) => (w ? `${fmtDay(w.slice(0, 10))} ${w.slice(11, 16)}` : t("No date"));
+
+function drawPosts() {
+  const P = S.posts, v = P.view;
+  const dated = v.posts.filter((p) => p.when), undated = v.posts.filter((p) => !p.when);
+  const item = (p) => `<button class="card pitem${p.id === P.cur ? " picked" : ""}" type="button" data-post="${h(p.id)}">
+      <img loading="lazy" src="${slideSrc(p, 0, 160)}" alt="">
+      <div><div class="small2"><b>${h(whenText(p.when))}</b> <span class="tag pst-${h(p.status)}">${h(STATUS_NAMES()[p.status])}</span></div>
+      <div class="muted small2">${h((p.caption || "").split("\n")[0] || t("No caption"))}</div>
+      <div class="muted small2">${h(p.slides.length === 1 ? t("1 photo") : t("{n} photos", { n: p.slides.length }))}${p.problems.length ? " · ⚠ " + h(t("needs a look")) : ""}</div></div></button>`;
+  const side = `<aside class="side posts-side">
+      <div><div class="r">${h(t("Posts"))}</div><h2>${h(t("Your agenda"))}</h2></div>
+      <div class="btns"><button class="b p" type="button" id="ps-new">${h(t("New post"))}</button>
+        ${dated.length ? `<button class="b" type="button" id="ps-ics" title="${h(t("Adds the scheduled posts to the computer's calendar, with a reminder before each one."))}">${h(t("Add to my calendar"))}</button>` : ""}</div>
+      ${v.posts.length ? "" : `<div class="muted small2">${h(t("No post yet. Choose photos to make the first one."))}</div>`}
+      ${dated.length ? `<div class="r">${h(t("Scheduled"))}</div>${dated.map(item).join("")}` : ""}
+      ${undated.length ? `<div class="r">${h(t("No date yet"))}</div>${undated.map(item).join("")}` : ""}
+    </aside>`;
+  let main;
+  if (P.picking) main = postPicker();
+  else if (curPost()) main = postEditor(curPost());
+  else main = `<div><div class="r">${h(t("Posts"))}</div><h2>${h(t("Posts for Instagram and Facebook"))}</h2>
+      <p class="lead">${h(t("Choose developed photos, add texts and icons, write the caption and pick a date. Studio makes the images in Instagram's size and keeps the agenda; you post them from the phone or with a scheduler such as Meta Business Suite."))}</p></div>
+    <div class="card"><div>${h(t("{n} developed photos can go in a post.", { n: v.photos.filter((p) => p.ok).length }))}</div>
+      <div class="muted small2">${h(t("Left out: species still pending and photos from captive places."))}</div>
+      <div class="btns"><button class="b p" type="button" id="ps-new2">${h(t("New post"))}</button></div></div>`;
+  $("#screen").innerHTML = `<div class="layout">${side}<main class="main posts">${main}</main></div>`;
+  $("#foot").innerHTML = `<span>${h(t("Studio never posts by itself: the images and the caption go to the Posts folder, for you to post."))}</span>`;
+  bindPosts();
+}
+
+function postPicker() {
+  const P = S.posts, v = P.view;
+  const adding = P.picking === "add";
+  const cur = adding ? curPost() : null;
+  const room = v.max_slides - (cur ? cur.slides.length : 0);
+  const cards = v.photos.map((p) => {
+    const n = P.picked.findIndex((x) => x[0] === p.day && x[1] === p.key);
+    return `<button class="th pick${n >= 0 ? " on" : ""}" type="button" data-day="${h(p.day)}" data-key="${h(p.key)}" ${p.ok ? "" : "disabled"} title="${h(p.why || p.key)}">
+      <img loading="lazy" src="/api/thumb/${encodeURIComponent(p.day)}/${encodeURIComponent(p.key)}" alt="">
+      ${n >= 0 ? `<span class="pnum">${n + 1}</span>` : ""}
+      <div class="small"><b>${h(p.name || t("Species pending"))}</b><br>${h(fmtDay(p.day))} ${h(p.time)}${p.ok ? "" : `<br><span class="warn">${h(p.why)}</span>`}</div></button>`;
+  }).join("");
+  return `<div><div class="r">${h(adding ? t("Add photos") : t("New post"))}</div>
+      <h2>${h(t("Choose the photos"))}</h2>
+      <p class="lead">${h(t("One photo, or up to {n} for a carousel, in the order you click them.", { n: room }))}</p></div>
+    <div class="btns"><button class="b p" type="button" id="ps-make" ${P.picked.length ? "" : "disabled"}>${h(adding ? t("Add ({n})", { n: P.picked.length }) : t("Make the post ({n})", { n: P.picked.length }))}</button>
+      <button class="b" type="button" id="ps-cancel">${h(t("Cancel"))}</button></div>
+    <div class="pgrid">${cards || `<div class="empty">${h(t("No developed 5★ photo yet. Develop and export some photos first."))} <a href="#develop">${h(t("Develop"))}</a></div>`}</div>`;
+}
+
+function postEditor(p) {
+  const P = S.posts, v = P.view;
+  const i = Math.min(P.slide, p.slides.length - 1);
+  P.slide = i;
+  const s = p.slides[i];
+  const [W, H] = p.size;
+  const layers = s.layers.map((l, k) => layerRow(l, k, P.layer === k)).join("");
+  const tags = ((p.caption || "").match(/(^|[^\w])#\w/g) || []).length;
+  const strip = p.slides.map((x, k) => `<div class="pslide${k === i ? " on" : ""}">
+      <button type="button" class="pthumb" data-slide="${k}" aria-label="${h(t("Photo {n}", { n: k + 1 }))}"><img src="${slideSrc(p, k, 160)}" alt=""><span>${k + 1}</span></button>
+      <div class="pmove">${k > 0 ? `<button class="b small" type="button" data-left="${k}" aria-label="${h(t("Move left"))}">‹</button>` : ""}
+        ${k < p.slides.length - 1 ? `<button class="b small" type="button" data-right="${k}" aria-label="${h(t("Move right"))}">›</button>` : ""}
+        ${p.slides.length > 1 ? `<button class="b small" type="button" data-drop="${k}" aria-label="${h(t("Take out of the post"))}">✕</button>` : ""}</div></div>`).join("");
+  const toDate = (p.when || "").slice(0, 16);
+  return `<div class="l1"><div><div class="r">${h(t("Post"))} · ${h(STATUS_NAMES()[p.status])}</div><h2>${h(whenText(p.when))}</h2></div></div>
+    ${p.problems.length ? `<div class="card warnbox">${p.problems.map((x) => `<div>⚠ ${h(x)}</div>`).join("")}</div>` : ""}
+    <div class="pstrip">${strip}${p.slides.length < v.max_slides ? `<button class="b" type="button" id="ps-add">${h(t("+ Photo"))}</button>` : ""}</div>
+    <div class="peditor">
+      <div class="pcanvas">
+        <img id="ps-img" src="${slideSrc(p, i, 540)}" alt="${h(t("Photo {n}", { n: i + 1 }))}" style="aspect-ratio:${W}/${H}">
+        <div class="muted small2">${h(P.layer >= 0 ? t("Click the photo to place the selected text or icon.") : t("Select a text or icon below to place it with a click."))}</div>
+      </div>
+      <div class="pctl">
+        <div class="card">
+          <div class="r">${h(t("Photo"))}</div>
+          <div class="bkopts">
+            <span>${h(t("Size:"))}</span>
+            <div class="bkchoice">${v.formats.map((f) => `<label><input type="radio" name="ps-fmt" value="${h(f)}" ${p.format === f ? "checked" : ""}> ${h(f === "1:1" ? t("Square (1:1)") : t("Portrait ({f}), best for the feed", { f }))}</label>`).join("")}</div>
+            <span>${h(t("Framing:"))}</span>
+            <div class="bkchoice"><label><input type="radio" name="ps-fit" value="fill" ${s.fit !== "fit" ? "checked" : ""}> ${h(t("Fill the frame"))}</label>
+              <label><input type="radio" name="ps-fit" value="fit" ${s.fit === "fit" ? "checked" : ""}> ${h(t("Whole photo"))}</label></div>
+          </div>
+          ${s.fit !== "fit" ? `<label class="prange">${h(t("Zoom"))} <input type="range" min="1" max="3" step="0.05" value="${s.zoom}" data-sl="zoom"></label>
+          <label class="prange">${h(t("Left · right"))} <input type="range" min="0" max="1" step="0.01" value="${s.ox}" data-sl="ox"></label>
+          <label class="prange">${h(t("Up · down"))} <input type="range" min="0" max="1" step="0.01" value="${s.oy}" data-sl="oy"></label>` : ""}
+        </div>
+        <div class="card">
+          <div class="r">${h(t("Texts and icons"))}</div>
+          ${layers || `<div class="muted small2">${h(t("None on this photo yet."))}</div>`}
+          <div class="btns"><button class="b small" type="button" id="ps-addname">${h(t("+ Species name"))}</button>
+            <button class="b small" type="button" id="ps-addtext">${h(t("+ Text"))}</button>
+            <select class="i small" id="ps-addicon" aria-label="${h(t("+ Icon"))}"><option value="">${h(t("+ Icon"))}</option>
+              ${v.icons.map((k) => `<option value="${k}">${h(ICON_NAMES()[k])}</option>`).join("")}</select></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <label class="r" for="ps-cap">${h(t("Caption"))}</label>
+      <textarea class="i pcap" id="ps-cap" rows="7">${h(p.caption)}</textarea>
+      <div class="muted small2" id="ps-capn">${h(t("{n} of {max} characters · {h} of {hmax} hashtags", { n: (p.caption || "").length, max: v.caption_max, h: tags, hmax: v.hashtags_max }))}</div>
+      <div class="btns"><button class="b small" type="button" id="ps-copy">${h(t("Copy the caption"))}</button>
+        <button class="b small" type="button" id="ps-recap">${h(t("Write it again from the photos"))}</button>
+        <label class="small2"><input type="checkbox" id="ps-hide" ${p.hide_place ? "checked" : ""}> ${h(t("Hide the place"))}</label></div>
+      <div class="muted small2">${h(t("Threatened species or a nest: show only the municipality, or hide the place."))}</div>
+    </div>
+    <div class="card">
+      <div class="bkopts">
+        <label for="ps-when">${h(t("Post on:"))}</label>
+        <div><input class="i" type="datetime-local" id="ps-when" value="${h(toDate)}"> ${p.when ? `<button class="b small" type="button" id="ps-nowhen">${h(t("No date"))}</button>` : ""}</div>
+        <label for="ps-status">${h(t("Status:"))}</label>
+        <select class="i" id="ps-status">${Object.entries(STATUS_NAMES()).map(([k, n]) => `<option value="${k}" ${p.status === k ? "selected" : ""}>${h(n)}</option>`).join("")}</select>
+      </div>
+      <div class="btns"><button class="b p" type="button" id="ps-save" ${p.problems.length ? "disabled" : ""}>${h(p.saved ? t("Save the images again") : t("Save the images"))}</button>
+        ${p.saved ? `<button class="b" type="button" id="ps-open">${h(t("Open the folder"))}</button>` : ""}
+        <button class="b small" type="button" id="ps-remove">${h(t("Remove the post"))}</button></div>
+      ${p.saved ? `<div class="muted small2">${h(t("Saved on {when}: {folder}", { when: fmtDay(p.saved_at.slice(0, 10)) + " " + p.saved_at.slice(11, 16), folder: p.saved }))}</div>` : ""}
+    </div>`;
+}
+
+function layerRow(l, k, on) {
+  const color = `<select class="i small" data-lk="${k}" data-f="color" aria-label="${h(t("Colour"))}">
+      <option value="light" ${l.color === "light" ? "selected" : ""}>${h(t("White"))}</option><option value="dark" ${l.color === "dark" ? "selected" : ""}>${h(t("Black"))}</option></select>`;
+  const size = `<label class="prange small2">${h(t("Size"))} <input type="range" min="${l.kind === "text" ? 0.02 : 0.03}" max="${l.kind === "text" ? 0.14 : 0.3}" step="0.005" value="${l.size}" data-lk="${k}" data-f="size"></label>`;
+  const head = `<button class="b small${on ? " p" : ""}" type="button" data-sel="${k}">${h(on ? t("Now click the photo") : t("Move"))}</button>`;
+  const del = `<button class="b small" type="button" data-del="${k}" aria-label="${h(t("Remove"))}">✕</button>`;
+  if (l.kind === "icon") return `<div class="player${on ? " on" : ""}">${head}<b>${h(ICON_NAMES()[l.icon])}</b>${color}${size}${del}</div>`;
+  return `<div class="player${on ? " on" : ""}">${head}
+      <textarea class="i" rows="2" data-lk="${k}" data-f="text" aria-label="${h(t("Text"))}">${h(l.text)}</textarea>
+      <select class="i small" data-lk="${k}" data-f="style" aria-label="${h(t("Letter"))}">${Object.entries(STYLE_NAMES()).map(([s, n]) => `<option value="${s}" ${l.style === s ? "selected" : ""}>${h(n)}</option>`).join("")}</select>
+      ${color}<label class="small2"><input type="checkbox" data-lk="${k}" data-f="band" ${l.band ? "checked" : ""}> ${h(t("Band behind"))}</label>${size}${del}</div>`;
+}
+
+let postTimer;
+async function postSave(change, redraw) {
+  const P = S.posts, p = curPost();
+  try {
+    const r = await api(`/api/posts/${p.id}`, change);
+    Object.assign(p, r);
+    P.stamp = Date.now();
+    if (redraw) drawPosts();
+    else {
+      const img = $("#ps-img");
+      if (img) img.src = slideSrc(p, P.slide, 540);
+      const th = document.querySelector(`.pthumb[data-slide="${P.slide}"] img`);
+      if (th) th.src = slideSrc(p, P.slide, 160);
+      const it = document.querySelector(`.pitem[data-post="${p.id}"] img`);
+      if (it && P.slide === 0) it.src = slideSrc(p, 0, 160);
+    }
+  } catch (e) { fail(e); }
+}
+const slidesChanged = (redraw) => { clearTimeout(postTimer); postTimer = setTimeout(() => postSave({ slides: curPost().slides }, redraw), 350); };
+
+function bindPosts() {
+  const P = S.posts, v = P.view;
+  const startPick = (mode) => () => { P.picking = mode; P.picked = []; drawPosts(); };
+  if ($("#ps-new")) $("#ps-new").onclick = startPick("new");
+  if ($("#ps-new2")) $("#ps-new2").onclick = startPick("new");
+  if ($("#ps-ics")) $("#ps-ics").onclick = async () => {
+    try { await api("/api/posts/agenda", {}); toast(t("Calendar file made: your calendar asks to add the posts.")); } catch (e) { fail(e); }
+  };
+  document.querySelectorAll(".pitem").forEach((el) => (el.onclick = () => { P.cur = el.dataset.post; P.picking = null; P.slide = 0; P.layer = -1; drawPosts(); }));
+  // choosing photos
+  document.querySelectorAll(".th.pick").forEach((el) => (el.onclick = () => {
+    const k = [el.dataset.day, el.dataset.key];
+    const n = P.picked.findIndex((x) => x[0] === k[0] && x[1] === k[1]);
+    const room = v.max_slides - (P.picking === "add" && curPost() ? curPost().slides.length : 0);
+    if (n >= 0) P.picked.splice(n, 1);
+    else if (P.picked.length < room) P.picked.push(k);
+    else { toast(t("A post takes up to {n} photos.", { n: v.max_slides }), true); return; }
+    drawPosts();
+  }));
+  if ($("#ps-cancel")) $("#ps-cancel").onclick = () => { P.picking = null; drawPosts(); };
+  if ($("#ps-make")) $("#ps-make").onclick = async () => {
+    try {
+      if (P.picking === "add") {
+        await api(`/api/posts/${P.cur}`, { add: P.picked });
+      } else {
+        const r = await api("/api/posts", { photos: P.picked });
+        P.cur = r.id; P.slide = 0; P.layer = -1;
+      }
+      P.picking = null;
+      await renderPosts();
+    } catch (e) { fail(e); }
+  };
+  const p = curPost();
+  if (!p || P.picking) return;
+  const s = p.slides[P.slide];
+  if ($("#ps-add")) $("#ps-add").onclick = startPick("add");
+  document.querySelectorAll(".pthumb").forEach((el) => (el.onclick = () => { P.slide = Number(el.dataset.slide); P.layer = -1; drawPosts(); }));
+  const move = (k, d) => async () => {
+    const order = p.slides.map((_, j) => j);
+    [order[k], order[k + d]] = [order[k + d], order[k]];
+    P.slide = k + d;
+    await postSave({ order }, true);
+  };
+  document.querySelectorAll("[data-left]").forEach((el) => (el.onclick = move(Number(el.dataset.left), -1)));
+  document.querySelectorAll("[data-right]").forEach((el) => (el.onclick = move(Number(el.dataset.right), 1)));
+  document.querySelectorAll("[data-drop]").forEach((el) => (el.onclick = async () => {
+    P.slide = 0; P.layer = -1;
+    await postSave({ drop: Number(el.dataset.drop) }, true);
+  }));
+  document.querySelectorAll("[name=ps-fmt]").forEach((el) => (el.onchange = () => postSave({ format: el.value }, true)));
+  document.querySelectorAll("[name=ps-fit]").forEach((el) => (el.onchange = () => { s.fit = el.value; slidesChanged(true); }));
+  document.querySelectorAll("[data-sl]").forEach((el) => (el.oninput = () => { s[el.dataset.sl] = Number(el.value); slidesChanged(false); }));
+  // texts and icons
+  const addLayer = (l) => { s.layers.push(l); P.layer = s.layers.length - 1; slidesChanged(true); };
+  const ph = v.photos.find((x) => x.day === s.day && x.key === s.key) || {};
+  $("#ps-addname").onclick = () => addLayer({ kind: "text", text: ph.sci ? `${ph.name}\n${ph.sci}` : ph.name || "", x: 0.5, y: 0.88, size: 0.05, color: "light", style: "serif_bold", band: true });
+  $("#ps-addtext").onclick = () => addLayer({ kind: "text", text: t("Your text"), x: 0.5, y: 0.12, size: 0.055, color: "light", style: "serif_bold", band: false });
+  $("#ps-addicon").onchange = (e) => { if (e.target.value) addLayer({ kind: "icon", icon: e.target.value, x: 0.9, y: 0.08, size: 0.1, color: "light" }); };
+  document.querySelectorAll("[data-sel]").forEach((el) => (el.onclick = () => { const k = Number(el.dataset.sel); P.layer = P.layer === k ? -1 : k; drawPosts(); }));
+  document.querySelectorAll("[data-del]").forEach((el) => (el.onclick = () => { s.layers.splice(Number(el.dataset.del), 1); P.layer = -1; slidesChanged(true); }));
+  document.querySelectorAll("[data-lk]").forEach((el) => {
+    const l = s.layers[Number(el.dataset.lk)], f = el.dataset.f;
+    const take = () => { l[f] = el.type === "checkbox" ? el.checked : el.type === "range" ? Number(el.value) : el.value; slidesChanged(false); };
+    if (el.tagName === "TEXTAREA" || el.type === "range") el.oninput = take; else el.onchange = take;
+  });
+  const img = $("#ps-img");
+  img.classList.toggle("placing", P.layer >= 0);
+  img.onclick = (e) => {
+    if (P.layer < 0) return;
+    const r = img.getBoundingClientRect();
+    const l = s.layers[P.layer];
+    l.x = Math.round(((e.clientX - r.left) / r.width) * 1000) / 1000;
+    l.y = Math.round(((e.clientY - r.top) / r.height) * 1000) / 1000;
+    slidesChanged(false);
+  };
+  // caption, date, status
+  const cap = $("#ps-cap");
+  cap.oninput = () => {
+    const n = (cap.value.match(/(^|[^\w])#\w/g) || []).length;
+    $("#ps-capn").textContent = t("{n} of {max} characters · {h} of {hmax} hashtags", { n: cap.value.length, max: v.caption_max, h: n, hmax: v.hashtags_max });
+  };
+  cap.onchange = () => postSave({ caption: cap.value }, false);
+  $("#ps-copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(cap.value); toast(t("Caption copied.")); }
+    catch { cap.select(); toast(t("Selected: press Cmd+C or Ctrl+C")); }
+  };
+  $("#ps-recap").onclick = () => postSave({ reset_caption: true }, true);
+  $("#ps-hide").onchange = (e) => postSave({ hide_place: e.target.checked, reset_caption: true }, true);
+  $("#ps-when").onchange = (e) => postSave({ when: e.target.value }, true);
+  if ($("#ps-nowhen")) $("#ps-nowhen").onclick = () => postSave({ when: "" }, true);
+  $("#ps-status").onchange = (e) => postSave({ status: e.target.value }, true);
+  $("#ps-save").onclick = async () => {
+    try {
+      clearTimeout(postTimer);
+      await api(`/api/posts/${p.id}`, { slides: p.slides, caption: cap.value });
+      const r = await api(`/api/posts/${p.id}/save`, {});
+      toast(t("Images saved: {n}. The caption is in the same folder.", { n: r.files.length }));
+      await renderPosts();
+    } catch (e) { fail(e); }
+  };
+  if ($("#ps-open")) $("#ps-open").onclick = async () => { try { await api(`/api/posts/${p.id}/open`, {}); } catch (e) { fail(e); } };
+  $("#ps-remove").onclick = async () => {
+    if (!confirm(t("Remove this post from the list? Saved images stay in their folder."))) return;
+    try { await api(`/api/posts/${p.id}/remove`, {}); P.cur = null; await renderPosts(); } catch (e) { fail(e); }
+  };
+}
+
 // ---------- Use with AI: Claude and other assistants that speak MCP (studio/mcp_server.py) ----------
 
 const MCPB_URL = "https://github.com/AldreyTC/natviu-studio/releases/latest/download/natviu-studio.mcpb";
@@ -1827,7 +2108,7 @@ async function renderAI() {
   ];
   const can = [
     [t("Only reads"), t("List expeditions and days, summarise a day, list photos and scenes, look at a photo, compare with your eBird checklists, follow a long task.")],
-    [t("Changes files, after your OK"), t("Organise the card (and undo it), identify a day, confirm species, give stars or discard, write the .xmp, export JPEGs, build the eBird import file, make the book.")],
+    [t("Changes files, after your OK"), t("Organise the card (and undo it), identify a day, confirm species, give stars or discard, write the .xmp, export JPEGs, build the eBird import file, make the book, make posts and save their images.")],
     [t("Left with you"), t("Publishing on eBird and WikiAves (with the browser extension), and anything that deletes.")],
   ];
   $("#screen").innerHTML = `<div class="layout"><main class="main ai">
@@ -1955,6 +2236,7 @@ async function render() {
   else if (screen() === "checklists") await renderChecklists();
   else if (screen() === "publish") await renderPublish();
   else if (screen() === "book") await renderBook();
+  else if (screen() === "posts") await renderPosts();
   else if (screen() === "ai") await renderAI();
   else if (screen() === "about") renderAbout();
   else await renderOrganize();

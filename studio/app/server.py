@@ -1181,6 +1181,107 @@ def book_open(body: dict = Body(...)):
     return {"ok": True}
 
 
+# ---------- posts for Instagram and Facebook (posts.py) ----------
+
+def _posts_call(fn, *a):
+    """Runs a posts.py change: a wrong value is the user's (400), a missing post a 404."""
+    try:
+        return fn(*a)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    except KeyError as e:
+        raise HTTPException(404, e.args[0] if e.args else _("This post no longer exists.")) from None
+
+
+@app.get("/api/posts")
+def posts_view():
+    from .. import posts
+    return posts.view(need_sheet())
+
+
+@app.post("/api/posts")
+def posts_create(body: dict = Body(...)):
+    """{"photos": [[day, key], ...]}: a new post with these developed photos, in this order."""
+    from .. import posts
+    picks = body.get("photos")
+    if not isinstance(picks, list) or not all(isinstance(x, list) and len(x) == 2 for x in picks):
+        raise HTTPException(400, _("Choose at least one photo."))
+    return _posts_call(posts.create, need_sheet(), picks)
+
+
+@app.post("/api/posts/agenda")
+def posts_agenda():
+    """Writes the agenda as a calendar file (Posts/agenda.ics) and opens it: the computer's calendar
+    offers to add the scheduled posts, each with a reminder."""
+    from .. import posts
+    f = posts.save_ics(need_sheet())
+    _open_path(str(f))
+    return {"ok": True, "file": str(f)}
+
+
+@app.post("/api/posts/{pid}")
+def posts_update(pid: str, body: dict = Body(...)):
+    from .. import posts
+    sheet = need_sheet()
+    post = _posts_call(posts.update, sheet, pid, body)
+    return dict(post, problems=posts.problems(sheet, post), size=list(posts.size_of(post)))
+
+
+@app.post("/api/posts/{pid}/remove")
+def posts_remove(pid: str):
+    from .. import posts
+    _posts_call(posts.remove, need_sheet(), pid)
+    return {"ok": True}
+
+
+@app.get("/api/posts/{pid}/slide/{i}")
+def posts_slide(pid: str, i: int, w: int = 540):
+    """One image of a post, as it will be saved (w: width of the preview, up to the full size)."""
+    from .. import posts
+    sheet = need_sheet()
+    post = _posts_call(posts._find, posts.load(sheet), pid)
+    if not 0 <= i < len(post["slides"]):
+        raise HTTPException(404, _("This post no longer exists."))
+    try:
+        im = posts.render(sheet, post, i, max(120, min(int(w), 1080)))
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e)) from None
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=85)
+    from fastapi.responses import Response
+    return Response(buf.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/posts/{pid}/save")
+def posts_save(pid: str):
+    """Writes the post's images and caption to <expedition>/Posts/<post>/."""
+    from .. import posts
+    return _posts_call(posts.save_images, need_sheet(), pid)
+
+
+@app.post("/api/posts/{pid}/open")
+def posts_open(pid: str):
+    """Opens the folder of the post's saved images."""
+    from .. import posts
+    sheet = need_sheet()
+    post = _posts_call(posts._find, posts.load(sheet), pid)
+    f = Path(sheet["destination"]) / post["saved"] if post.get("saved") else None
+    if not f or not f.is_dir():
+        raise HTTPException(404, _("Save the images first."))
+    _open_path(str(f))
+    return {"ok": True}
+
+
+def _open_path(target: str) -> None:
+    """Opens a file or folder Studio made in the computer's own program."""
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", target])
+    elif sys.platform.startswith("win"):
+        os.startfile(target)                      # noqa: S606 (a file Studio made, in the user's folder)
+    else:
+        subprocess.Popen(["xdg-open", target])
+
+
 # ---------- review from a tablet or phone (tablet.py) ----------
 
 @app.get("/api/tablet")

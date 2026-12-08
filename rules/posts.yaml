@@ -1,0 +1,36 @@
+# Posts for Instagram and Facebook (Posts tab, studio/posts.py).
+# Stage 1: Studio makes the images and the caption and keeps the agenda; the user posts them
+# (phone, Meta Business Suite or another scheduler). Nothing is sent anywhere by Studio.
+
+# Image sizes, in pixels. Instagram's safe size is 1080 × 1350 (4:5); square for the grid look.
+formats:
+  "4:5": [1080, 1350]
+  "1:1": [1080, 1080]
+default_format: "4:5"
+
+# Limits checked before saving the images (from Instagram's publishing rules and the Natviu
+# Central's experience): JPEG only, at most 10 photos a carousel (the API's 20 is not safe for all
+# accounts), caption up to 2,200 characters and 30 hashtags.
+max_slides: 10
+caption_max: 2200
+hashtags_max: 30
+jpeg_quality: 92
+
+# Hashtags added to a new post's caption, after the species' own (#pitiguari).
+hashtags:
+  pt: ["#natviu", "#aves", "#observacaodeaves", "#birdwatching", "#avesdobrasil"]
+  en: ["#natviu", "#birds", "#birdwatching", "#birdphotography"]
+
+# What a post may not carry (the owner's rules for the Natviu channels, 2026-12-08):
+#   - a photo whose species is still pending (only confirmed species);
+#   - a photo from a place marked as captive in the expedition.
+# Threatened species and nests: Studio does not know them, so the screen reminds the user to show
+# only the municipality and no nest; "Hide the place" removes the place from the caption.
+block_pending: true
+block_captive: true
+
+# Reminder before the time of a scheduled post, in the calendar file (.ics) Studio makes.
+reminder_minutes: 30
+
+# Folder of the saved images, inside the expedition (one subfolder per post).
+folder: {en: "Posts", pt: "Posts"}

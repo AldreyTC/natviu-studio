@@ -272,3 +272,41 @@ select.i.grp { width: auto; max-width: 100%; }
 .cmdline code { flex: 1 1 320px; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); font-size: 13px; }
 .cmdline .b { align-self: stretch; }   /* the Copy button as tall as the command box */
 .devtools { padding-bottom: 10px; border-bottom: 1px solid var(--line); }   /* settings of the whole photo, apart from the sections */
+
+/* Posts (posts.py) */
+.posts-side .pitem { flex-direction: row; align-items: center; gap: 10px; text-align: left; color: var(--text); cursor: pointer; padding: 8px; }
+.posts-side .pitem img { width: 64px; aspect-ratio: 4/5; object-fit: cover; flex: none; background: var(--bar); }
+.pst-ready { border-color: var(--primary); color: var(--primary); }
+.pst-posted { opacity: .7; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.th.pick { position: relative; }
+.th.pick.on { border-color: var(--primary); }
+.th.pick:disabled { opacity: .5; cursor: not-allowed; }
+.pnum { position: absolute; left: 12px; top: 12px; min-width: 28px; height: 28px; border-radius: 14px; background: var(--primary); color: var(--bg); font-weight: 700; display: grid; place-items: center; }
+.warn { color: var(--accent); }
+.warnbox { border-color: var(--accent); }
+.pstrip { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+.pslide { display: flex; flex-direction: column; gap: 4px; }
+.pthumb { position: relative; padding: 0; border: 2px solid transparent; background: none; cursor: pointer; }
+.pslide.on .pthumb { border-color: var(--primary); }
+.pthumb img { width: 84px; display: block; }
+.pthumb span { position: absolute; left: 4px; top: 2px; color: #fff; font-weight: 700; text-shadow: 0 0 3px #000; }
+.pmove { display: flex; gap: 2px; }
+.pmove .b.small { min-height: 28px; padding: 0 8px; }
+.peditor { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.pcanvas { flex: 0 1 460px; display: flex; flex-direction: column; gap: 6px; min-width: 260px; }
+.pcanvas img { width: 100%; display: block; background: var(--bar); }
+.pcanvas img.placing { cursor: crosshair; outline: 2px dashed var(--primary); outline-offset: 2px; }
+.pctl { flex: 1 1 320px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.prange { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.prange input { flex: 1; }
+.player { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.player.on { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.player textarea { flex: 1 1 100%; }
+.player .prange { flex: 1 1 140px; }
+.i.small { min-height: 34px; font-size: 14px; }
+.pcap { width: 100%; font: inherit; line-height: 1.45; resize: vertical; }
+textarea.i { padding: 8px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--edge); border-radius: 3px; width: 100%; font: inherit; }
+.player select.i, .pctl select.i { width: auto; }
+.btns select.i.small { width: auto; }
+input.i[type=datetime-local] { width: auto; }

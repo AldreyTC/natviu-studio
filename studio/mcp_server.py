@@ -58,6 +58,9 @@ How to work:
   user when you switch to another expedition.
 - Answer in the user's language. Species names come in the language set in Studio.
 - Publishing on eBird or WikiAves is done by the user, with Studio's browser extension.
+- Posts for Instagram and Facebook: Studio makes the images and the caption and keeps the agenda
+  (list_posts, make_post, save_post_images); it never posts. The user posts them, or another tool
+  (a scheduler) does, from the saved folder.
 """
 
 READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
@@ -588,6 +591,102 @@ async def make_book(per_page: int = 2, size: str = "a4", order: str = "day", cov
         return ask
     await busy()
     return started(await api("POST", "/api/book", args), "Drawing the book.")
+
+
+# ---------- posts for Instagram and Facebook (the user posts them) ----------
+
+def _post_brief(p: dict) -> dict:
+    return dict(id=p["id"], when=p.get("when") or None, status=p["status"], format=p["format"],
+                photos=[f"{s['day']}/{s['key']}" for s in p["slides"]], caption=p.get("caption", ""),
+                saved_folder=p.get("saved") or None, problems=p.get("problems", []))
+
+
+@mcp.tool(annotations=LOOK)
+async def list_posts(expedition: str | None = None) -> dict:
+    """The expedition's posts for Instagram and Facebook (the agenda: dated first, by date) and the
+    developed photos that can go in a new post (photos are "day/key"). Studio never posts: the user
+    posts the saved images, by hand or with a scheduler."""
+    await use(expedition)
+    v = await api("GET", "/api/posts")
+    return dict(posts=[_post_brief(p) for p in v["posts"]],
+                photos_available=[dict(photo=f"{p['day']}/{p['key']}", name=p["name"], time=p["time"], place=p["place"])
+                                  for p in v["photos"] if p["ok"]],
+                left_out=[dict(photo=f"{p['day']}/{p['key']}", why=p["why"]) for p in v["photos"] if not p["ok"]],
+                max_photos=v["max_slides"], caption_max=v["caption_max"], folder=v["folder"])
+
+
+@mcp.tool(annotations=LOOK)
+async def post_preview(post_id: str, photo: int = 1, expedition: str | None = None) -> Image:
+    """One image of a post as it will be saved (photo: 1 for the first), small, to look at it."""
+    await use(expedition)
+    data = await api("GET", f"/api/posts/{post_id}/slide/{max(0, photo - 1)}", params={"w": 540}, raw=True)
+    return Image(data=data, format="jpeg")
+
+
+def _photo_pairs(photos: list) -> list:
+    out = []
+    for x in photos or []:
+        day, _, key = str(x).partition("/")
+        if not key:
+            raise StudioError(f"{x}: give each photo as day/key, as list_posts shows them.")
+        out.append([day, key])
+    return out
+
+
+@mcp.tool(annotations=WRITE)
+async def make_post(photos: list[str], caption: str | None = None, when: str | None = None,
+                    plan_code: str | None = None, expedition: str | None = None) -> dict:
+    """Two calls: the plan first, then the change after the user's OK. Changes files: adds a post
+    (one photo, or a carousel of up to 10) to the expedition's posts, in Studio's Posts tab.
+    photos: "day/key" from list_posts, in order. caption: the post's text (left out: Studio writes
+    species, place, month and hashtags). when: date and time to post, "2026-12-10T19:00". Texts and
+    icons on the photos are added by the user in the Posts tab."""
+    st = await use(expedition)
+    pairs = _photo_pairs(photos)
+    v = await api("GET", "/api/posts")
+    ok = {(p["day"], p["key"]): p for p in v["photos"]}
+    for d, k in pairs:
+        p = ok.get((d, k))
+        if not p:
+            raise StudioError(f"{d}/{k} is not among the developed photos (see list_posts).")
+        if not p["ok"]:
+            raise StudioError(f"{d}/{k}: {p['why']}")
+    if not pairs or len(pairs) > v["max_slides"]:
+        raise StudioError(f"A post takes 1 to {v['max_slides']} photos.")
+    args = {"photos": [f"{d}/{k}" for d, k in pairs], "caption": caption, "when": when}
+    shown = dict(expedition=st["current"], photos=[f"{d}/{k} ({ok[(d, k)]['name']})" for d, k in pairs],
+                 caption=caption or "(written by Studio: species, place, month and hashtags)", when=when or "no date")
+    ask = plan_or_go("make_post", args, shown, plan_code)
+    if ask:
+        return ask
+    post = await api("POST", "/api/posts", {"photos": pairs})
+    change = {k: v for k, v in (("caption", caption), ("when", when)) if v}
+    if change:
+        post = await api("POST", f"/api/posts/{post['id']}", change)
+    return dict(done=True, post=_post_brief(post),
+                next="The user can add texts and icons in the Posts tab; save_post_images writes the images.")
+
+
+@mcp.tool(annotations=WRITE)
+async def save_post_images(post_id: str, plan_code: str | None = None, expedition: str | None = None) -> dict:
+    """Two calls: the plan first, then the change after the user's OK. Changes files: writes the
+    post's images (JPEG, Instagram size) and its caption to a folder of its own in the expedition's
+    Posts folder (a folder saved before goes to _to_delete). Studio never posts them: the user does,
+    from the phone or with a scheduler that can read that folder."""
+    st = await use(expedition)
+    v = await api("GET", "/api/posts")
+    post = next((p for p in v["posts"] if p["id"] == post_id), None)
+    if not post:
+        raise StudioError("No post with this id (see list_posts).")
+    if post["problems"]:
+        raise StudioError("This post cannot be saved yet: " + " ".join(post["problems"]))
+    shown = dict(expedition=st["current"], post=post_id, images=len(post["slides"]), size=post["size"],
+                 folder=v["folder"], replaces_folder=post.get("saved") or None)
+    ask = plan_or_go("save_post_images", {"post_id": post_id}, shown, plan_code)
+    if ask:
+        return ask
+    r = await api("POST", f"/api/posts/{post_id}/save", {})
+    return dict(done=True, folder=r["folder"], files=r["files"], caption=r["post"].get("caption", ""))
 
 
 def main(port: int | None = None) -> int:

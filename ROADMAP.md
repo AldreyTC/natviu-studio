@@ -14,6 +14,7 @@ project.
 | 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
 | 7 | Improvements and the expedition book | **In progress**: 11 of 13 items and the book's first version (2026-12-07) |
+| 8 | Posts for Instagram and Facebook | **Stage 1 built, in test** (2026-12-08) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -393,6 +394,43 @@ eBird taxonomy), other groups (`groups.json`), the developed JPEGs (`Edited/`, l
   Windows, and a printed page.
 - **Later:** a page with the map of the places ("per species" order, a cover text, the user's own
   captions and a square size: phase 7, items 11 to 13).
+
+## Phase 8 · Posts for Instagram and Facebook
+
+The owner's request (2026-12-08): choose photos, get a post in Instagram's format, add captions,
+texts and icons, post to Instagram and Facebook, and plan many posts in an agenda with date and time.
+
+What Meta allows (read in its developer pages, 2026-12-08): publishing needs an Instagram
+professional account; an app used by anyone but its own developers needs Meta's App Review and
+Business Verification; Meta fetches each image from a public web address (no direct upload of a
+photo); Facebook Pages can schedule 10 minutes to 30 days ahead, Instagram cannot (the app must be
+running at the time). So the work is split:
+
+- **Stage 1 (built, 2026-12-08, `studio/posts.py`, Posts tab, `rules/posts.yaml`):** nothing leaves
+  the computer.
+  - "New post": choose 1 to 10 developed photos, in order. Photos whose species is still pending, or
+    from a place marked as captive, cannot be chosen (they show why).
+  - Each photo becomes a 1080 × 1350 (or 1080 × 1080) image: fill the frame (zoom, left/right,
+    up/down) or the whole photo on a blurred background; texts (four letter styles, white or black,
+    an optional band behind) and icons (Natviu mark, place pin, star, heart, camera), placed with a
+    click on the photo. "+ Species name" adds the common and scientific name.
+  - Caption written by Studio (species, place, month, hashtags), changed freely; characters and
+    hashtags counted against Instagram's limits; "Hide the place" (threatened species, nests).
+  - Date and time, and a status (draft, ready, posted): the agenda on the left, dated first.
+    "Add to my calendar" writes `Posts/agenda.ics` with a reminder 30 minutes before each post.
+  - "Save the images" writes `Posts/<date>_<species>_<id>/01.jpg…` and the caption file; a folder
+    saved before goes to `_to_delete/`. Kept in `_studio/posts.json`; a removed post stays there.
+  - For AI assistants: `list_posts`, `post_preview`, `make_post` ✏️ and `save_post_images` ✏️, so
+    an assistant with a scheduler connector can plan and post the saved images.
+  - Checked on a test expedition in the browser (Portuguese): a carousel of 2 and a single photo,
+    texts and icons placed by click, captive and pending photos refused, caption remade and place
+    hidden, images saved and saved again; and through the MCP tools.
+- **Stage 2 (to decide):** a "Post" button. First only for the owner's own accounts (a Meta app in
+  development mode needs no review), or through the Natviu Central, which already posts and
+  schedules for the Natviu channels; for every user, Meta's review or each user's own Meta app.
+
+**Done when (stage 1):** a birder makes a carousel with texts, gets the images in Instagram's size
+and the caption, and posts it by hand without fixing anything.
 
 ## AI assistants (MCP)
 
