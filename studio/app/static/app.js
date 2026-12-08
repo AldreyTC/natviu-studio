@@ -1093,6 +1093,12 @@ function drawControls() {
     return;
   }
   el.innerHTML = `<div class="btns"><button class="b small${D.before ? " p" : ""}" type="button" id="dev-ba">${h(D.before ? t("Before (camera)") : t("After"))}</button></div>
+    <div class="btns devtools">
+      <button class="b small" type="button" id="dev-reset">${h(t("Reset"))}</button>
+      <button class="b small" type="button" id="dev-copy">${h(t("Copy settings"))}</button>
+      <button class="b small" type="button" id="dev-paste" ${D.clip ? "" : "disabled"}>${h(t("Paste"))}</button>
+      <button class="b small" type="button" id="dev-burst">${h(t("Apply to the burst"))}</button>
+    </div>
     ${p.respect ? `<div class="muted small">${h(t("This photo has your own .xmp: Studio keeps your light and crop."))}</div>` : ""}
     ${devSection("light", t("Light"), Object.entries(CTRL()).map(slider).join(""))}
     ${devSection("colour", t("Colour"), Object.entries(COLOR()).map(slider).join(""))}
@@ -1101,12 +1107,6 @@ function drawControls() {
     ${devSection("crop", t("Crop"), `<div class="small">${h(p.no_crop ? t("Whole frame.") : pv.user_crop ? t("Your crop.") : t("Automatic crop (the bird is never cut)."))}</div>
     <div class="btns"><button class="b small" type="button" id="dev-crop" ${p.respect ? "disabled" : ""}>${h(t("Draw the crop"))}</button></div>
     <label class="row"><span><input type="checkbox" id="dev-nocrop" ${p.no_crop ? "checked" : ""} ${p.respect ? "disabled" : ""}> ${h(t("No crop (whole frame)"))}</span></label>`)}
-    <div class="btns">
-      <button class="b small" type="button" id="dev-reset">${h(t("Reset"))}</button>
-      <button class="b small" type="button" id="dev-copy">${h(t("Copy settings"))}</button>
-      <button class="b small" type="button" id="dev-paste" ${D.clip ? "" : "disabled"}>${h(t("Paste"))}</button>
-      <button class="b small" type="button" id="dev-burst">${h(t("Apply to the burst"))}</button>
-    </div>
     ${devSection("file", t("File"), `<div class="small">${h(p.file_name)}</div>
     ${p.exported && p.exported.when ? `<div class="small">${h(t("Exported on {when}:", { when: p.exported.when }))}<br>${p.exported.files.map(h).join("<br>")}</div>` : `<div class="small">${h(t("Not exported yet."))}</div>`}`)}`;
   bindSections();
@@ -1814,8 +1814,9 @@ const MCPB_URL = "https://github.com/AldreyTC/natviu-studio/releases/latest/down
 async function renderAI() {
   const st = await api("/api/state");
   // The installed program tells its own path; from the source code, the usual Mac place is shown.
-  const program = st.program || "/Applications/Natviu Studio.app/Contents/MacOS/Natviu Studio";
-  const cmd = `claude mcp add natviu-studio -- "${program}" --mcp`;
+  // The installed program runs with --mcp; from the source code, its own Python runs the module.
+  const cmd = st.program ? `claude mcp add natviu-studio -- "${st.program}" --mcp`
+    : `claude mcp add natviu-studio -e PYTHONPATH="${st.source}" -- "${st.python}" -m studio mcp`;
   const asks = [
     t("How many species did I photograph on the 12th?"),
     t("Show me the best photo of the kingfisher."),
@@ -1831,7 +1832,7 @@ async function renderAI() {
   ];
   $("#screen").innerHTML = `<div class="layout"><main class="main ai">
     <div><div class="r">${h(t("Use with AI"))}</div><h2>${h(t("Ask in plain words instead of clicking"))}</h2>
-      <p class="lead">${h(t("Studio works with Claude and other AI assistants that speak MCP (Model Context Protocol). You ask; the assistant uses Studio for you, the same way these screens do."))}</p></div>
+      <p class="lead">${h(t("Studio works with Claude and other AI assistants. You ask; the assistant uses Studio for you, the same way these screens do."))}</p></div>
 
     <div class="card">
       <h3>${h(t("What you can ask"))}</h3>
@@ -1857,7 +1858,7 @@ async function renderAI() {
 
     <div class="card">
       <h3>${h(t("Claude Code and other assistants"))}</h3>
-      <p>${h(t("Add Studio as an MCP server with this command:"))}</p>
+      <p>${h(t("Studio connects through MCP (Model Context Protocol), the way AI assistants use programs. Add it with this command:"))}</p>
       <div class="cmdline"><code id="ai-cmd">${h(cmd)}</code><button class="b small" type="button" id="ai-copy">${h(t("Copy"))}</button></div>
       <div class="muted small2">${h(t("From the source code: python -m studio mcp (Python 3.10 or newer)."))}</div>
     </div>
@@ -1917,7 +1918,7 @@ function renderAbout() {
 
     <div class="card">
       <h3>${h(t("The Natviu ecosystem"))}</h3>
-      <p>${h(t("The only ecosystem in the world made just for birdwatchers: to learn the birds, follow the news, plan the trip and take care of the photos."))}</p>
+      <p>${h(t("A family of tools made just for birdwatchers: to learn the birds, follow the news, plan the trip and take care of the photos."))}</p>
       <div class="family">${family.map(([name, url, text]) => `<div class="fam"><div class="famname">${url ? link(url, name) : h(name)}</div><div class="muted">${h(text)}</div></div>`).join("")}</div>
       <div class="muted small2">${t("More about birdwatching trips: {link}.", { link: link("https://natviu.org/aviturismo") })}</div>
     </div>

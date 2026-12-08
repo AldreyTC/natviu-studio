@@ -36,6 +36,8 @@
   .btn.primary { background: var(--accent); color: var(--accent-ink); }
   .btn.ghost { border: 1px solid var(--line); color: var(--text); }
   .dl-note { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
+  .dl { display: grid; gap: 18px; }
+  .dl-os .dl-note { margin-top: 8px; }
   .viewer { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
   .viewer .bar { display: flex; gap: 6px; margin-bottom: 12px; }
   .viewer .bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
@@ -99,15 +101,14 @@
       <p class="lead">Programa gratuito e de código aberto para quem fotografa aves. Organiza as pastas, acha a ave,
         sugere a espécie a partir das suas listas, dá estrelas, revela e exporta, no Mac e no Windows. Suas fotos
         nunca saem do seu computador.</p>
-      <div class="btns">
-        <a class="btn primary" href="https://github.com/AldreyTC/natviu-studio/releases/latest/download/NatviuStudio-mac.dmg">Baixar para Mac</a>
-        <a class="btn primary" href="https://github.com/AldreyTC/natviu-studio/releases/latest/download/NatviuStudio-windows.exe">Baixar para Windows</a>
-        <a class="btn ghost" href="https://github.com/AldreyTC/natviu-studio">Ver no GitHub</a>
+      <div class="dl" id="dl">
+        <div class="dl-os" data-os="mac"><a class="btn primary" href="https://github.com/AldreyTC/natviu-studio/releases/latest/download/NatviuStudio-mac.dmg">Baixar para Mac</a>
+          <p class="dl-note">Mac com chip Apple (M1 ou mais novo), macOS 12 ou mais recente · 190 MB · assinado pela Apple. Abra o arquivo e arraste o Natviu Studio para Aplicativos.</p></div>
+        <div class="dl-os" data-os="win"><a class="btn primary" href="https://github.com/AldreyTC/natviu-studio/releases/latest/download/NatviuStudio-windows.exe">Baixar para Windows</a>
+          <p class="dl-note">Windows 10 ou 11 (64 bits) · 220 MB. Abra o instalador; ele cria um atalho na área de trabalho. Ainda não é assinado: se o Windows mostrar “O Windows protegeu o computador”, clique em <em>Mais informações › Executar assim mesmo</em>.</p></div>
       </div>
-      <p class="dl-note">Versão 0.7.1 (teste). <strong>Mac</strong> com chip Apple (M1 ou mais novo), macOS 12 ou mais recente · 190 MB, assinado pela Apple:
-        abra o arquivo e arraste o Natviu Studio para Aplicativos.
-        <strong>Windows</strong> 10 ou 11 (64 bits) · 220 MB: abra o instalador; ele cria um atalho na área de trabalho.
-        O instalador ainda não é assinado, então o Windows mostra “O Windows protegeu o computador”: clique em <em>Mais informações › Executar assim mesmo</em>.</p>
+      <p class="dl-note">Versão 0.7.1 (teste). <a href="https://github.com/AldreyTC/natviu-studio">Ver no GitHub</a></p>
+      <script>/* the visitor's own system first */ if (/Windows/.test(navigator.userAgent)) { const d = document.getElementById("dl"); d.prepend(d.querySelector('[data-os="win"]')); }</script>
     </div>
     <div class="viewer" role="img" aria-label="Esboço da biblioteca: miniaturas com uma caixa em volta de cada ave e as estrelas">
       <div class="bar"><i></i><i></i><i></i></div>

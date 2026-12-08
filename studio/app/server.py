@@ -159,6 +159,8 @@ def state():
             "expeditions": names, "current": settings().get("current") if s else None,
             "sheet": plain(s) if s else None, "job": JOB, "platform": sys.platform, "version": __version__,
             "program": sys.executable if getattr(sys, "frozen", False) else "",   # for "Use with AI"
+            "python": "" if getattr(sys, "frozen", False) else sys.executable,
+            "source": "" if getattr(sys, "frozen", False) else str(Path(__file__).resolve().parents[2]),
             "headless": HANDOVER is not None}       # served by an AI app, with no window
 
 

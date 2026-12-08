@@ -36,6 +36,8 @@
   .btn.primary { background: var(--accent); color: var(--accent-ink); }
   .btn.ghost { border: 1px solid var(--line); color: var(--text); }
   .dl-note { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
+  .dl { display: grid; gap: 18px; }
+  .dl-os .dl-note { margin-top: 8px; }
   .viewer { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
   .viewer .bar { display: flex; gap: 6px; margin-bottom: 12px; }
   .viewer .bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
@@ -99,15 +101,14 @@
       <p class="lead">A free, open-source photo workflow for birders. Organise folders, find the bird, suggest
         the species from your own checklists, rate, develop and export, on Mac and Windows. Your photos never
         leave your computer.</p>
-      <div class="btns">
-        <a class="btn primary" href="https://github.com/AldreyTC/natviu-studio/releases/latest/download/NatviuStudio-mac.dmg">Download for Mac</a>
-        <a class="btn primary" href="https://github.com/AldreyTC/natviu-studio/releases/latest/download/NatviuStudio-windows.exe">Download for Windows</a>
-        <a class="btn ghost" href="https://github.com/AldreyTC/natviu-studio">View on GitHub</a>
+      <div class="dl" id="dl">
+        <div class="dl-os" data-os="mac"><a class="btn primary" href="https://github.com/AldreyTC/natviu-studio/releases/latest/download/NatviuStudio-mac.dmg">Download for Mac</a>
+          <p class="dl-note">Mac with Apple chip (M1 or newer), macOS 12+ · 190 MB · signed by Apple. Open the file and drag Natviu Studio into Applications.</p></div>
+        <div class="dl-os" data-os="win"><a class="btn primary" href="https://github.com/AldreyTC/natviu-studio/releases/latest/download/NatviuStudio-windows.exe">Download for Windows</a>
+          <p class="dl-note">Windows 10 or 11 (64-bit) · 220 MB. Open the installer; it puts a shortcut on the desktop. Not signed yet: if Windows shows “Windows protected your PC”, click <em>More info › Run anyway</em>.</p></div>
       </div>
-      <p class="dl-note">Version 0.7.1 (test). <strong>Mac</strong> with Apple chip (M1 or newer), macOS 12+ · 190 MB, signed by Apple:
-        open the file and drag Natviu Studio into Applications.
-        <strong>Windows</strong> 10 or 11 (64-bit) · 220 MB: open the installer; it puts a shortcut on the desktop.
-        The installer is not signed yet, so Windows shows “Windows protected your PC”: click <em>More info › Run anyway</em>.</p>
+      <p class="dl-note">Version 0.7.1 (test). <a href="https://github.com/AldreyTC/natviu-studio">View on GitHub</a></p>
+      <script>/* the visitor's own system first */ if (/Windows/.test(navigator.userAgent)) { const d = document.getElementById("dl"); d.prepend(d.querySelector('[data-os="win"]')); }</script>
     </div>
     <div class="viewer" role="img" aria-label="Sketch of the library: thumbnails with a box around each bird and star ratings">
       <div class="bar"><i></i><i></i><i></i></div>
