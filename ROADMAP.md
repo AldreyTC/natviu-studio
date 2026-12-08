@@ -260,8 +260,10 @@ most use for the birder for the least work first. Each item is committed on its 
    is blocking the tablet" with a "Let the tablet in" button: Windows' own administrator prompt,
    then the program's Block rules are removed and one Allow rule is added for private networks and
    the tablet ports only. A Wi-Fi Windows calls "Public" shows how to make it private. Checked on a
-   Mac with `STUDIO_FAKE_FIREWALL=blocked`. **Still to do:** the installer's rule (`packaging/`,
-   another session's files) and a real Windows PC.
+   Mac with `STUDIO_FAKE_FIREWALL=blocked`. The installer (2026-12-08) has a checked option "Let the
+   tablet review in on my home Wi-Fi": one Windows administrator prompt, then the same Allow rule
+   (Private networks, ports 8766-8775); a "No" there skips it, and uninstalling removes the rule.
+   **Still to do:** a real Windows PC.
 7. **Eye detector for the stars.** A small model that finds the bird's eye inside the crop; a sharp
    eye weighs more in the stars than the sharpest spot on the bird does now.
    **Done when:** on the real park day the 5★ photos match the photographer's choice better than
