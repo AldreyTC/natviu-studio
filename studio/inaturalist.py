@@ -22,6 +22,7 @@ import uuid
 from collections import defaultdict
 from pathlib import Path
 
+from .i18n import _
 from .paths import DATA
 
 API = "https://api.inaturalist.org/v1"
@@ -43,7 +44,7 @@ def _call(method: str, path: str, body: bytes | None = None, ctype: str = "", au
         req.add_header("Content-Type", ctype)
     if auth:
         if not _TOKEN["jwt"]:
-            raise PermissionError("no key")
+            raise PermissionError(_("The iNaturalist key expired or was refused. Copy a new one from inaturalist.org/users/api_token and connect again: what was already sent will not go twice."))
         req.add_header("Authorization", _TOKEN["jwt"])
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
@@ -51,7 +52,7 @@ def _call(method: str, path: str, body: bytes | None = None, ctype: str = "", au
     except urllib.error.HTTPError as e:
         if e.code == 401:
             _TOKEN.update(jwt="", login="")
-            raise PermissionError("key refused") from e
+            raise PermissionError(_("The iNaturalist key expired or was refused. Copy a new one from inaturalist.org/users/api_token and connect again: what was already sent will not go twice.")) from e
         raise RuntimeError(f"iNaturalist {e.code}: {e.read()[:300].decode('utf-8', 'replace')}") from e
 
 
@@ -60,8 +61,8 @@ def connect(key: str) -> str:
     key = key.strip()
     if key.startswith("{"):                     # the page shows {"api_token":"..."}: accept it as pasted
         try:
-            key = json.loads(key).get("api_token", "")
-        except ValueError:
+            key = str(json.loads(key).get("api_token", ""))
+        except (ValueError, AttributeError):
             pass
     if not key or len(key) > 4000 or any(c.isspace() for c in key):
         raise ValueError("bad key")
@@ -76,8 +77,19 @@ def connect(key: str) -> str:
     return _TOKEN["login"]
 
 
+def _expires(jwt: str) -> float | None:
+    """When the key stops working, read from the key itself (it may have been copied hours ago)."""
+    import base64
+    try:
+        part = jwt.split(".")[1]
+        return float(json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"])
+    except (IndexError, ValueError, KeyError, TypeError):
+        return None
+
+
 def status() -> dict:
-    left = 24 * 3600 - (time.time() - _TOKEN["at"]) if _TOKEN["jwt"] else 0
+    exp = _expires(_TOKEN["jwt"]) if _TOKEN["jwt"] else None
+    left = ((exp - time.time()) if exp else 24 * 3600 - (time.time() - _TOKEN["at"])) if _TOKEN["jwt"] else 0
     if _TOKEN["jwt"] and left <= 0:
         _TOKEN.update(jwt="", login="")
     return dict(connected=bool(_TOKEN["jwt"]), login=_TOKEN["login"], hours_left=max(0, round(left / 3600, 1)))
@@ -214,6 +226,7 @@ def _jpeg(path: str, long_side: int) -> bytes:
 
 def _multipart(fields: dict, name: str, data: bytes) -> tuple[bytes, str]:
     k = uuid.uuid4().hex
+    name = "".join(c for c in name if c not in '"\r\n')
     out = b""
     for f, v in fields.items():
         out += f'--{k}\r\nContent-Disposition: form-data; name="{f}"\r\n\r\n{v}\r\n'.encode()
@@ -237,12 +250,15 @@ def send(sheet: dict, day: str, ids: list, progress=lambda *a, **k: None) -> dic
     for i, o in enumerate(todo):
         progress(i, len(todo), o["species"])
         try:
-            obs_id = _pending().get(o["id"])
+            # a group that grew after it was sent keeps its observation; only the new photo goes
+            obs_id = _pending().get(o["id"]) or (int(o["target"]) if str(o["target"]).isdigit() else None)
             if not obs_id:
                 tid = taxon_id(o["sci"])
                 time.sleep(pause)
+                # a fixed uuid: if the reply is lost and this is sent again, iNaturalist keeps one observation
+                same = uuid.uuid5(uuid.NAMESPACE_URL, f"natviu-studio:{sheet.get('name') or sheet.get('destination') or ''}:{o['id']}")
                 body = {"observation": {
-                    "species_guess": o["sci"], **({"taxon_id": tid} if tid else {}),
+                    "uuid": str(same), "species_guess": o["sci"], **({"taxon_id": tid} if tid else {}),
                     "observed_on_string": o["when"], "latitude": o["lat"], "longitude": o["lon"],
                     "positional_accuracy": o["accuracy"], "geoprivacy": R["geoprivacy"],
                     "captive_flag": False, "place_guess": pretty(o["place"]) if o["place"] else None}}

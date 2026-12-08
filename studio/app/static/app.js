@@ -2106,9 +2106,9 @@ function inatBlock() {
   const st = v.status;
   const ni = Object.values(P.ipick).filter(Boolean).length;
   const conn = st.connected
-    ? `<div class="row small2"><span>${h(t("Connected as {login} ({hours} h left).", { login: st.login || "?", hours: st.hours_left }))}</span>
+    ? `<div class="row small2"><span>${h(t("Connected as {login} ({hours} h left).", { login: st.login || "?", hours: Math.floor(st.hours_left) }))}</span>
         <button class="b small" type="button" id="inat-out">${h(t("Disconnect"))}</button></div>`
-    : `<div class="card"><div class="small2">${t("To connect: open {link} while logged in to iNaturalist, copy the key it shows and paste it here. It lasts 24 hours and Studio keeps it only while open, never on disk.", { link: `<a href="https://www.inaturalist.org/users/api_token" target="_blank" rel="noopener">inaturalist.org/users/api_token</a>` })}</div>
+    : `<div class="card"><div class="small2">${t("To connect: open {link} while logged in to iNaturalist. The page shows a short text with a long code: copy all of it and paste it here. It lasts 24 hours and Studio keeps it only while open, never on disk.", { link: `<a href="https://www.inaturalist.org/users/api_token" target="_blank" rel="noopener">inaturalist.org/users/api_token</a>` })}</div>
         <div class="row"><input class="i" type="password" id="inat-key" autocomplete="off" placeholder="${h(t("Paste the key here"))}" style="flex:1">
         <button class="b p small" type="button" id="inat-in">${h(t("Connect"))}</button></div></div>`;
   const obs = v.observations.map((o) => `<label class="pubph${o.sent ? " done" : ""}">
@@ -2122,7 +2122,7 @@ function inatBlock() {
     ${conn}
     ${obs ? `<div class="pubgrid">${obs}</div>` : `<div class="muted">${h(t("No photo of this day can go to iNaturalist."))}</div>`}
     <div class="btns">
-      <button class="b p" type="button" id="inat-send" ${ni && st.connected ? "" : "disabled"}>${h(t("Send to iNaturalist ({n} observations)", { n: ni }))}</button>
+      <button class="b p" type="button" id="inat-send" ${ni && st.connected ? "" : "disabled"}>${h((ni === 1 ? t("Send to iNaturalist (1 observation)") : t("Send to iNaturalist ({n} observations)", { n: ni })))}</button>
       <button class="b small" type="button" id="inat-mark" ${ni ? "" : "disabled"}>${h(t("I already sent these"))}</button>
     </div>
     ${ni > v.max_per_batch ? `<div class="warn small2">${h(t("At most {n} per send: the others wait for the next one.", { n: v.max_per_batch }))}</div>` : ""}`;
@@ -2156,8 +2156,9 @@ function bindInat() {
   };
   const mark = $("#inat-mark");
   if (mark) mark.onclick = async () => {
-    const keys = P.inat.observations.filter((o) => P.ipick[o.id]).flatMap((o) => o.keys);
-    if (!confirm(t("Mark {n} photos as already sent? They will not be offered again.", { n: keys.length }))) return;
+    const picked = P.inat.observations.filter((o) => P.ipick[o.id]);
+    const keys = picked.flatMap((o) => o.keys);
+    if (!confirm(t("Mark {n} observations ({p} photos) as already sent? They will not be offered again.", { n: picked.length, p: keys.length }))) return;
     try { await api(`/api/publish/${P.day}/mark`, { site: "inaturalist", keys }); await loadPublish(); } catch (e) { fail(e); }
   };
 }
@@ -2346,13 +2347,14 @@ function cloudCard() {
   const c = S.posts.cloud || { connected: false };
   if (!c.connected) return `<details class="card"><summary class="r">${h(t("Cloud (optional)"))}</summary>
       <div class="muted small2">${h(t("Your own cloud keeps the agenda on the phone, reminds you on Telegram and can post by itself. You install it once on your Cloudflare account (free): see “Use with AI” for help."))}</div>
-      <input class="i" id="cl-url" placeholder="https://natviu-studio-cloud.….workers.dev" autocomplete="off">
-      <input class="i" id="cl-key" type="password" placeholder="${h(t("The cloud key"))}" autocomplete="off">
+      <label class="f">${h(t("Cloud address"))}<input class="i" id="cl-url" placeholder="https://natviu-studio-cloud.….workers.dev" autocomplete="off"></label>
+      <label class="f">${h(t("Cloud key"))}<input class="i" id="cl-key" type="password" placeholder="${h(t("The cloud key"))}" autocomplete="off"></label>
       <div class="btns"><button class="b small p" type="button" id="cl-in">${h(t("Connect"))}</button></div></details>`;
   const chip = (on, n) => `<span class="tag${on ? " ok" : ""}">${on ? "✓" : "–"} ${h(n)}</span>`;
   return `<div class="card"><div class="r">${h(t("Cloud"))}</div>
       <div class="small2"><a href="${h(c.url)}" target="_blank" rel="noopener">${h(c.url.replace(/^https?:\/\//, ""))}</a></div>
-      ${c.error ? `<div class="warn small2">${h(c.error)}</div>` : `<div class="small2">${chip(c.telegram, "Telegram")} ${chip(c.meta && c.instagram, "Instagram")} ${chip(c.meta && c.facebook, "Facebook")} ${chip(c.connector, "Claude")}</div>`}
+      ${c.error ? `<div class="warn small2">${h(c.error)}</div>` : `<div class="small2">${chip(c.telegram, "Telegram")} ${chip(c.meta && c.instagram, "Instagram")} ${chip(c.meta && c.facebook, "Facebook")} ${chip(c.connector, "Claude")}</div>
+      ${c.meta ? "" : `<div class="muted small2">${h(t("To post by itself, set up Instagram and Facebook in the cloud first (part 3 of cloud/README.md)."))}</div>`}`}
       <div class="btns"><button class="b small" type="button" id="cl-pull">${h(t("Update from the cloud"))}</button>
         <button class="b small" type="button" id="cl-out">${h(t("Disconnect"))}</button></div></div>`;
 }
@@ -2366,6 +2368,7 @@ function cloudSend(p) {
         <option value="remind" ${!pc || pc.mode !== "auto" ? "selected" : ""}>${h(t("Telegram reminder at the time"))}</option>
         <option value="auto" ${pc && pc.mode === "auto" ? "selected" : ""} ${c.meta ? "" : "disabled"}>${h(t("Post by itself (after you approve it on the phone)"))}</option>
       </select></label>
+      ${c.meta ? "" : `<span class="muted">${h(t("Posting by itself needs Instagram and Facebook set up in the cloud."))}</span>`}
       <button class="b small" type="button" id="cl-send" ${p.problems.length || (pc && pc.status === "posted") ? "disabled" : ""}>${h(pc ? t("Send to the cloud again") : t("Send to the cloud"))}</button></div>
     ${pc ? `<div class="muted small2">${h(t("Sent on {when}.", { when: fmtDay(pc.sent_at.slice(0, 10)) + " " + pc.sent_at.slice(11, 16) }))}
       ${pc.links ? Object.entries(pc.links).map(([k, u]) => `<a href="${h(u)}" target="_blank" rel="noopener">${h(k)}</a>`).join(" · ") : ""}</div>` : ""}`;
@@ -2704,11 +2707,12 @@ async function renderAI() {
 
     <div class="card">
       <h3>${h(t("What the assistant can do"))}</h3>
-      <table class="credits"><tbody>${can.map(([k, v]) => `<tr><td><b>${h(k)}</b></td><td>${h(v)}</td></tr>`).join("")}</tbody></table>
+      <table class="credits wrap"><tbody>${can.map(([k, v]) => `<tr><td><b>${h(k)}</b></td><td>${h(v)}</td></tr>`).join("")}</tbody></table>
     </div>
   </main></div>`;
   document.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = t("Copied"); } catch { toast(b.dataset.copy); }
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = t("Copied"); setTimeout(() => (b.textContent = t("Copy")), 2000); }
+    catch { toast(b.dataset.copy); }
   }));
   $("#ai-copy").onclick = async () => {
     try { await navigator.clipboard.writeText(cmd); $("#ai-copy").textContent = t("Copied"); }

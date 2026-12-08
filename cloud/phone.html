@@ -21,8 +21,9 @@
   label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
   input, select, textarea { width:100%; background:#0f1511; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px; font:inherit; }
   textarea { min-height:130px; font-size:14px; }
-  .row { display:flex; gap:8px; }
-  .row > * { flex:1; }
+  .row { display:flex; flex-wrap:wrap; gap:0 8px; }
+  .row > * { flex:1 1 160px; min-width:0; }
+  #app { margin-top:14px; }
   .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
   button { background:#2b3a2f; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 14px; font:inherit; font-size:15px; }
   button.p { background:var(--green); color:#132014; border-color:var(--green); font-weight:600; }
@@ -40,7 +41,7 @@
 <div id="app"></div>
 <div id="toast"></div>
 <script>
-const PT = !/^en/i.test(navigator.language || "pt");
+const PT = /^pt/i.test(navigator.language || "pt");
 const T = (pt, en) => PT ? pt : en;
 if (!PT) { document.documentElement.lang = "en"; document.querySelector('[data-t="Cloud"]').textContent = "Cloud";
   document.querySelector('[data-t="lead"]').textContent = "Your post agenda. Posts come from Studio, on the computer."; }
@@ -65,10 +66,12 @@ async function api(path, method = "GET", body) {
 
 function login(msg) {
   $("#app").innerHTML = `<div class="card"><label>${T("A chave da sua nuvem (a mesma que você pôs no Studio)", "Your cloud key (the same one you put in Studio)")}</label>
-    <input id="key" type="password" autocomplete="current-password">
+    <form id="in"><input id="key" type="password" autocomplete="current-password">
     ${msg ? `<div class="bad" style="margin-top:8px">${h(msg)}</div>` : ""}
-    <div class="btns"><button class="p" id="go">${T("Entrar", "Open")}</button></div></div>`;
-  $("#go").onclick = () => { KEY = $("#key").value.trim(); localStorage.setItem("natviu-cloud-key", KEY); load(); };
+    <div class="btns"><button class="p" type="submit">${T("Entrar", "Open")}</button></div></form></div>`;
+  $("#in").onsubmit = (e) => { e.preventDefault(); const k = $("#key").value.trim();
+    if (!k) return login(T("Cole a chave.", "Paste the key."));
+    KEY = k; localStorage.setItem("natviu-cloud-key", KEY); load(); };
 }
 
 const local = (iso) => { if (!iso) return ""; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -87,7 +90,8 @@ async function load() {
       <div class="strip">${Array.from({ length: p.slides }, (_, i) => `<img src="/m/${p.id}/${i + 1}.jpg" alt="" loading="lazy">`).join("")}</div>
       <div class="t">${h(p.title || T("Post", "Post"))}<span class="tag ${p.status === "posted" ? "ok" : p.status === "failed" ? "bad" : "warn"}">${h(STATUS[p.status] || p.status)}</span></div>
       <div class="muted">${h(nice(p.when))} · ${p.mode === "auto" ? T("posta sozinho depois de aprovado", "posts by itself once approved") : T("lembrete no Telegram", "Telegram reminder")}</div>
-      ${p.error ? `<div class="bad" style="font-size:14px">${h(p.error)}</div>` : ""}
+      ${p.error ? `<div class="bad" style="font-size:14px">${h(p.error)}</div>
+        <div class="muted" style="font-size:14px">${T("Não foi. Tente “Postar agora” de novo ou poste à mão com “Copiar legenda”.", "It didn't go out. Try “Post now” again, or post by hand with “Copy caption”.")}</div>` : ""}
       ${links ? `<div style="font-size:14px">${links}</div>` : ""}
       ${done ? "" : `<div class="row">
         <div><label>${T("Data e hora", "Date and time")}</label><input type="datetime-local" data-f="when" value="${local(p.when)}"></div>
@@ -102,11 +106,11 @@ async function load() {
         ${p.mode === "auto" && p.status !== "approved" ? `<button data-a="approve">${T("Aprovar", "Approve")}</button>` : ""}
         <button data-a="copy">${T("Copiar legenda", "Copy caption")}</button>
         <button data-a="posted">${T("Já postei", "I posted it")}</button>
-        ${st.meta ? `<button class="w" data-a="now">${T("Postar agora", "Post now")}</button>` : ""}
         <button data-a="remove">${T("Tirar da agenda", "Take off the agenda")}</button>
-      </div>`}
+      </div>
+      ${st.meta ? `<div class="btns"><button class="w" data-a="now">${T("Postar agora (em público)", "Post now (in public)")}</button></div>` : ""}`}
     </div>`;
-  }).join("") || `<div class="card muted">${T("Nenhum post ainda. No Studio, aba Posts, use “Mandar para a nuvem”.", "No posts yet. In Studio, Posts tab, use “Send to the cloud”.")}</div>`;
+  }).join("") || `<div class="card muted">${T("Nenhum post ainda. No Studio, aba Posts, use “Enviar para a nuvem”.", "No posts yet. In Studio, Posts tab, use “Send to the cloud”.")}</div>`;
   $("#app").innerHTML = `<div class="chips">${chip(st.telegram, "Telegram")}${chip(st.instagram && st.meta, "Instagram")}${chip(st.facebook && st.meta, "Facebook")}${chip(st.connector, "Claude")}</div>
     ${cards}
     <div class="btns"><button id="all">${ALL ? T("Esconder os postados", "Hide posted ones") : T("Mostrar também os postados", "Show posted ones too")}</button>

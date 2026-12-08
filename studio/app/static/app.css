@@ -261,6 +261,7 @@ select.i.grp { width: auto; max-width: 100%; }
 .credits td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .credits td:first-child { width: 24%; }
 .credits td:last-child { white-space: nowrap; }
+.credits.wrap td:last-child { white-space: normal; }
 
 /* Use with AI */
 .ai { max-width: 920px; }

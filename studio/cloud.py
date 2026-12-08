@@ -9,6 +9,7 @@ typed in Studio's screen, never in a chat). pull() brings back what was posted, 
 shows it as posted.
 """
 from __future__ import annotations
+import http.client
 import io
 import json
 import os
@@ -53,6 +54,8 @@ def _call(method: str, path: str, body: bytes | None = None, ctype: str = "appli
         raise ValueError(_("The cloud answered: {error}", error=msg or e.code)) from e
     except urllib.error.URLError as e:
         raise ValueError(_("Could not reach the cloud: {error}", error=e.reason)) from e
+    except (OSError, http.client.HTTPException, ValueError) as e:   # timeout, a bad address, a reply that is not JSON
+        raise ValueError(_("Could not reach the cloud: {error}", error=str(e) or type(e).__name__)) from e
 
 
 def connect(url: str, key: str) -> dict:
@@ -61,7 +64,9 @@ def connect(url: str, key: str) -> dict:
         raise ValueError(_("The cloud address starts with https://"))
     st = _call("GET", "/api/status", s=dict(url=url, key=key), timeout=20)
     FILE().parent.mkdir(parents=True, exist_ok=True)
-    FILE().write_text(json.dumps(dict(url=url, key=key)), encoding="utf-8")
+    fd = os.open(FILE(), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # only the user can read the key
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
+        out.write(json.dumps(dict(url=url, key=key)))
     try:
         os.chmod(FILE(), 0o600)
     except OSError:
@@ -134,8 +139,11 @@ def send(sheet: dict, pid: str, mode: str = "remind") -> dict:
             when = datetime.fromisoformat(post["when"][:16]).astimezone().isoformat()   # the computer's time zone
         meta = dict(id=(post.get("cloud") or {}).get("id", ""), studio_id=post["id"], title=_title(sheet, post),
                     caption=post.get("caption") or "", when=when, mode=mode)
-        body, ctype = _multipart(meta, images)
-        r = _call("POST", "/api/posts", body, ctype)
+    body, ctype = _multipart(meta, images)
+    r = _call("POST", "/api/posts", body, ctype)   # outside the lock: the Posts tab keeps working meanwhile
+    with P._LOCK:
+        data = P.load(sheet)
+        post = P._find(data, pid)
         post["cloud"] = dict(id=r["id"], sent_at=datetime.now().isoformat(timespec="seconds"), mode=mode)
         if post["status"] == "draft":
             post["status"] = "ready"
@@ -160,10 +168,17 @@ def pull(sheet: dict) -> dict:
             if c["status"] == "posted" and post["status"] != "posted":
                 post["status"] = "posted"
                 changed += 1
-            if c.get("when"):
-                local = datetime.fromisoformat(c["when"].replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%dT%H:%M")
-                if local != (post.get("when") or "")[:16]:
+            # date and caption come back only when changed in the cloud after Studio last sent the post
+            sent_at = datetime.fromisoformat(post["cloud"].get("sent_at") or "1970-01-01T00:00:00").astimezone()
+            newer = c.get("updated") and datetime.fromisoformat(c["updated"].replace("Z", "+00:00")) > sent_at
+            if newer and c["status"] not in ("posted", "posting"):
+                local = (datetime.fromisoformat(c["when"].replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%dT%H:%M")
+                         if c.get("when") else None)
+                if local != ((post.get("when") or "")[:16] or None):
                     post["when"] = local
+                    changed += 1
+                if c.get("caption") is not None and c["caption"] != (post.get("caption") or ""):
+                    post["caption"] = c["caption"]
                     changed += 1
         P._save(sheet, data)
     return dict(changed=changed)

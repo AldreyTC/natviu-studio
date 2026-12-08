@@ -68,7 +68,7 @@ npx wrangler deploy
 
 It prints the cloud's address, `https://natviu-studio-cloud.<your-name>.workers.dev`.
 
-**In Studio:** open Posts › Cloud, paste the address and the key, then click "Conectar". On the
+**In Studio:** open Posts › Cloud, paste the address and the key, then click "Connect" ("Conectar"). On the
 phone, open the same address, enter the key once, and add the page to your home screen.
 
 ## 2. Telegram reminders (optional, 5 minutes)
@@ -86,13 +86,17 @@ npx wrangler secret put TELEGRAM_TOKEN
 npx wrangler secret put TELEGRAM_CHAT
 ```
 
-5. On the phone page, tap "Testar o Telegram", then "Ligar os botões do Telegram".
+5. On the phone page, tap "Test Telegram" ("Testar o Telegram"), then "Turn on the Telegram buttons"
+   ("Ligar os botões do Telegram").
 
 ## 3. Posting by itself on Instagram and Facebook (optional, the longest part)
 
 Meta only lets apps post to a **professional Instagram account linked to a Facebook Page**. You
 also need your own app on developers.facebook.com, for your own accounts only, so no Meta review is
 needed.
+
+This part is the most technical. In Studio, "Use with AI" has a ready request to have the assistant
+guide you screen by screen.
 
 1. developers.facebook.com › My Apps › Create app. Add the use cases for Instagram (content
    publishing) and Pages.
@@ -113,8 +117,8 @@ npx wrangler secret put META_TOKEN
 npx wrangler deploy
 ```
 
-From then on, "Postar sozinho" can be chosen in Studio and on the phone. A post only goes out by
-itself after you tap "Aprovar" on the phone. "Postar agora" posts at once, after you confirm.
+From then on, "Post by itself" ("Postar sozinho") can be chosen in Studio and on the phone. A post only goes out by
+itself after you tap "Approve" ("Aprovar") on the phone. "Post now" ("Postar agora") posts at once, after you confirm.
 
 Meta's limits: JPEG only, up to 10 images per carousel, caption up to 2,200 characters with up to
 30 hashtags, and 50 posts a day on Instagram.

@@ -744,7 +744,6 @@
   "Your photos on eBird, WikiAves and iNaturalist": "Suas fotos no eBird, no WikiAves e no iNaturalist",
   "Connected as {login} ({hours} h left).": "Conectado como {login} (faltam {hours} h).",
   "Disconnect": "Desconectar",
-  "To connect: open {link} while logged in to iNaturalist, copy the key it shows and paste it here. It lasts 24 hours and Studio keeps it only while open, never on disk.": "Para conectar: abra {link} com o iNaturalist já aberto na sua conta, copie a chave que aparece e cole aqui. Ela vale 24 horas e o Studio só a guarda enquanto está aberto, nunca no disco.",
   "Paste the key here": "Cole a chave aqui",
   "Connect": "Conectar",
   "One observation per bird: per species on each eBird checklist, the best photo and others of the same scene. Place: the photo's GPS, else the checklist's.": "Uma observação por ave: por espécie em cada lista do eBird, a melhor foto e outras da mesma cena. Local: o GPS da foto ou, sem ele, o da lista.",
@@ -771,8 +770,8 @@
   "In the cloud:": "Na nuvem:",
   "Telegram reminder at the time": "Lembrete no Telegram na hora",
   "Post by itself (after you approve it on the phone)": "Postar sozinho (depois que você aprovar no celular)",
-  "Send to the cloud again": "Mandar para a nuvem de novo",
-  "Send to the cloud": "Mandar para a nuvem",
+  "Send to the cloud again": "Enviar para a nuvem de novo",
+  "Send to the cloud": "Enviar para a nuvem",
   "Sent on {when}.": "Enviado em {when}.",
   "Connected to your cloud.": "Conectado à sua nuvem.",
   "Disconnect Studio from the cloud? The posts already there stay there.": "Desconectar o Studio da nuvem? Os posts que já estão lá continuam lá.",
@@ -941,5 +940,13 @@
   "Marked automatically: 4★ and 5★ photos. Mark or unmark any photo in the Library or on the tablet (key D); rejected photos are left out.": "Marcadas sozinhas: as fotos 4★ e 5★. Marque ou desmarque qualquer foto na Biblioteca ou no tablet (tecla D); as descartadas ficam de fora.",
   "Only RAW files are developed; photos that are only JPEG are not listed here.": "Só arquivos RAW são revelados; fotos que são só JPEG não aparecem aqui.",
   "Studio needs the internet once to download a model ({name}). Connect and try again.": "O Studio precisa da internet uma vez para baixar um modelo ({name}). Conecte e tente de novo.",
-  "The model downloaded ({name}) is not the expected file. Try again later.": "O modelo baixado ({name}) não é o arquivo esperado. Tente de novo mais tarde."
+  "The model downloaded ({name}) is not the expected file. Try again later.": "O modelo baixado ({name}) não é o arquivo esperado. Tente de novo mais tarde.",
+  "To connect: open {link} while logged in to iNaturalist. The page shows a short text with a long code: copy all of it and paste it here. It lasts 24 hours and Studio keeps it only while open, never on disk.": "Para conectar: abra {link} com o iNaturalist já aberto na sua conta. A página mostra um texto curto com um código comprido: copie tudo e cole aqui. Ele vale 24 horas e o Studio só o guarda enquanto está aberto, nunca no disco.",
+  "Send to iNaturalist (1 observation)": "Enviar ao iNaturalist (1 observação)",
+  "Mark {n} observations ({p} photos) as already sent? They will not be offered again.": "Marcar {n} observações ({p} fotos) como já enviadas? Elas não serão mais oferecidas.",
+  "Cloud address": "Endereço da nuvem",
+  "Cloud key": "Chave da nuvem",
+  "To post by itself, set up Instagram and Facebook in the cloud first (part 3 of cloud/README.md).": "Para postar sozinho, configure antes o Instagram e o Facebook na nuvem (parte 3 do cloud/README.md).",
+  "Posting by itself needs Instagram and Facebook set up in the cloud.": "Postar sozinho precisa do Instagram e do Facebook configurados na nuvem.",
+  "The iNaturalist key expired or was refused. Copy a new one from inaturalist.org/users/api_token and connect again: what was already sent will not go twice.": "A chave do iNaturalist venceu ou foi recusada. Copie uma nova em inaturalist.org/users/api_token e conecte de novo: o que já foi não vai duas vezes."
 }
