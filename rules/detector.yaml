@@ -14,3 +14,25 @@ confidence: 0.08           # triage: below this it does not count as a bird
 # model: "PekingU/rtdetr_r50vd"
 # image_side: 640
 # confidence: 0.2
+
+# Face detector, for the automatic stars of travel and event photos (faces.py, rules/stars_people.yaml).
+# YuNet, from the OpenCV Zoo (MIT licence), run by OpenCV itself: no new dependency.
+faces:
+  model: "face_detection_yunet_2023mar.onnx"   # about 230 KB, downloaded on first use
+  model_url: "https://github.com/opencv/opencv_zoo/raw/f12e12798e8314f7c074a6656816c048dcc95b7a/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
+  sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+  image_sides: [960, 320]    # looked at twice: large for the small faces of a group, small for a
+                             # face that fills the frame (the model misses very large faces)
+  confidence: 0.80           # measured on 2026-12-08: real faces 0.85-0.95; a pattern on a wall 0.77
+
+# Eyes open or closed, for the same stars. open-closed-eye-0001, from Intel's Open Model Zoo
+# (Apache-2.0), run by OpenCV itself. It reads a 32×32 patch of one eye.
+eyes:
+  model: "open_closed_eye.onnx"                # 46 KB, downloaded on first use
+  model_url: "https://storage.openvinotoolkit.org/repositories/open_model_zoo/public/2022.1/open-closed-eye-0001/open_closed_eye.onnx"
+  sha256: "4daa100034482525a26c9afb9297c16580a531189e66e3d2b2ac7d32becfd593"
+  # Alone, the model changes its answer with small changes of the patch, so each eye is read with
+  # all these patches (and their mirror images) and the answers are averaged.
+  eye_distance_px: 80        # larger faces are brought down to this distance between the eyes first
+  patch_sizes: [0.45, 0.5, 0.55, 0.6, 0.65, 0.7]   # side of the patch, as a share of that distance
+  patch_shifts: [-0.04, 0, 0.04]                   # the patch moved by this share, across and down

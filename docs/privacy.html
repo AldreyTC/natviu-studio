@@ -50,7 +50,7 @@
 <main class="wrap">
   <span class="tag">Legal · Natviu Studio</span>
   <h1>Privacy policy</h1>
-  <p class="muted">Last updated: 7 December 2026</p>
+  <p class="muted">Last updated: 8 December 2026</p>
 
   <div class="box">
     <p><b>In short.</b> Natviu Studio is a program that runs on your computer. Your photos and RAW files
@@ -74,6 +74,9 @@
   notes in a <code>_studio</code> folder next to your photos and in its data folder on your computer.
   Species identification and photo rating run on your computer, with no internet needed after the
   first download.</p>
+  <p>In travel and event photos Studio looks for faces and eyes only to measure sharpness and whether
+  the eyes are closed. It recognises and names no one, and keeps only numbers (where the face is, how
+  sharp it is) in the <code>_studio</code> folder beside your photos.</p>
   <p>The Studio screens are served only to your own computer (address <code>127.0.0.1</code>). Other
   devices cannot open them, except the tablet review described below.</p>
 
@@ -86,13 +89,15 @@
     <tbody>
       <tr><td>Bird species list of a country (eBird taxonomy, names in your language)</td><td>Natviu API (<code>natviu-api.natviu.workers.dev</code>)</td><td>The country code and language</td></tr>
       <tr><td>Lists of other animals (reptiles, butterflies, mammals, amphibians; iNaturalist data prepared for Auvis)</td><td>Natviu's Auvis server (<code>cdn.auvis.app</code>)</td><td>The country code and group</td></tr>
-      <tr><td>Bird detector model (YOLOv8m)</td><td>GitHub (Ultralytics release)</td><td>Only the file</td></tr>
+      <tr><td>Bird detector model (YOLOv8m). In travel and event photos it also finds where a person is, on your computer; it recognises no one</td><td>GitHub (Ultralytics release)</td><td>Only the file</td></tr>
+      <tr><td>Face detector model (YuNet), for the automatic stars of travel and event photos. It only finds where a face is, on your computer; it recognises no one</td><td>GitHub (OpenCV Zoo)</td><td>Only the file</td></tr>
+      <tr><td>Eye model (open-closed-eye-0001), for the same stars: it tells whether the eyes of a face are closed, on your computer</td><td>Intel's OpenVINO storage (<code>storage.openvinotoolkit.org</code>)</td><td>Only the file</td></tr>
       <tr><td>Species model (BioCLIP)</td><td>Hugging Face</td><td>Only the file</td></tr>
       <tr><td>Photo developer (LightCraft), installed program only</td><td>GitHub (LightCraft release)</td><td>Only the file and your system (Mac or Windows)</td></tr>
     </tbody>
   </table>
   <p>Natviu does not use these requests to identify you or to build profiles. The companies that host
-  these files (Cloudflare for Natviu's servers, GitHub, Hugging Face) may keep ordinary technical logs
+  these files (Cloudflare for Natviu's servers, GitHub, Hugging Face, Intel) may keep ordinary technical logs
   under their own policies. Studio does not check for updates in the background; you download new
   versions yourself.</p>
 

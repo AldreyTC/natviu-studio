@@ -1,4 +1,4 @@
-"""Finds the birds in a photo. Settings in rules/detector.yaml.
+"""Finds the birds in a photo (and, for travel and event photos, the people). Settings in rules/detector.yaml.
 
 Default: YOLOv8m (ultralytics, AGPL-3.0), the most accurate in the phase 0 test.
 Alternative: RT-DETR (transformers, Apache-2.0), with `kind: transformers`.
@@ -8,10 +8,12 @@ import os
 
 import yaml
 
+from .i18n import _
 from .paths import DATA, RULES
 
 _LOADED = None
 COCO_BIRD = 14  # YOLOv8's "bird" class
+COCO_PERSON = 0
 
 
 def rules() -> dict:
@@ -36,8 +38,18 @@ def _weights(r: dict) -> str:
         import urllib.request
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_suffix(".part")
-        with urllib.request.urlopen(r["model_url"], timeout=60) as resp, open(tmp, "wb") as out:
-            shutil.copyfileobj(resp, out, 1 << 20)
+        try:
+            with urllib.request.urlopen(r["model_url"], timeout=60) as resp, open(tmp, "wb") as out:
+                shutil.copyfileobj(resp, out, 1 << 20)
+        except OSError as e:               # no internet, a firewall, the address gone
+            tmp.unlink(missing_ok=True)
+            raise ValueError(_("Studio needs the internet once to download a model ({name}). Connect and try again.",
+                               name=name)) from e
+        if r.get("sha256"):                # the file must be the one the rules name, byte for byte
+            import hashlib
+            if hashlib.sha256(tmp.read_bytes()).hexdigest() != r["sha256"]:
+                tmp.unlink()
+                raise ValueError(_("The model downloaded ({name}) is not the expected file. Try again later.", name=name))
         tmp.replace(f)
     return str(f)
 
@@ -47,7 +59,16 @@ def _load():
     if _LOADED is None:
         r = rules()
         if r.get("kind", "yolo") == "yolo":
+            # Ultralytics replaces PIL's Image.open for the whole program and, on a file it cannot
+            # read, tries to install a package from the internet. Studio installs nothing by itself:
+            # that is switched off, and PIL's own opener is put back.
+            import os
+            from PIL import Image
+            os.environ.setdefault("YOLO_AUTOINSTALL", "false")
+            pil_open = Image.open
             from ultralytics import YOLO
+            from ultralytics.utils import patches
+            Image.open = getattr(patches, "_image_open", pil_open)
             _LOADED = YOLO(_weights(r)), None, COCO_BIRD, _device(), r
         else:
             from transformers import AutoImageProcessor, AutoModelForObjectDetection
@@ -59,9 +80,13 @@ def _load():
     return _LOADED
 
 
-def detect(img, confidence=None) -> list:
-    """All birds in the image (PIL, RGB) at or above the confidence threshold."""
+def detect(img, confidence=None, what: str = "bird") -> list:
+    """All birds (or, with what="person", all people) in the image (PIL, RGB) at or above the
+    confidence threshold."""
     model, proc, bird, device, r = _load()
+    if what == "person":
+        bird = COCO_PERSON if proc is None else next(
+            int(i) for i, n in model.config.id2label.items() if n.lower() == "person")
     threshold = r["confidence"] if confidence is None else confidence
     side = r["image_side"]
     if proc is None:

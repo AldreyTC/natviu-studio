@@ -128,6 +128,17 @@ def selftest(raw: str) -> int:
     img = step("read RAW (rawpy)", lambda: preview(Path(raw)))
     if img is not None:
         step("bird detector", lambda: len(detect(img)))
+
+        def people_stars():
+            # the measures of travel and event photos; the eye model is run on a made-up face, since
+            # the sample photo may show nobody
+            import numpy as np
+            from . import faces, people
+            r = people.rules()
+            m = people.measure(img, r["subject"], r["light"])
+            shut = faces.eyes_closed(np.asarray(img.convert("L")), {"eyes": [[0.4, 0.5], [0.6, 0.5]]})
+            return f"{m['kind']}; eye model answered {max(shut):.2f}"
+        step("faces and eyes (stars of travel and event photos)", people_stars)
     step("species model (BioCLIP)", lambda: type(model()[0]).__name__)
     tools.ensure_lightcraft()
     cli, env = engine()

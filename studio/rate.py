@@ -7,6 +7,7 @@ developed so the species is registered; it may be a lifer) unless the species ha
 day; a scene with good photos gets one 5★ per pose, up to 5 (poses told apart by the BioCLIP vectors
 of the crops); then each species keeps only its best few 5★ of the day (per_species_day_max).
 No bird: 1★ alone, 2★ in a burst.
+Works that are not of birds (travel, event) are rated by people.py, with rules/stars_people.yaml.
 Writes ratings.json and rating.csv in <destination>/_studio/<day>/. Touches no RAW and no .xmp.
 
 write_xmp(): stars (the user's, else the automatic ones), reject mark and species to the .xmp, ONLY
@@ -60,10 +61,16 @@ def num(x) -> float:
 
 
 def make(sheet: dict, day: str) -> dict:
+    from .export import with_species
+    if not with_species(sheet):            # travel and event photos: other measures, other rules
+        from .people import rate
+        return rate(sheet, day)
     rules = yaml.safe_load(open(RULES / "stars.yaml", encoding="utf-8"))
     w, burst, auto = rules["quality_weights"], rules["burst"], rules["automatic"]
     out = Path(sheet["destination"]) / WORK / day
     rows = list(csv.DictReader(open(out / "triage.csv", encoding="utf-8")))
+    if rows and "kind" in rows[0]:
+        return {}        # measured as a travel or event work (the subject was changed since): no bird measures
     ids = read_json(out / "ids.json", {"photos": {}, "scenes": {}})
     from .species import fold, translate
     cc = ids.get("country", "")
@@ -218,6 +225,8 @@ def write_xmp(sheet: dict, day: str, progress=None) -> dict:
     from .library import day_files
     names = yaml.safe_load(open(RULES / "names.yaml", encoding="utf-8"))
     pending = localized(names["species"]["unconfirmed"])
+    from .export import with_species
+    birds = with_species(sheet)            # travel and event photos carry no species
     out = Path(sheet["destination"]) / WORK / day
     auto = read_json(out / "ratings.json", {})
     review = read_json(out / "review.json", {"photos": {}}).get("photos", {})
@@ -239,7 +248,7 @@ def write_xmp(sheet: dict, day: str, progress=None) -> dict:
         items = ["Natviu Studio", _("Expedition {name}", name=sheet["expedition"])]
         if sp:
             items.append(sp if sure else _("Suggested species (not confirmed): {sp}", sp=sp))
-        else:
+        elif birds:
             items.append(pending)
         m = marks.get(k, {})
         if m.get("record"):

@@ -6,8 +6,8 @@ you publish. For Mac and Windows, with the interface in your web browser. Your p
 your computer.
 
 > **Status: under construction (phases 1 to 5 built, in test). Not ready for everyday use yet.**
-> There is no installer. The browser interface has four screens: Organise, Library, Identify and Develop
-> (`python -m studio serve`). The engine accepts Sony (`.ARW`), Canon (`.CR2`, `.CR3`) and Nikon
+> The browser interface starts at Folders: find your photos and choose what to do with them
+> (organise, give stars, identify, develop). Organising is optional (`python -m studio serve`). The engine accepts Sony (`.ARW`), Canon (`.CR2`, `.CR3`) and Nikon
 > (`.NEF`) RAW files; Sony was tested with real photos, Canon and Nikon with sample files. Nothing
 > has been tested on Windows. See the [roadmap](ROADMAP.md).
 
@@ -17,9 +17,10 @@ Project page: <https://aldreytc.github.io/natviu-studio/> (English) · <https://
 
 | Step | What happens |
 |---|---|
-| **Organise** | Reads the card, proposes a folder plan by country › state › place › date (from your itinerary or your eBird checklists), moves only after your OK, and can undo everything |
+| **Folders** | Looks around your computer like a file browser and opens any folder as it is. Nothing is moved; each step runs on its own |
+| **Organise** | Optional. Reads the card, proposes a folder plan by country › state › place › date (from your itinerary or your eBird checklists), moves only after your OK, and can undo everything |
 | **Identify** | Finds the bird in each frame, groups bursts, and suggests the species. The species on your eBird checklists of that day weigh more |
-| **Rate** | Stars by sharpness, eye in focus, whole bird and bird size. You fix only the exceptions |
+| **Rate** | Stars by sharpness, eye in focus, whole bird and bird size. You fix only the exceptions. Travel and event photos: 1 to 4 stars from sharp faces, open eyes, light and the best of each burst; the 5 stars are yours |
 | **Develop** | Automatic exposure measured on the bird, a crop that never cuts the bird, AI noise reduction from ISO 1600 |
 | **Export** | JPEGs sized for WikiAves (up to 8 MB), eBird or your own use |
 | **Checklists** | Groups photos by place and time and builds the eBird import file for new checklists |
@@ -120,7 +121,9 @@ Working files (inventory, folder plan, logs, eBird checklists) go to `~/NatviuSt
 
 | Job | Component | Licence |
 |---|---|---|
-| Find the bird | YOLOv8m via `ultralytics` (default); RT-DETR via `transformers` (alternative) | AGPL-3.0; Apache-2.0 |
+| Find the bird (and the person, in travel and event photos) | YOLOv8m via `ultralytics` (default); RT-DETR via `transformers` (alternative) | AGPL-3.0; Apache-2.0 |
+| Find the faces (stars of travel and event photos) | YuNet, from the OpenCV Zoo, run by OpenCV | MIT |
+| Eyes open or closed (same stars) | open-closed-eye-0001, from Intel's Open Model Zoo, run by OpenCV | Apache-2.0 |
 | Suggest the species | BioCLIP | MIT (to be confirmed before release) |
 | Develop the RAW | LightCraft | MIT or Apache-2.0 |
 | Noise reduction (optional) | RawNIND model | GPL-3.0 |

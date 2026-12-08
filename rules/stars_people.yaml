@@ -1,0 +1,103 @@
+# Automatic stars for photos that are not of birds: works marked "travel" or "event" (people.py).
+# Birds keep their own rules in stars.yaml. Tune to taste.
+#
+# Decision of 2026-12-08: the automatic stars go from 1 to 4. The 5 stars stay with the photographer:
+# what makes a photo of people the best one is the moment and the expression, and Studio does not
+# measure that. It measures what can be measured: is the subject sharp, are the eyes sharp and open,
+# is the light lost, and which photo of a burst is the best.
+
+scale:
+  5: "Yours: the moment, the expression. Studio never gives it in travel and event photos."
+  4: "Good photos: the best of each burst and the ones close to it; a good photo taken alone."
+  3: "Usable, or the best photo of a burst with no good photo; a good photo with somebody's eyes closed."
+  2: "Archive: the subject is soft, or a softer repeat of the burst."
+  1: "Accidental: nothing sharp in the whole frame, or a black or white frame."
+
+# What the photo is of. Looked for in this order:
+#  face    a face large enough to be the subject. Its sharpness is measured on the face itself.
+#  person  somebody with no face to measure (far away, from behind). Measured on the whole person.
+#  scene   no one: a landscape, a street, a dish. Measured on the sharpest part of the frame.
+subject:
+  min_face_share: 0.025         # the face is at least this share of the frame's short side; smaller
+                                # faces are passers-by or a far group and do not decide the stars
+  main_face_ratio: 0.6          # faces at least this size next to the largest one count together
+                                # (a couple, a group): their measures are averaged
+  max_faces: 6
+  min_eye_distance_px: 36       # the eyes are measured only when they are this far apart in the
+                                # preview; in smaller faces only the whole face is measured
+  eye_patch: 0.5                # side of the square measured on each eye, as a share of the distance
+                                # between the eyes. The sharper eye counts (a face in profile shows one)
+  person_confidence: 0.40
+  min_person_share: 0.02        # share of the frame's area
+
+# Bursts. A new scene starts after a pause, or when the framing changes: a wedding is shot without
+# pauses for minutes, and its photos must not all compete with each other.
+automatic:
+  new_scene_after_seconds: 10
+  same_look: 0.50               # two photos in a row are the same scene when their tiny grey copies
+                                # (16×12) are at least this alike (correlation, 1 = identical).
+                                # Measured on 2026-12-08: frames of one hand-held burst 0.78-0.99;
+                                # another framing of the same people, or another scene, below 0.20
+  # Sharpness is compared with the day's own reference: the 90th percentile of the photos of the same
+  # kind (face, person or scene) and of the same camera, so a phone and a full-frame camera used on
+  # the same day are each judged by their own best.
+  own_reference_from: 8         # a camera with fewer photos of a kind that day is compared with all
+  # A kind with very few photos that day has no best of its own: one blurred landscape among a hundred
+  # portraits would be "the sharpest landscape of the day". Below this number, the subject is also
+  # held against the sharpest parts of all the day's photos (the same camera's, when it has enough),
+  # times the share below.
+  kind_reference_from: 4
+  share_of_frame:               # how sharp a subject usually is, next to the sharpest part of a frame
+    face: 0.6                   # measured on 2026-12-08 on 20 faces: 0.33 to 1.33, half of them
+                                # between 0.53 and 0.81
+    person: 0.5                 # not measured yet: clothes and skin have less fine detail than a face
+    scene: 1.0                  # a scene is measured by its own sharpest part
+  subject_soft: 0.40            # subject below this share of the reference: 2★
+  nothing_sharp: 0.12           # sharpest part of the frame below this share of the reference: 1★.
+                                # When in doubt, 2 rather than 1. Measured on 2026-12-08: a frame
+                                # blurred all over 0.10; a soft selfie 0.14 and a shaken street 0.22,
+                                # which are archive (2★), not accidents
+  no_image: 0.98                # this share of the frame black, or burnt white: 1★
+  max_4_stars_per_scene: 2      # near-identical frames: the best and one more
+
+# The quality score of a photo. 1.0 is a top photo of that day.
+quality:
+  subject_sharpness: 0.65       # the face(s), else the person, else the sharpest part of the frame
+  eyes: 0.35                    # sharpness on the eyes; when they cannot be measured the subject's
+                                # sharpness counts alone
+  light_loss_max: 0.25          # the score falls by up to this share when the light is lost (below)
+  cut_face_loss: 0.15           # a main face cut by the edge of the frame
+
+# Eyes closed (a blink). For each main face whose eyes can be measured, a small model says how sure it
+# is that each eye is closed, 0 to 1 (faces.py; its settings are in detector.yaml, under `eyes`), and
+# the two eyes are averaged. It is a hint, not a verdict: a laugh, a kiss or a prayer close the eyes on
+# purpose, so the photo is only held at 3★.
+# Measured on 2026-12-08 on 12 portraits from Wikimedia Commons, upright and turned 8° and 15° each
+# way: closed eyes read 0.50 to 0.94 on four faces and 0.29 to 0.38 on a fifth (one eye hidden, read
+# as open); two small or blurred faces were missed. Open eyes read 0.00 to 0.52, the highest with
+# glasses and a tilted head. The line is set so that open eyes are not taken for a blink: a blink left
+# at 4★ is seen at once in the Library, a good portrait held at 3★ may never be looked at.
+# Blur looks like closed eyes to the model, so soft eyes are not read at all.
+eyes_closed:
+  from: 0.55                    # from here on the eyes count as closed
+  min_eye_sharpness: 0.5        # eyes below this share of the day's reference are not read
+  loss: 0.25                    # the score falls by this share when every main face has its eyes
+                                # closed, and in proportion when only some have: in a burst, the
+                                # frames with all eyes open come first
+  max_stars: 3                  # a photo with a main face with closed eyes gets this at most
+                                # (4 = closed eyes only lower the score)
+
+# Light, read from the camera's own preview (0 = black, 255 = white). Each pair is "no loss up to the
+# first value, full loss at the second". A RAW file recovers a lot, so only clear cases count.
+light:
+  burnt_level: 250              # brightness from which a pixel counts as burnt
+  black_level: 5
+  burnt_share: [0.10, 0.50]     # share of the frame burnt to white
+  black_share: [0.50, 0.95]     # share of the frame with no light (a night street is half black)
+  face_dark: [55, 20]           # mean brightness of the main faces: too dark
+  face_burnt: [225, 250]        # too bright
+
+burst:
+  good_min_score: 0.65          # a "good" photo (4★) has at least this score
+  close_to_best: 0.92           # also 4★ if this close to the best of the scene
+  usable: 0.75                  # 3★ from here; below it, 2★

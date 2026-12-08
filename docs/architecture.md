@@ -10,7 +10,15 @@ Photos never leave the machine.
 `python -m studio serve` starts it (`studio/app/`: a FastAPI server plus plain HTML, CSS and
 JavaScript, no build step). It listens only on `127.0.0.1`, refuses other host names, and accepts
 changes only with the `X-Studio` header, which other web sites cannot send.
-*Status: Organise, Library, Identify, Develop, eBird checklists and Publish built.*
+*Status: Folders, Organise, Library, Identify, Develop, eBird checklists and Publish built.*
+
+**Works.** Everything after choosing the photos runs on a *work*: a sheet in `<data>/expeditions/`
+pointing at a folder. Two layouts (`studio/library.py`): an organised expedition (day folders
+`…_YYYY-MM-DD` with `RAW` and `JPG`, what Organise builds) and a folder opened as it is
+(`layout: folder`: photos at any depth, days from the date inside each file, kept in
+`_studio/index.json`). `subject` says what the photos are of (`birds`, `travel`, `event`); steps
+made for nature are hidden in the others. The Folders screen (`/api/browse`) only reads; its
+thumbnails are cached in `<data>/cache/browse`.
 
 **2b. Review from a tablet (`studio/app/tablet.py`, `static/review.*`).** Off until the user turns it
 on. Then a second server listens on the computer's Wi-Fi address only (port 8766) and offers only the
@@ -54,6 +62,7 @@ placeholders differ.
 | Undo | `undo` | `organize.py` | an `organize_log_*.csv` | moves everything back |
 | eBird checklists | `ebird-import` | `ebird_import.py` | `MyEBirdData.csv` | `ebird_checklists/<date>.json` |
 | Triage | `triage` | `triage.py`, `detector.py`, `library.py` | the day folders (RAW previews) | `triage.csv`, crops, scenes, sharpness, sharpest spot, bird size, whole bird |
+| Triage and Rate, travel and event works | `triage`, `rate` | `people.py`, `faces.py`, `detector.py` | the day folders (previews, upright) | `triage.csv` (face, person or scene; sharpness, eyes, light, scenes), `ratings.json` with stars 1 to 4 (`rules/stars_people.yaml`) |
 | Identify | `identify` | `identify.py`, `species.py` | crops + country species + the day's checklists | `ids.json` (top 5 per scene) |
 | Rate | `rate` | `rate.py` | triage + `ids.json` + `species.json` | `ratings.json`, `rating.csv`; with `--write`, `.xmp` (new or Studio's own only) |
 | Brighten previews | `brighten` | `brighten.py` | previews | brighter previews for review |
@@ -66,7 +75,8 @@ placeholders differ.
 - **Expedition sheet** (YAML, see `examples/expedition.yaml`): name, country, state, eBird region,
   start and end dates, destination folder, source folders and itinerary.
 - **Working data**: `~/NatviuStudio`, or the folder in `STUDIO_DATA`.
-- **Per-day work**: `<destination>/_studio/<date>/`.
+- **Per-day work**: `<destination>/_studio/<date>/` (in a folder opened as it is, `<folder>/_studio/<date>/`;
+  photos with no date inside the file go under `1900-01-01`).
 - **Rules**: `rules/*.yaml` (names, stars, identify, editing, export, detector).
 - **Species names**: `<data>/species/<CC>_<locale>.json`, downloaded once from the Natviu API, plus
   `<CC>_bioclip.npz` (the BioCLIP text vectors, so later runs are faster). Other groups (reptiles,

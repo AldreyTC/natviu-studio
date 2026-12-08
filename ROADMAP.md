@@ -15,6 +15,7 @@ project.
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
 | 7 | Improvements and the expedition book | **In progress**: 11 of 13 items and the book's first version (2026-12-07) |
 | 8 | Posts for Instagram and Facebook | **Stages 1 and 2 built, in test** (2026-12-08) |
+| 9 | Start from any folder; steps that do not depend on Organise | **Stage 1 built, in test** (2026-12-08) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -468,6 +469,57 @@ running at the time). So the work is split:
 and the caption, and posts it by hand without fixing anything. **(stage 2):** the owner installs the
 cloud with an AI assistant's help, gets a Telegram reminder at the right time, and one approved
 carousel posts by itself on Instagram and Facebook.
+
+## Phase 9 · Start from any folder; steps that do not depend on Organise
+
+Asked by the photographer after the first test of the installed program (2026-12-08): not everyone
+wants Studio to organise folders, and a photographer whose archive is already organised could not
+get in. The steps are now independent; what a step needs first runs by itself or is asked for on the
+spot. Decisions D15 to D18 in [decisions](docs/decisions.md).
+
+Stage 1 (built, in test):
+
+- [x] **Folders screen**, the first tab: disks, usual folders and saved works on the left; folders
+      and thumbnails in the middle; large view and metadata on the right, as in a file browser.
+      Read-only: thumbnails are cached in the data folder, nothing is written beside the photos.
+- [x] **Open any folder as a work**, with no organising (`layout: folder` in its sheet). The days
+      come from the date inside each file. Opening the RAW folder of a day, a day folder or the
+      expedition folder opens the same organised expedition, on that day; its sheet is rebuilt from
+      the folder names when there is none.
+- [x] **Choose the step from the folder**: Organise, See and choose, Give stars, Identify species,
+      Develop. Each card says what it needs first.
+- [x] **Stars without species** (`POST /api/steps`), for one day or all days; Identify still does
+      both. **Develop without stars**: a day with no stars shows all its photos.
+- [x] **Organising later keeps the work**: stars, rejects, species and develop settings given in the
+      folder follow each photo into the expedition; Studio's own folders are never read as photos.
+- [x] **Itinerary in Organise**: two buttons, "Choose the eBird spreadsheet" (it imports at once)
+      and "Type the itinerary"; the fields open on the right side; a "?" explains how to download
+      the spreadsheet from eBird.
+- [x] **What the photos are of**: birds and nature, travel, event or wedding. Travel and event works
+      hide Identify, eBird checklists and Publish, the species in the Library and the file names,
+      and the WikiAves and eBird copies.
+
+Next:
+
+- [x] Automatic stars for people and travel photos (`people.py`, `faces.py`, rules in
+      `rules/stars_people.yaml`): sharpness of the main faces and of the eyes, else of the person,
+      else of the sharpest part of the frame; lost light; a main face cut by the edge; bursts split
+      by pause and by framing. Stars 1 to 4; the 5 stars stay with the photographer. Checked on
+      2026-12-08 on a small made-up folder (12 photos) and on the bird test days (stars unchanged);
+      not yet on a real wedding or trip.
+- [x] Eyes open or closed (a blink): a small model reads each eye of the main faces; a photo with
+      somebody's eyes closed stays at 3★ and, in a burst, comes after the frames with all eyes open.
+      Checked on 2026-12-08 on 14 faces (Wikimedia Commons): 6 of 7 closed found, no open one
+      marked. Glasses raise the doubt; sunglasses are not reliable. The Library says why a photo
+      got its automatic stars.
+- [ ] Tune `rules/stars_people.yaml` on a real wedding and a real trip rated by the photographer,
+      as was done for birds.
+- [ ] Organise for events: folders by moment (getting ready, ceremony, party) instead of by place.
+- [ ] Develop JPEG-only photos (phones). Today Develop needs a RAW.
+- [ ] Phone photos (HEIC) in a folder opened as it is.
+- [ ] Remove a work from the list; days with no date on the tablet review.
+- **Done when:** a wedding photographer and a traveller each go from a folder to exported JPEGs
+  without reading any help.
 
 ## AI assistants (MCP)
 

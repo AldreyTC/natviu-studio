@@ -160,6 +160,8 @@ def read_video_file(p: Path) -> dict:
 
 def discover(sheet: dict):
     """Lists (path, source, folder) for everything the expedition sheet points at, minus what is ignored."""
+    from .library import own_folders
+    own = own_folders()
     ignore = sheet.get("ignore", [])
     ignored = lambda s: any(fnmatch.fnmatch(s, pat) for pat in ignore)
     targets = [(c, source) for source in SOURCES
@@ -167,7 +169,9 @@ def discover(sheet: dict):
     files, others = [], Counter()
     for folder, source in targets:
         for dp, dns, fns in os.walk(folder):
-            dns[:] = sorted(d for d in dns if not d.startswith(".") and not ignored(os.path.join(dp, d)))
+            # Studio's own folders (a folder worked on before being organised has them) hold no photo of the card
+            dns[:] = sorted(d for d in dns if not d.startswith(".") and d.lower() not in own
+                            and not ignored(os.path.join(dp, d)))
             for fn in sorted(fns):
                 if fn.startswith("."):
                     continue

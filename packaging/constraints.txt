@@ -1,3 +1,5 @@
 # Versions tested together in the installers (torch and torchvision must match).
 torch==2.8.0
 torchvision==0.23.0
+# The face and eye models (studio/faces.py) were measured with this OpenCV.
+opencv-python-headless==5.1.0.95

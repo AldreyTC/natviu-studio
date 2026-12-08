@@ -315,3 +315,41 @@ input.i[type=datetime-local] { width: auto; }
 .idea { margin: 12px 0 4px; }
 .idea .asks li { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; margin: 6px 0; }
 .idea .asks li .b { flex: none; }
+
+/* Folders: look around the computer and open any folder as a work */
+.crumbs .cr { background: none; border: 0; padding: 2px 4px; color: var(--muted); cursor: pointer; font: inherit; border-radius: 3px; }
+.crumbs .cr:hover { color: var(--text); background: var(--hover); }
+.crumbs .cr:last-child { color: var(--text); }
+.dayitem:disabled { opacity: .45; cursor: default; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 10px 10px; background: var(--panel); border: 2px solid transparent; border-radius: 3px; color: var(--text); cursor: pointer; text-align: center; }
+.tile:hover { border-color: var(--edge); }
+.tile svg { width: 64px; height: 54px; fill: var(--primary); opacity: .85; }
+.tile .tn { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.fgrid { flex: none; padding: 0; }
+#fview { align-self: flex-start; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; }
+.actions { gap: 14px; border-color: var(--edge); }
+.acthead { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; align-items: end; }
+.actwho { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.actwho label.f { min-width: 190px; }
+.acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+/* Narrow window: the side lists go on top of the page; they must not push the folder's own card far down. */
+@media (max-width: 1000px) { .fold-side .list { max-height: 9.5em; overflow-y: auto; } }
+.act { display: flex; flex-direction: column; gap: 6px; padding: 14px; text-align: left; background: var(--bg); color: var(--text); border: 1px solid var(--edge); border-radius: 3px; cursor: pointer; font: inherit; line-height: 1.35; }
+.act:hover { border-color: var(--primary); background: var(--pick); }
+.act b { font-size: 18px; font-weight: 600; color: var(--primary); }
+.act span { font-size: 15px; }
+.act .needs { font-size: 13px; color: var(--muted); margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
+
+/* Organise: the eBird help and the itinerary, on the right side */
+.help { min-width: 44px; min-height: 44px; border-radius: 50%; border: 1px solid var(--edge); background: transparent; color: var(--text); font-weight: 600; font-size: 18px; cursor: pointer; }
+.help:hover, .help.on { border-color: var(--primary); color: var(--primary); }
+ol.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+ol.steps li { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; line-height: 1.45; }
+ol.steps .num { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--pick); border: 1px solid var(--accent); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; }
+table.itin2 td { vertical-align: middle; }
+table.itin2 td.when { white-space: nowrap; width: 1%; }
+table.itin2 .seg { margin: 3px 0; }
+table.itin2 .seg .from { width: 110px; font-size: 14px; }
+table.itin2 input.place { min-width: 220px; }
+table.itin2 tr.todo td.when b { color: var(--warn); }

@@ -28,7 +28,7 @@ import yaml
 from PIL import Image
 
 from .export import (add_neighbours, adjust_light, crop_frame, horizon, localized, measure, orientation,
-                     preview, rotate_box, straighten, tidy, upright)
+                     preview, rotate_box, straighten, upright)
 from .i18n import _, language
 from .inventory import xmp_info
 from .paths import DATA, RULES, WORK
@@ -371,15 +371,16 @@ def keep_old(dest: Path, f: Path) -> None:
         shutil.move(str(f), str(old))
 
 
-def keep_renamed(dest: Path, f: Path) -> None:
+def keep_renamed(dest: Path, f: Path, key: str) -> None:
     """An older JPEG of the same original under another name (the species was confirmed or changed
     since: "Especie-pendente_..._ATC06087_030926.jpg" → "Arara-azul_..._ATC06087_030926.jpg") also
-    goes to _to_delete/, so a folder never holds two versions of one photo."""
-    parts = f.stem.split("_")
-    if len(parts) < 3 or not f.parent.is_dir():
-        return
-    tail = "_" + "_".join(parts[-2:]) + f.suffix
-    for old in f.parent.glob("*" + tail):
+    goes to _to_delete/, so a folder never holds two versions of one photo. The original is told by
+    its whole name (key): IMG_0042 and DSC_0042 of the same day are two photos."""
+    at = f.stem.rfind(key)
+    if at <= 0 or not f.parent.is_dir():
+        return                             # no species or place before the name: nothing was renamed
+    tail = "_" + f.stem[at:] + f.suffix
+    for old in f.parent.iterdir():
         if old.name != f.name and old.name.endswith(tail):
             keep_old(dest, old)
 
@@ -402,13 +403,21 @@ def save_jpeg(src: Image.Image, extra: dict, f: Path, long_side: int | None, qua
             im.save(f, quality=q, **extra)
 
 
-def file_name(sheet: dict, day: str, key: str) -> str:
-    from .rate import read_json, species_for
-    names = yaml.safe_load(open(RULES / "names.yaml", encoding="utf-8"))
+def file_name(sheet: dict, day: str, key: str, known: dict | None = None) -> str:
+    """Name of the edited JPEG of one photo. `known`: the day's files already read (day_notes), when
+    the names of many photos are wanted."""
+    from .export import edited_name
+    from .rate import species_for
+    n = known or day_notes(sheet, day)
+    sp, _sure = species_for(key, n["ids"], n["species"], language())
+    return edited_name(sheet, sp, n["triage"].get(key, {}).get("place", ""), key, day)
+
+
+def day_notes(sheet: dict, day: str) -> dict:
+    from .rate import read_json
     w = work_dir(sheet, day)
-    sp, _sure = species_for(key, read_json(w / "ids.json", {}), read_json(w / "species.json", {}), language())
-    place = triage_rows(sheet, day).get(key, {}).get("place", "")
-    return f"{tidy(sp or localized(names['species']['unconfirmed']))}_{tidy(place)}_{key}_{day[8:10]}{day[5:7]}{day[2:4]}.jpg"
+    return dict(ids=read_json(w / "ids.json", {}), species=read_json(w / "species.json", {}),
+                triage=triage_rows(sheet, day))
 
 
 def marks(sheet: dict, day: str, min_stars: int = 5) -> dict:
@@ -417,9 +426,14 @@ def marks(sheet: dict, day: str, min_stars: int = 5) -> dict:
     book. Automatically: final stars (yours, else automatic) at or above min_stars, photos marked as
     landscape with at least 4 stars, and the "only record" of a scene with no good photo (rate.py).
     The user can turn it on or off on any photo (review.json "develop"); a discarded photo never
-    goes on."""
+    goes on. Travel and event works get no automatic 5 stars, so there the 4 stars go on too. Only
+    RAW files are developed: a photo that is only a JPEG is never marked automatically."""
+    from .export import with_species
+    from .formats import is_raw
     from .library import day_files
     from .rate import read_json
+    if not with_species(sheet):
+        min_stars = min(min_stars, 4)
     w = work_dir(sheet, day)
     auto = read_json(w / "ratings.json", {})
     review = read_json(w / "review.json", {"photos": {}}).get("photos", {})
@@ -436,20 +450,30 @@ def marks(sheet: dict, day: str, min_stars: int = 5) -> dict:
             continue
         s = rv.get("stars", a.get("stars"))
         land = subject.get(k, {}).get("kind") == "landscape"
-        on = s is not None and (s >= min_stars or (land and s >= 4) or (record and "stars" not in rv))
+        on = s is not None and is_raw(p) and (s >= min_stars or (land and s >= 4) or (record and "stars" not in rv))
         out[k] = dict(develop=bool(on), yours=False, record=record)
     return out
 
 
 def to_develop(sheet: dict, day: str, min_stars: int = 5) -> list:
-    """Photos to develop: those marked "develop" (see marks())."""
-    return sorted(k for k, m in marks(sheet, day, min_stars).items() if m["develop"])
+    """Photos to develop: those marked "develop" (see marks()). min_stars 0: every RAW of the day
+    that was not discarded, for a day with no stars yet (developing does not need them)."""
+    if min_stars <= 0:
+        from .formats import is_raw
+        from .library import day_files
+        from .rate import read_json
+        review = read_json(work_dir(sheet, day) / "review.json", {"photos": {}}).get("photos", {})
+        return sorted(k for k, p in day_files(sheet, day).items() if is_raw(p) and not review.get(k, {}).get("rejected"))
+    from .formats import is_raw
+    from .library import day_files
+    files = day_files(sheet, day)
+    return sorted(k for k, m in marks(sheet, day, min_stars).items() if m["develop"] and is_raw(files[k]))
 
 
 def export_day(sheet: dict, day: str, keys: list, targets: dict, progress=None) -> dict:
     """Master JPEG (full size, noise reduction by ISO) in Edited/<day folder>/, plus the chosen copies
     (WikiAves, eBird, custom). A JPEG being replaced first goes to _to_delete/."""
-    from .library import day_files, exif
+    from .library import day_files, day_label, exif
     cli, env = engine()
     if not cli:
         raise RuntimeError(_("LightCraft was not found. Give its location in Develop."))
@@ -469,7 +493,7 @@ def export_day(sheet: dict, day: str, keys: list, targets: dict, progress=None) 
             iso = int(float(exif(raw)["iso"] or 0))
             strength = next(f for ceiling, f in ed["noise"]["ai_strength_by_iso"] if iso <= ceiling)
             name = file_name(sheet, day, key)
-            master = dest / localized(names["edited_folder"]) / raw.parent.parent.name / name
+            master = dest / localized(names["edited_folder"]) / day_label(sheet, raw, day) / name
             sets = {} if info.get("respect") else final_values(info)
             with _LOCK, tempfile.TemporaryDirectory(dir=str(work_dir(sheet, day))) as w:
                 tmp = Path(w) / "out.jpg"
@@ -478,7 +502,7 @@ def export_day(sheet: dict, day: str, keys: list, targets: dict, progress=None) 
                 if info.get("angle") and not info.get("respect"):
                     straighten(tmp, info["angle"])
                 keep_old(dest, master)
-                keep_renamed(dest, master)
+                keep_renamed(dest, master, key)
                 master.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(tmp), str(master))
             im = Image.open(master)
@@ -489,9 +513,9 @@ def export_day(sheet: dict, day: str, keys: list, targets: dict, progress=None) 
                 rule = ex["targets"].get(t)
                 if not on or not rule:
                     continue
-                f = dest / localized(rule["folder"]) / raw.parent.parent.name / name
+                f = dest / localized(rule["folder"]) / day_label(sheet, raw, day) / name
                 keep_old(dest, f)
-                keep_renamed(dest, f)
+                keep_renamed(dest, f, key)
                 side = on.get("long_side") if isinstance(on, dict) else rule.get("long_side_px")
                 q = on.get("quality") if isinstance(on, dict) else rule.get("quality", 92)
                 save_jpeg(im, extra, f, side, int(q or 92), rule.get("max_mb"))

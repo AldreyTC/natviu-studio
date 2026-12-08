@@ -5,7 +5,9 @@ thumbnails and the server reads the files from disk.
 
 Review from a tablet (tablet.py) is a second server, off until the user turns it on here.
 
-Two screens in phase 1:
+The screens that open a work:
+- Folders: looks around the computer like a file browser (read-only) and opens any folder as a work,
+  organised or not (`layout: folder` in its sheet; see library.py).
 - Organize: expedition sheet (card folder, dates, itinerary typed or imported from eBird), folder
   plan (simulation), run, undo. Uses inventory.py and organize.py, the same code as the command line.
 - Library: days, places, thumbnails, large view, metadata, filters, stars. Writes only to
@@ -33,7 +35,7 @@ from PIL import Image, ImageOps
 
 from .. import __version__, i18n
 from ..i18n import _
-from ..library import day_files, day_folders, exif
+from ..library import NO_DATE, day_files, day_folders, day_label, exif, is_loose, loose_index
 from ..organize import clean, describe, segment_at
 from ..paths import DATA, WORK
 from ..species import translate
@@ -54,6 +56,10 @@ async def local_only(request: Request, call_next):
         return JSONResponse({"error": "host"}, status_code=403)   # blocks DNS rebinding
     if request.method != "GET" and request.headers.get("x-studio") != "1":
         return JSONResponse({"error": "origin"}, status_code=403)  # other sites cannot send this header
+    if request.url.path.startswith("/api/browse") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        # the folders and photos of the whole computer: never for a page of another site (an <img> there
+        # could otherwise ask for a thumbnail). Only here: the browser extension reads other routes.
+        return JSONResponse({"error": "origin"}, status_code=403)
     response = await call_next(request)
     if request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-cache"   # after an update the browser gets the new screens
@@ -61,6 +67,9 @@ async def local_only(request: Request, call_next):
 
 
 # ---------- settings and the current expedition ----------
+
+_SETTINGS = threading.Lock()
+
 
 def settings() -> dict:
     f = DATA / "settings.json"
@@ -71,10 +80,13 @@ def settings() -> dict:
 
 
 def save_settings(**changes) -> None:
-    s = settings()
-    s.update(changes)
-    DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / "settings.json").write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
+    with _SETTINGS:                         # two requests at once must not lose each other's change
+        s = settings()
+        s.update(changes)
+        DATA.mkdir(parents=True, exist_ok=True)
+        tmp = DATA / "settings.json.part"   # whole file or nothing: a crash never leaves it cut in half
+        tmp.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, DATA / "settings.json")
 
 
 def sheet_file(name: str) -> Path:
@@ -111,7 +123,7 @@ def plain(x):
 # ---------- one long task at a time (reading the card, moving files) ----------
 
 WRITE = threading.Lock()      # review.json and species.json: the computer and the tablet write them
-JOB = {"kind": "", "stage": "", "running": False, "done": 0, "total": 0, "error": "", "result": None}
+JOB = {"kind": "", "stage": "", "note": "", "running": False, "done": 0, "total": 0, "error": "", "result": None}
 _job_lock = threading.Lock()
 
 
@@ -119,7 +131,7 @@ def start_job(kind: str, work) -> dict:
     with _job_lock:
         if JOB["running"]:
             raise HTTPException(409, _("Another task is still running. Wait for it to finish."))
-        JOB.update(kind=kind, stage="", running=True, done=0, total=0, error="", result=None)
+        JOB.update(kind=kind, stage="", note="", running=True, done=0, total=0, error="", result=None)
 
     def progress(done, total, stage=None):
         JOB["done"], JOB["total"] = done, total
@@ -156,7 +168,8 @@ def state():
     names = sorted(p.stem for p in EXPEDITIONS.glob("*.yaml")) if EXPEDITIONS.exists() else []
     s = current_sheet()
     return {"language": i18n.language(), "strings": i18n.catalog() if i18n.language() != "en" else {},
-            "expeditions": names, "current": settings().get("current") if s else None,
+            "expeditions": names, "loose": [x["expedition"] for x in sheets() if is_loose(x)],
+            "current": settings().get("current") if s else None,
             "sheet": plain(s) if s else None, "job": JOB, "platform": sys.platform, "version": __version__,
             "program": sys.executable if getattr(sys, "frozen", False) else "",   # for "Use with AI"
             "python": "" if getattr(sys, "frozen", False) else sys.executable,
@@ -213,6 +226,361 @@ def pick(body: dict = Body(...)):
     return {"path": out.rstrip("/") if len(out) > 1 else out or None}
 
 
+# ---------- Folders: look around the computer like a file browser, and open any folder as a work ----------
+
+SUBJECTS = ("birds", "travel", "event")     # what the photos are of: says which steps make sense
+VIDEO_EXT = {".mp4", ".mov", ".mts", ".avi"}
+
+
+def sheets() -> list:
+    out = []
+    for p in sorted(EXPEDITIONS.glob("*.yaml")) if EXPEDITIONS.exists() else []:
+        try:
+            s = yaml.safe_load(p.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            continue
+        if isinstance(s, dict) and s.get("destination"):
+            out.append(s)
+    return out
+
+
+def _same(a, b) -> bool:
+    return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
+
+
+def work_root(path: Path) -> dict:
+    """What opening this folder means: {root, layout, day}. The RAW folder of a day, a day folder and
+    the expedition folder all open the same expedition; a folder inside a work opens that work; any
+    other folder is opened as it is."""
+    from ..library import DAY_FOLDER, SUBFOLDER, is_day_folder
+    if SUBFOLDER.fullmatch(path.name) and is_day_folder(path.parent):
+        return dict(root=path.parent.parent, layout="expedition", day=DAY_FOLDER.search(path.parent.name).group(1))
+    if is_day_folder(path):
+        return dict(root=path.parent, layout="expedition", day=DAY_FOLDER.search(path.name).group(1))
+    try:
+        if any(c.is_dir() and is_day_folder(c) for c in path.iterdir()):
+            return dict(root=path, layout="expedition", day="")
+    except OSError:
+        pass
+    for a in [path, *list(path.parents)[:4]]:
+        if (a / WORK).is_dir():
+            loose = (a / WORK / "index.json").exists() or any(_same(x["destination"], a) and is_loose(x) for x in sheets())
+            return dict(root=a, layout="folder" if loose else "expedition", day="")
+    return dict(root=path, layout="folder", day="")
+
+
+def _is_photo(name: str) -> bool:
+    from ..library import PHOTO_EXT
+    return not name.startswith(".") and os.path.splitext(name)[1].lower() in PHOTO_EXT
+
+
+def _count(d: str) -> int:
+    """Photos right inside a folder, plus those in its RAW and JPG folders (a day folder)."""
+    from ..library import SUBFOLDER
+    n = 0
+    try:
+        with os.scandir(d) as it:
+            for e in it:
+                if e.is_file() and _is_photo(e.name):
+                    n += 1
+                elif e.is_dir() and SUBFOLDER.fullmatch(e.name):
+                    with os.scandir(e.path) as sub:
+                        n += sum(1 for x in sub if x.is_file() and _is_photo(x.name))
+    except OSError:
+        pass
+    return n
+
+
+def _places() -> list:
+    """Where to start looking: the disks and the usual folders of the user."""
+    out = []
+    if sys.platform == "darwin":
+        vols = Path("/Volumes")
+        system = {"Recovery", "Preboot", "VM", "Update", "xarts", "Hardware", "iSCPreboot"}    # macOS's own
+        out += [dict(name=v.name, path=str(v), kind="disk") for v in sorted(vols.iterdir())
+                if not v.name.startswith(".") and v.name not in system] if vols.is_dir() else []
+    elif os.name == "nt":
+        import string
+        out += [dict(name=f"{c}:", path=f"{c}:\\", kind="disk") for c in string.ascii_uppercase if os.path.exists(f"{c}:\\")]
+    else:
+        out.append(dict(name="/", path="/", kind="disk"))
+        for base in (Path("/media") / os.environ.get("USER", ""), Path("/mnt")):
+            out += [dict(name=v.name, path=str(v), kind="disk") for v in sorted(base.iterdir()) if v.is_dir()] if base.is_dir() else []
+    home = Path.home()
+    for name, label in (("", _("Home")), ("Desktop", _("Desktop")), ("Documents", _("Documents")), ("Pictures", _("Pictures"))):
+        p = home / name if name else home
+        if p.is_dir():
+            out.append(dict(name=label, path=str(p), kind="folder"))
+    return out
+
+
+def _sort(name: str):
+    return [int(x) if x.isdigit() else x.casefold() for x in re.split(r"(\d+)", name)]
+
+
+def _folder(path: str) -> Path:
+    """A folder given by the interface: its whole path, tidied (no "..")."""
+    try:
+        p = Path(path).expanduser()
+        if path and p.is_absolute() and p.is_dir():
+            return Path(os.path.abspath(p))
+    except (OSError, RuntimeError, ValueError):     # a name too long, "~nobody", a NUL character
+        pass
+    raise HTTPException(404, _("Folder not found: {path}", path=path[:200]))
+
+
+@app.get("/api/browse")
+def browse(path: str = ""):
+    """One folder of the computer: its folders and photos. Read-only; nothing is written beside them."""
+    works = [dict(name=x["expedition"], title=x.get("title") or x["expedition"], path=str(x["destination"]),
+                  subject=x.get("subject") or "birds", there=Path(str(x["destination"])).is_dir()) for x in sheets()]
+    base = dict(places=_places(), works=works, last=settings().get("browse", ""))
+    if not path:
+        return dict(base, path="", folders=[], photos=[], crumbs=[], work=None)
+    p = _folder(path)
+    folders, photos, names, videos = [], [], set(), 0
+    try:
+        with os.scandir(p) as it:
+            entries = sorted(it, key=lambda e: _sort(e.name))
+    except PermissionError:
+        raise HTTPException(403, _("Studio is not allowed to read this folder. Allow it in the system's privacy settings, or choose another folder."))
+    except OSError as e:
+        raise HTTPException(400, f"{type(e).__name__}: {e}")
+    for e in entries:
+        if e.name.startswith((".", "$")) or e.name == WORK:
+            continue
+        try:
+            is_dir = e.is_dir()
+        except OSError:
+            continue
+        names.add(e.name)
+        if is_dir:
+            folders.append(dict(name=e.name, path=e.path, photos=_count(e.path)))
+        elif _is_photo(e.name):
+            photos.append(dict(name=e.name))
+        elif os.path.splitext(e.name)[1].lower() in VIDEO_EXT:
+            videos += 1
+    if len(photos) <= 4000:                       # stars already in the .xmp files, as other programs show them
+        for ph in photos:
+            stem = os.path.splitext(ph["name"])[0]
+            if stem + ".xmp" in names or stem + ".XMP" in names:
+                x = xmp_stars(p / ph["name"])
+                ph["stars"] = int(x) if x not in ("", "-1") else None
+                ph["rejected"] = x == "-1"
+    crumbs, q = [], p
+    while True:
+        crumbs.append(dict(name=q.name or str(q), path=str(q)))
+        if q.parent == q:
+            break
+        q = q.parent
+    w = work_root(p)
+    saved = next((x for x in sheets() if _same(x["destination"], w["root"])), None)
+    inside = sum(f["photos"] for f in folders)
+    work = dict(root=str(w["root"]), layout=w["layout"], day=w["day"], name=w["root"].name,
+                saved=saved["expedition"] if saved else "", subject=(saved or {}).get("subject") or "",
+                country=(saved or {}).get("country") or "",
+                usable=bool(photos or inside or w["layout"] == "expedition" or saved))
+    save_settings(browse=str(p))
+    return dict(base, path=str(p), name=p.name or str(p), parent=str(p.parent) if p.parent != p else "",
+                crumbs=crumbs[::-1], folders=folders, photos=photos, videos=videos, work=work)
+
+
+def _browse_photo(path: str) -> Path:
+    p = Path(path)
+    if not _is_photo(p.name) or not p.is_file():
+        raise HTTPException(404, _("Photo not found."))
+    return p
+
+
+_trimmed = False
+
+
+def _trim_cache(folder: Path, keep_mb: int = 700, limit_mb: int = 1000) -> None:
+    """The thumbnails of the Folders screen live in the data folder; the oldest go when it grows."""
+    files = sorted((f for f in folder.glob("*.jpg")), key=lambda f: f.stat().st_mtime)
+    total = sum(f.stat().st_size for f in files)
+    if total < limit_mb * 1e6:
+        return
+    for f in files:
+        total -= f.stat().st_size
+        f.unlink(missing_ok=True)
+        if total < keep_mb * 1e6:
+            break
+
+
+@app.get("/api/browse/thumb")
+def browse_thumb(path: str, size: str = "s"):
+    """Thumbnail (s) or large view (l) of any photo on the computer, from the preview inside the file.
+    Cached in the data folder: nothing is written beside the photos."""
+    import hashlib
+    global _trimmed
+    p = _browse_photo(path)
+    side = 1600 if size == "l" else 400
+    folder = DATA / "cache" / "browse"
+    cache = folder / (hashlib.sha1(f"{p}|{p.stat().st_mtime}|{side}".encode()).hexdigest() + ".jpg")
+    if not cache.exists():
+        try:
+            img = _open_view(p)
+        except Exception:
+            raise HTTPException(415, _("This file could not be read."))
+        img.thumbnail((side, side))
+        folder.mkdir(parents=True, exist_ok=True)
+        tmp = cache.with_suffix(f".{threading.get_ident()}.tmp")
+        img.save(tmp, "JPEG", quality=82 if side == 400 else 88)
+        os.replace(tmp, cache)
+        if not _trimmed:
+            _trimmed = True
+            threading.Thread(target=_trim_cache, args=(folder,), daemon=True).start()
+    return FileResponse(cache, media_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
+
+
+@app.get("/api/browse/info")
+def browse_info(path: str):
+    p = _browse_photo(path)
+    x = dict(exif(p))
+    stars = xmp_stars(p)
+    x.update(path=str(p), name=p.name, size_mb=round(p.stat().st_size / 1e6, 1), stars=int(stars) if stars not in ("", "-1") else None,
+             xmp="studio" if p.with_suffix(".xmp").exists() and "Natviu" in p.with_suffix(".xmp").read_text(errors="replace")
+             else ("user" if p.with_suffix(".xmp").exists() or p.with_suffix(".XMP").exists() else ""))
+    return x
+
+
+def _sheet_for(root: Path, layout: str, subject: str, country: str) -> dict:
+    """The sheet of a folder opened as a work: the saved one, or a new one. For an expedition that is
+    already organised, the country, the state, the dates and the places come from its folder names."""
+    from ..library import DAY_FOLDER, is_day_folder
+    saved = next((x for x in sheets() if _same(x["destination"], root)), None)
+    if saved:
+        return saved
+    name = base = clean(root.name) or "work"
+    n = 1
+    while sheet_file(name).exists():
+        n += 1
+        name = f"{base}-{n}"
+    sheet = dict(expedition=name, title=root.name, subject=subject, country=country, state="", country_code="",
+                 ebird_region="", start="", end="", clock_offset_seconds=0, destination=str(root),
+                 sources=dict(photos=[], camera_videos=[], phone=[]), ignore=[], itinerary=[])
+    if layout == "folder":
+        sheet["layout"] = "folder"
+        return sheet
+    m = re.fullmatch(r"(.+?)_(.+)_\d{4}-\d{2}", root.name)
+    if m:
+        sheet.update(country=country or m.group(1).replace("-", " "), state=m.group(2).replace("-", " "))
+    state = clean(sheet["state"])
+    days = OrderedDict()
+    for d in sorted(c for c in root.iterdir() if c.is_dir() and is_day_folder(c)):
+        day = DAY_FOLDER.search(d.name).group(1)
+        place = d.name[:-11]
+        if state and place.startswith(state + "_"):
+            place = place[len(state) + 1:]
+        days.setdefault(day, dict(date=day, kind="field", folder=place,
+                                  segments=[{"from": "00:00", "place": place, "hotspot": ""}]))
+    sheet.update(itinerary=[days[d] for d in sorted(days)], start=min(days, default=""), end=max(days, default=""))
+    return sheet
+
+
+def _write_sheet(sheet: dict) -> None:
+    EXPEDITIONS.mkdir(parents=True, exist_ok=True)
+    sheet_file(sheet["expedition"]).write_text(yaml.safe_dump(sheet, allow_unicode=True, sort_keys=False, width=200),
+                                               encoding="utf-8")
+
+
+@app.post("/api/work/open")
+def work_open(body: dict = Body(...)):
+    """Opens a folder as a work, organised or not. Nothing is moved or renamed: Studio only keeps its
+    notes in the _studio folder inside it. {path, subject?, country?}"""
+    path = _folder(str(body.get("path") or ""))
+    try:
+        w = work_root(path)
+    except OSError:
+        raise HTTPException(403, _("Studio is not allowed to read this folder. Allow it in the system's privacy settings, or choose another folder."))
+    subject = body.get("subject") if body.get("subject") in SUBJECTS else "birds"
+    sheet = _sheet_for(w["root"], w["layout"], subject, str(body.get("country") or "").strip())
+    if not sheet_file(sheet["expedition"]).exists():
+        if not os.access(w["root"], os.W_OK):
+            raise HTTPException(400, _("Studio cannot write in this folder (a memory card or a read-only disk?). Copy the photos to your computer first, or use Organise."))
+        _write_sheet(sheet)
+    save_settings(current=sheet["expedition"])
+    scanning = False
+    if is_loose(sheet):
+        def work(progress):
+            days = sorted({e["day"] for e in loose_index(sheet, progress).values()} - {NO_DATE})
+            with WRITE:
+                # the sheet as it is now: the subject or the country may have been changed meanwhile
+                f = sheet_file(sheet["expedition"])
+                now = yaml.safe_load(f.read_text(encoding="utf-8")) if f.exists() else None
+                if now and days and (str(now.get("start")) != days[0] or str(now.get("end")) != days[-1]):
+                    now.update(start=days[0], end=days[-1])
+                    _write_sheet(now)
+            return {"days": len(days)}
+        try:
+            start_job("scan", work)
+            scanning = True
+        except HTTPException:
+            pass                                    # another task is running: the dates are read on the way
+    return dict(state(), day=w["day"], scanning=scanning)
+
+
+@app.post("/api/work/update")
+def work_update(body: dict = Body(...)):
+    """Changes what the current work is of, or its country (the species list depends on it)."""
+    sheet = need_sheet()
+    if "subject" in body:
+        if body["subject"] not in SUBJECTS:
+            raise HTTPException(400, "subject")
+        sheet["subject"] = body["subject"]
+    if "country" in body:
+        from ..species import country_code
+        country = str(body["country"] or "").strip()
+        if not country_code(dict(country=country)):
+            raise HTTPException(400, _("Studio does not know this country. Type its name or its two-letter code (for example BR)."))
+        sheet.update(country=country, country_code="")
+    _write_sheet(sheet)
+    return state()
+
+
+@app.post("/api/steps")
+def run_steps(body: dict = Body(...)):
+    """Stars, with or without the species, for one day, some days or the whole work: one task in the
+    background. What a step needs first is done on the way (finding the subject comes before both).
+    Species are for works of birds only; the stars of the other works follow rules/stars_people.yaml.
+    {days: [..] or "all", species: bool}"""
+    sheet = need_sheet()
+    from ..export import with_species
+    birds = with_species(sheet)            # travel and event photos get stars (people.py), no species
+    every = list(day_folders(sheet))
+    asked = body.get("days")
+    days = every if asked in (None, "all") else [_day(str(d)) for d in (asked if isinstance(asked, list) else [])]
+    days = [d for d in days if d in every]
+    if not days:
+        raise HTTPException(400, _("No photo found in this work."))
+    species = birds and bool(body.get("species"))
+    if species:
+        from ..identify import day_checklists
+        from ..species import country_code
+        if not country_code(sheet, [c.get("region", "") for d in days for c in day_checklists(d)]):
+            raise HTTPException(400, _("Say in which country the photos were taken: the species list depends on it."))
+
+    def work(progress):
+        from ..identify import make as identify
+        from ..rate import make as rate
+        from ..triage import make as triage
+        stars = Counter()
+        for n, d in enumerate(days, 1):
+            JOB["note"] = f"{n}/{len(days)}" if len(days) > 1 else ""
+            if not day_files(sheet, d):
+                continue
+            triage(sheet, d, lambda a, b: progress(a, b, "birds" if birds else "photos"))
+            if species:
+                progress(0, 0, "species")
+                identify(sheet, d, lambda a, b: progress(a, b, "species"))
+            progress(0, 0, "stars")
+            stars.update(rate(sheet, d))
+        return {"days": len(days), "stars": dict(stars), "species": species}
+
+    return start_job("identify", work)
+
+
 # ---------- Organize ----------
 
 @app.post("/api/itinerary/ebird")
@@ -263,8 +631,10 @@ def save_expedition(body: dict = Body(...)):
         raise HTTPException(400, _("The itinerary is empty: give at least one place for one day."))
     old = yaml.safe_load(sheet_file(name).read_text(encoding="utf-8")) if sheet_file(name).exists() else {}
     sheet = dict(old)
+    sheet.pop("layout", None)            # what Organise builds is always an expedition of day folders
     sheet.update(
         expedition=name, title=body.get("title") or old.get("title") or name,
+        subject=body.get("subject") if body.get("subject") in SUBJECTS else old.get("subject") or "birds",
         country=body["country"].strip(), state=body["state"].strip(),
         country_code=old.get("country_code", ""),
         ebird_region=body.get("ebird_region") or old.get("ebird_region", ""),
@@ -367,8 +737,11 @@ def run_plan():
 
     def work(progress):
         from ..organize import execute
+        rows = plan_rows()
         done, skipped, log = execute(progress)
-        return {"moved": done, "skipped": skipped[:50], "n_skipped": len(skipped), "log": log.name}
+        from ..library import carry_notes
+        carried = carry_notes(sheet, rows)      # stars and species given before organising go along
+        return {"moved": done, "skipped": skipped[:50], "n_skipped": len(skipped), "log": log.name, "carried": carried}
 
     return start_job("run", work)
 
@@ -425,9 +798,12 @@ def library():
     sheet = need_sheet()
     places = {str(d["date"]): d.get("folder", "") for d in sheet.get("itinerary", [])}
     out = []
+    loose = is_loose(sheet)
+    count = Counter(e["day"] for e in loose_index(sheet).values()) if loose else {}
     for day, folders in day_folders(sheet).items():
-        out.append(dict(day=day, folders=[f.name for f in folders], place=places.get(day, "")))
-    return {"days": out, "destination": sheet["destination"]}
+        out.append(dict(day=day, folders=[f.name for f in folders], place=places.get(day, ""),
+                        undated=day == NO_DATE, photos=count.get(day, 0)))
+    return {"days": out, "destination": sheet["destination"], "loose": loose}
 
 
 @app.get("/api/library/{day}")
@@ -453,16 +829,16 @@ def library_day(day: str):
         place = row["place"] if row and row["place"] else ""
         if not place and day in itinerary and when:
             place = segment_at(itinerary[day], when[11:16])["place"]
-        rv = review.get(k, {})
+        rv, why = review.get(k, {}), ""
         if "stars" in rv:
             stars, origin = rv["stars"], "you"
         elif k + p.suffix in auto:
-            stars, origin = auto[k + p.suffix]["stars"], "automatic"
+            stars, origin, why = auto[k + p.suffix]["stars"], "automatic", auto[k + p.suffix].get("reason", "")
         else:
             x = xmp_stars(p)
             stars, origin = (int(x), "xmp") if x not in ("", "-1") else (None, "")
-        photos.append(dict(key=k, name=p.name, folder=p.parent.parent.name, time=when[11:19] if when else "",
-                           datetime=when, place=place, stars=stars, origin=origin,
+        photos.append(dict(key=k, name=p.name, folder=day_label(sheet, p, day), time=when[11:19] if when else "",
+                           datetime=when, place=place, stars=stars, origin=origin, why=why,
                            rejected=bool(rv.get("rejected")), landscape=subject.get(k, {}).get("kind") == "landscape",
                            develop=marks.get(k, {}).get("develop", False), develop_yours=marks.get(k, {}).get("yours", False),
                            record=marks.get(k, {}).get("record", False),
@@ -521,7 +897,10 @@ def thumb(day: str, key: str, size: str = "s"):
     side = 1600 if size == "l" else 400
     cache = Path(need_sheet()["destination"]) / WORK / day / "view" / f"{key}_{side}.jpg"
     if not cache.exists() or cache.stat().st_mtime < p.stat().st_mtime:
-        img = _open_view(p)
+        try:
+            img = _open_view(p)
+        except Exception:                           # a cut or empty file, or not a photo at all
+            raise HTTPException(415, _("This file could not be read."))
         img.thumbnail((side, side))
         cache.parent.mkdir(parents=True, exist_ok=True)
         img.save(cache, quality=82 if side == 400 else 88)
@@ -537,7 +916,8 @@ def mark(day: str, key: str, body: dict = Body(...)):
     work.mkdir(parents=True, exist_ok=True)
     with WRITE:
         _mark(work, key, body)
-        if "rejected" in body and (work / "ids.json").exists() and (work / "triage.csv").exists():
+        # once the day has its automatic stars (with or without the species)
+        if "rejected" in body and (work / "triage.csv").exists() and (work / "ratings.json").exists():
             from ..rate import make as rate
             rate(need_sheet(), day)     # a discarded photo gives its 4★/5★ to the next best one
     from .. import develop as dv
@@ -594,14 +974,10 @@ def _day(day: str) -> str:
     return day
 
 
-def export_name(species: str, place: str, key: str, day: str) -> str:
+def export_name(sheet: dict, species: str, place: str, key: str, day: str) -> str:
     """The name the edited JPEG will get (rules/names.yaml). The RAW keeps its name."""
-    from ..export import localized, tidy
-    import yaml as _yaml
-    from ..paths import RULES
-    names = _yaml.safe_load(open(RULES / "names.yaml", encoding="utf-8"))
-    sp = species or localized(names["species"]["unconfirmed"])
-    return f"{tidy(sp)}_{tidy(place or '')}_{key}_{day[8:10]}{day[5:7]}{day[2:4]}.jpg"
+    from ..export import edited_name
+    return edited_name(sheet, species, place or "", key, day)
 
 
 @app.post("/api/identify/{day}")
@@ -687,7 +1063,7 @@ def identify_view(day: str):
                         group_p=(info or {}).get("group_p"), group_top=(info or {}).get("group_top", []),
                         namable=bool(info and info["namable"]), confirmed=mine, mixed=len(names) > 0,
                         current=current, status=status,
-                        file_name=export_name(per_photo.get(best) or current, sc["place"], best, day),
+                        file_name=export_name(sheet, per_photo.get(best) or current, sc["place"], best, day),
                         names=per_photo, photo_groups={k: chosen_group[k] for k in sc["keys"] if chosen_group.get(k)},
                         rejected=[k for k in sc["keys"] if review.get(k, {}).get("rejected")],
                         stars={k: stars_of(k, files[k]) for k in sc["keys"]},
@@ -845,11 +1221,12 @@ def develop_view(day: str, min_stars: int = 5):
     _day(day)
     cli, _env = dv.engine()
     data = dv.load(sheet, day)
-    tri = dv.triage_rows(sheet, day)
+    notes = dv.day_notes(sheet, day)        # read once, not once per photo
+    tri = notes["triage"]
     photos = []
     for k in dv.to_develop(sheet, day, min_stars):
         info = data.get(k, {})
-        photos.append(dict(key=k, scene=tri.get(k, {}).get("scene", ""), file_name=dv.file_name(sheet, day, k),
+        photos.append(dict(key=k, scene=tri.get(k, {}).get("scene", ""), file_name=dv.file_name(sheet, day, k, notes),
                            adjust=info.get("adjust", {}), no_crop=bool(info.get("no_crop")),
                            respect=bool(info.get("respect")), prepared="auto" in info,
                            crop=info.get("crop"), user_crop=info.get("user_crop"),

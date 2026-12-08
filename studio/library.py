@@ -1,15 +1,28 @@
-"""The photos of an organised expedition, read straight from its day folders (read-only).
+"""The photos of a work, read straight from its folders (read-only).
+
+Two layouts:
+- an organised expedition (the default): day folders `…_YYYY-MM-DD` with `RAW`, `RAW-2`… and `JPG`
+  inside;
+- a folder opened as it is (`layout: folder` in the sheet): any folder with photos, at any depth.
+  Nothing is moved. The days come from the date inside each file, kept in `_studio/index.json`.
 
 Shared by the interface and the day steps (triage, identify, stars), so they do not depend on the
 inventory or the folder plan still being in the data folder.
 """
 from __future__ import annotations
+import json
+import os
 import re
+import threading
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import yaml
+
 from .formats import RAW, exif_cr3
 from .organize import segment_at
+from .paths import RULES, WORK
 
 PHOTO_EXT = set(RAW) | {".jpg", ".jpeg"}
 DAY_FOLDER = re.compile(r"_(\d{4}-\d{2}-\d{2})$")
@@ -24,9 +37,120 @@ def photo_key(p: Path) -> str:
     return p.stem + (f"-{m.group(1)}" if m else "")
 
 
-def day_folders(sheet: dict) -> dict:
-    """{YYYY-MM-DD: [day folders]} inside the expedition folder."""
+NO_DATE = "1900-01-01"        # the "day" of the photos with no date inside the file (folder layout)
+
+
+def is_loose(sheet: dict) -> bool:
+    """A folder opened as it is, not organised into day folders."""
+    return sheet.get("layout") == "folder"
+
+
+def is_day_folder(d: Path) -> bool:
+    """A day folder of an organised expedition: `…_YYYY-MM-DD` with RAW or JPG inside."""
+    try:
+        return bool(DAY_FOLDER.search(d.name)) and not d.name.startswith(("_", ".")) and any(
+            c.is_dir() and SUBFOLDER.fullmatch(c.name) for c in d.iterdir())
+    except OSError:
+        return False
+
+
+def own_folders() -> set:
+    """Folders Studio itself writes inside a work (lower case): never read as the user's photos."""
+    out = {WORK, "_to_delete"}
+    names = yaml.safe_load(open(RULES / "names.yaml", encoding="utf-8"))
+    export = yaml.safe_load(open(RULES / "export.yaml", encoding="utf-8"))
+    posts = yaml.safe_load(open(RULES / "posts.yaml", encoding="utf-8"))
+    values = [names.get("edited_folder"), names.get("book_folder"), posts.get("folder")]
+    values += [t.get("folder") for t in (export.get("targets") or {}).values()]
+    for v in values:
+        for name in (v.values() if isinstance(v, dict) else [v] if v else []):
+            out.add(str(name).replace("\\", "/").split("/")[0])
+    return {n.lower() for n in out}
+
+
+_loose: dict = {}             # destination → (when checked, index)
+_loose_lock = threading.Lock()
+
+
+PACKAGES = (".photoslibrary", ".lrdata", ".lrcat-data", ".app")   # folders that are another program's own
+
+
+def loose_index(sheet: dict, progress=None) -> dict:
+    """{relative path: {"m": mtime, "day": YYYY-MM-DD, "key": name inside _studio}} of a folder opened
+    as it is. Reads the date of the new or changed files only; a file keeps its key for good. A JPEG
+    beside a RAW of the same name is left out, as in an organised expedition."""
     dest = Path(sheet["destination"])
+    hit = _loose.get(str(dest))
+    if hit and progress is None and time.monotonic() - hit[0] < 5:
+        return hit[1]
+    with _loose_lock:
+        hit = _loose.get(str(dest))        # another request may have read the folder while this one waited
+        if hit and progress is None and time.monotonic() - hit[0] < 5:
+            return hit[1]
+        store = dest / WORK / "index.json"
+        try:
+            old = json.loads(store.read_text(encoding="utf-8")) if store.exists() else {}
+        except ValueError:
+            old = {}
+        skip, found = own_folders(), []
+        for root, dirs, names in os.walk(dest):
+            dirs[:] = sorted(d for d in dirs if not d.startswith((".", "_")) and d.lower() not in skip
+                             and not d.lower().endswith(PACKAGES))
+            here = [n for n in sorted(names) if not n.startswith(".") and Path(n).suffix.lower() in PHOTO_EXT]
+            raws = {Path(n).stem for n in here if Path(n).suffix.lower() in RAW}
+            found += [Path(root) / n for n in here
+                      if Path(n).suffix.lower() in RAW or Path(n).stem not in raws]
+        index, new = {}, []
+        here = {p.relative_to(dest).as_posix() for p in found}
+        # a file that left its place (its folder was renamed, or it was moved inside the work) is told
+        # by its name and the time it was last changed, and keeps its key
+        gone = {(Path(rel).name, e.get("m")): e for rel, e in old.items() if rel not in here}
+        for p in found:
+            rel = p.relative_to(dest).as_posix()
+            was, m = old.get(rel), p.stat().st_mtime
+            if was and was.get("m") == m:
+                index[rel] = was
+            elif not was and (p.name, m) in gone:
+                index[rel] = gone.pop((p.name, m))
+            else:
+                new.append((rel, p, (was or {}).get("key")))
+        # a changed file keeps its key: no new file may take it first
+        used = {e["key"] for e in index.values()} | {key for _rel, _p, key in new if key}
+        for n, (rel, p, key) in enumerate(new):
+            if progress:
+                progress(n, len(new))
+            when = taken_at(sheet, p)
+            if not key:
+                key, i = p.stem, 1
+                while key in used:
+                    i += 1
+                    key = f"{p.stem}-{i}"
+            used.add(key)
+            index[rel] = dict(m=p.stat().st_mtime, day=when.strftime("%Y-%m-%d") if when else NO_DATE, key=key)
+        if progress:
+            progress(len(new), len(new))
+        if index != old and (index or store.exists()):
+            store.parent.mkdir(parents=True, exist_ok=True)
+            tmp = store.with_suffix(".tmp")
+            tmp.write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, store)
+        _loose[str(dest)] = (time.monotonic(), index)
+        return index
+
+
+def day_label(sheet: dict, p: Path, day: str) -> str:
+    """The folder name a photo's JPEGs go under (Edited/<this>/…): its day folder, or the day itself
+    in a folder opened as it is."""
+    if is_loose(sheet):
+        return "no-date" if day == NO_DATE else day
+    return Path(p).parent.parent.name
+
+
+def day_folders(sheet: dict) -> dict:
+    """{YYYY-MM-DD: [day folders]} inside the expedition folder (the folder itself, when opened as it is)."""
+    dest = Path(sheet["destination"])
+    if is_loose(sheet):
+        return {d: [dest] for d in sorted({e["day"] for e in loose_index(sheet).values()})} if dest.is_dir() else {}
     days = {}
     if dest.is_dir():
         for d in sorted(dest.iterdir()):
@@ -38,6 +162,9 @@ def day_folders(sheet: dict) -> dict:
 
 def day_files(sheet: dict, day: str) -> dict:
     """{key: path} of the photos of one day (a JPEG with a RAW of the same name is skipped)."""
+    if is_loose(sheet):
+        dest = Path(sheet["destination"])
+        return {e["key"]: dest / rel for rel, e in sorted(loose_index(sheet).items()) if e["day"] == day}
     files = {}
     for folder in day_folders(sheet).get(day, []):
         for sub in sorted(folder.iterdir()):
@@ -49,6 +176,65 @@ def day_files(sheet: dict, day: str) -> dict:
                     if k not in files or (files[k].suffix.lower() in (".jpg", ".jpeg") and p.suffix.lower() in RAW):
                         files[k] = p
     return files
+
+
+NOTES = ("review.json", "species.json", "subject.json", "groups.json", "develop.json")
+
+
+def carry_notes(sheet: dict, rows: list) -> int:
+    """Photos worked on in a folder opened as it is, then organised: what the user did there (stars,
+    rejects, species, groups, develop settings) follows each photo into the expedition. The
+    automatic part (birds found, automatic stars) is measured again. `rows` is the folder plan.
+    Nothing already written in the expedition is replaced. Returns how many notes went along."""
+    dest = Path(sheet["destination"])
+    works: dict = {}
+
+    def work_of(folder: Path):
+        if folder not in works:
+            works[folder] = None
+            for a in [folder, *folder.parents]:
+                f = a / WORK / "index.json"
+                if f.exists():
+                    try:
+                        works[folder] = (a, json.loads(f.read_text(encoding="utf-8")))
+                    except ValueError:
+                        pass
+                    break
+        return works[folder]
+
+    def read(f: Path) -> dict:
+        try:
+            return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        except ValueError:
+            return {}
+
+    moves: dict = {}                  # (old work folder of the day, new day) → [(old key, new key)]
+    for r in rows:
+        src = Path(r["source"])
+        if r["action"] != "move" or src.suffix.lower() not in PHOTO_EXT:
+            continue
+        w = work_of(src.parent)
+        e = w and w[1].get(src.relative_to(w[0]).as_posix())
+        if e:
+            moves.setdefault((w[0] / WORK / e["day"], r["day"]), []).append((e["key"], photo_key(Path(r["destination"]))))
+    carried = 0
+    for (old, day), pairs in moves.items():
+        new = dest / WORK / day
+        for name in NOTES:
+            was, now = read(old / name), read(new / name)
+            a = was.get("photos", {}) if name == "review.json" else was
+            b = now.setdefault("photos", {}) if name == "review.json" else now
+            n = 0
+            for k_old, k_new in pairs:
+                if k_old in a and k_new not in b:
+                    v = a[k_old]
+                    b[k_new] = {k: x for k, x in v.items() if k != "exported"} if name == "develop.json" else v
+                    n += 1
+            if n:
+                new.mkdir(parents=True, exist_ok=True)
+                (new / name).write_text(json.dumps(now, ensure_ascii=False, indent=1), encoding="utf-8")
+                carried += n
+    return carried
 
 
 _cache: dict = {}

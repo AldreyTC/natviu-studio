@@ -91,8 +91,7 @@ def make(sheet: dict, day: str, progress=None) -> dict:
     lists = day_checklists(day)
     cc = country_code(sheet, [c.get("region", "") for c in lists])
     if not cc:
-        raise ValueError(_("Studio does not know the country's code. Type the country as a two-letter code "
-                           "(for example BR) in Organise."))
+        raise ValueError(_("Say in which country the photos were taken: the species list depends on it."))
     lang = language()
     species = [e for e in load(cc, lang) if e["code"] not in EXCLUDE]
     on_list_sci = {e["sci"] for c in lists for e in c.get("species", [])}

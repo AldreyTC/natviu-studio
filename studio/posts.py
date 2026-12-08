@@ -79,12 +79,14 @@ def photos(sheet: dict) -> list:
     """The expedition's developed photos (as in the book), each with "ok" or the reason it cannot go
     in a post (species pending, captive place)."""
     from . import book
+    from .export import with_species
     r = rules()
     out = []
+    species = with_species(sheet)          # travel and event photos have no species to confirm
     for d in book.collect(sheet)["days"]:
         for p in d["photos"]:
             why = ""
-            if r.get("block_pending", True) and not p["name"] and not p["group"]:
+            if species and r.get("block_pending", True) and not p["name"] and not p["group"]:
                 why = _("Species pending: confirm it first.")
             elif r.get("block_captive", True) and p["captive"]:
                 why = _("Taken at a place marked as captive.")

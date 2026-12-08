@@ -50,7 +50,7 @@
 <main class="wrap">
   <span class="tag">Termos · Natviu Studio</span>
   <h1>Política de privacidade</h1>
-  <p class="muted">Atualizado em 7 de dezembro de 2026</p>
+  <p class="muted">Atualizado em 8 de dezembro de 2026</p>
 
   <div class="box">
     <p><b>Em resumo.</b> O Natviu Studio é um programa que roda no seu computador. Suas fotos e arquivos
@@ -74,6 +74,9 @@
   da expedição. O Studio guarda suas anotações numa pasta <code>_studio</code> ao lado das fotos e na
   pasta de dados dele, no seu computador. A identificação das espécies e a nota das fotos são feitas no
   seu computador, sem internet depois do primeiro download.</p>
+  <p>Nas fotos de viagem e de evento o Studio procura rostos e olhos só para medir a nitidez e se os
+  olhos estão fechados. Ele não reconhece nem dá nome a ninguém, e guarda só números (onde está o
+  rosto, a nitidez) na pasta <code>_studio</code> ao lado das fotos.</p>
   <p>As telas do Studio são servidas só para o seu próprio computador (endereço <code>127.0.0.1</code>).
   Outros aparelhos não conseguem abri-las, exceto a revisão pelo tablet, explicada abaixo.</p>
 
@@ -86,13 +89,15 @@
     <tbody>
       <tr><td>Lista de aves de um país (taxonomia do eBird, nomes no seu idioma)</td><td>API do Natviu (<code>natviu-api.natviu.workers.dev</code>)</td><td>O código do país e o idioma</td></tr>
       <tr><td>Listas de outros animais (répteis, borboletas, mamíferos, anfíbios; dados do iNaturalist preparados para o Auvis)</td><td>Servidor do Auvis, do Natviu (<code>cdn.auvis.app</code>)</td><td>O código do país e o grupo</td></tr>
-      <tr><td>Modelo que encontra a ave (YOLOv8m)</td><td>GitHub (versão da Ultralytics)</td><td>Só o arquivo</td></tr>
+      <tr><td>Modelo que encontra a ave (YOLOv8m). Nas fotos de viagem e de evento ele também acha onde há uma pessoa, no seu computador; não reconhece ninguém</td><td>GitHub (versão da Ultralytics)</td><td>Só o arquivo</td></tr>
+      <tr><td>Modelo que encontra os rostos (YuNet), para as estrelas automáticas das fotos de viagem e de evento. Ele só acha onde há um rosto, no seu computador; não reconhece ninguém</td><td>GitHub (OpenCV Zoo)</td><td>Só o arquivo</td></tr>
+      <tr><td>Modelo dos olhos (open-closed-eye-0001), para as mesmas estrelas: diz se os olhos de um rosto estão fechados, no seu computador</td><td>Armazenamento do OpenVINO, da Intel (<code>storage.openvinotoolkit.org</code>)</td><td>Só o arquivo</td></tr>
       <tr><td>Modelo de espécies (BioCLIP)</td><td>Hugging Face</td><td>Só o arquivo</td></tr>
       <tr><td>Revelador de fotos (LightCraft), só no programa instalado</td><td>GitHub (versão do LightCraft)</td><td>Só o arquivo e o seu sistema (Mac ou Windows)</td></tr>
     </tbody>
   </table>
   <p>O Natviu não usa esses pedidos para identificar você nem para criar perfis. As empresas que
-  hospedam esses arquivos (Cloudflare, para os servidores do Natviu, GitHub e Hugging Face) podem
+  hospedam esses arquivos (Cloudflare, para os servidores do Natviu, GitHub, Hugging Face e Intel) podem
   guardar registros técnicos comuns, conforme as políticas delas. O Studio não procura atualizações
   sozinho; você baixa as novas versões quando quiser.</p>
 

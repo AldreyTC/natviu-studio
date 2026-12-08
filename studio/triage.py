@@ -89,7 +89,12 @@ def open_any(p: Path) -> Image.Image:
 
 
 def make(sheet: dict, day: str, progress=None) -> list:
-    """Triage of one day, straight from the day folders. Resumes where it stopped (progress.jsonl)."""
+    """Triage of one day, straight from the day folders. Resumes where it stopped (progress.jsonl).
+    A work that is not of birds (travel, event) is measured by people.py instead."""
+    from .export import with_species
+    if not with_species(sheet):
+        from .people import triage
+        return triage(sheet, day, progress)
     from .library import day_files, exif, place_at, taken_at
     rules = yaml.safe_load(open(RULES / "stars.yaml", encoding="utf-8"))["automatic"]
     gap = rules["new_scene_after_seconds"]

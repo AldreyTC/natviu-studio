@@ -31,6 +31,28 @@ def localized(value):
     return value.get(language(), value.get("en")) if isinstance(value, dict) else value
 
 
+def with_species(sheet: dict) -> bool:
+    """Is this a work of birds and nature (the default)? Travel and event photos carry no species."""
+    return (sheet.get("subject") or "birds") == "birds"
+
+
+def edited_name(sheet: dict, species: str, place: str, key: str, day: str) -> str:
+    """Name of the edited JPEG (rules/names.yaml): Species_Place_Original_ddmmyy.jpg. The RAW keeps
+    its name. A part the work does not have is left out: the place with no itinerary, the species in
+    travel and event photos, the date when the file has none."""
+    parts = []
+    if with_species(sheet):
+        from .paths import RULES
+        names = yaml.safe_load(open(RULES / "names.yaml", encoding="utf-8"))
+        parts.append(tidy(species or localized(names["species"]["unconfirmed"])))
+    if place:
+        parts.append(tidy(place))
+    parts.append(key)
+    if day and not day.startswith("1900"):
+        parts.append(f"{day[8:10]}{day[5:7]}{day[2:4]}")
+    return "_".join(parts) + ".jpg"
+
+
 def preview(raw: Path) -> Image.Image:
     with rawpy.imread(str(raw)) as r:
         t = r.extract_thumb()
