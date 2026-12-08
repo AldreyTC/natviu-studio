@@ -11,7 +11,7 @@ project.
 | 3 | Develop and export JPEGs | **Built, in test** (2026-12-05) |
 | 3b | Review from a tablet or phone | **Built, in test** (2026-12-05) |
 | 4 | eBird checklists | **Built, in test** (2026-12-05) |
-| 5 | Publish to eBird and WikiAves | **Built, in test** (2026-12-06) |
+| 5 | Publish to eBird, WikiAves and iNaturalist | **Built, in test** (2026-12-06; iNaturalist 2026-12-08) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
 | 7 | Improvements and the expedition book | **In progress**: 11 of 13 items and the book's first version (2026-12-07) |
 | 8 | Posts for Instagram and Facebook | **Stage 1 built, in test** (2026-12-08) |
@@ -175,6 +175,17 @@ project.
 - **Done when:** a batch of 10 photos goes into each site without errors or duplicates. **Still to
   do:** the first real batch on eBird and on WikiAves, with the photographer watching.
 - Not yet: the place on WikiAves (map or municipality) is still chosen by the user.
+- [x] iNaturalist (`inaturalist.py`, 2026-12-08). iNaturalist has an official API that creates
+      observations, so Studio sends directly, without the extension. The user pastes their own key from
+      inaturalist.org/users/api_token (it lasts 24 hours; Studio keeps it in memory only). The same
+      photos as eBird (5★, confirmed, never captive, never twice). One observation per bird: per
+      species on each eBird checklist, the best photo plus others of the same scene. Place: the photo's
+      GPS, else the checklist's place (1 km accuracy). Taxon by exact scientific name. An observation
+      created whose photos failed is reused on the next send. Checked against a fake server (log,
+      retry, nothing twice) and the real one (taxon lookup; a wrong key is refused). **Still to do:**
+      the first real send, with the photographer watching. The recommended-practices page could not
+      be read from here: check it before the first real send. Later: an OAuth app, so other users
+      sign in instead of pasting a key.
 
 ## Phase 6 · Installers and launch
 

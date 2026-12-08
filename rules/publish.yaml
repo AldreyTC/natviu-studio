@@ -38,3 +38,23 @@ wikiaves:
   # change it in Publish.
   per_day: 60
   per_species_per_day: 2        # the same rule as eBird: the best 2 of each species on each day
+
+inaturalist:
+  # iNaturalist has an official API for creating observations (api.inaturalist.org/v1, read on
+  # 2026-12-08): POST /observations, then POST /observation_photos for each photo. Studio sends
+  # directly, with the user's own key: the user copies it from inaturalist.org/users/api_token while
+  # logged in (it lasts 24 hours). Studio keeps it only in memory, never on disk.
+  # The same photos as eBird and WikiAves: 5★, developed, species confirmed, never captive birds,
+  # never twice (publish_log.csv, site "inaturalist").
+  # One observation = one bird. So one observation per species per eBird checklist, with the best
+  # photo and, from the same scene (the same bird), up to photos_per_observation in all.
+  photos_per_observation: 2
+  # Where: the photo's GPS when the camera recorded it, else the eBird checklist's place.
+  # Accuracy in metres for each (the checklist place is a hotspot or a pin: the bird may be farther).
+  accuracy_gps_m: 30
+  accuracy_checklist_m: 1000
+  # open, obscured or private. iNaturalist already hides the place of threatened species by itself.
+  geoprivacy: open
+  long_side: 2048               # iNaturalist keeps at most 2048 px; smaller uploads are faster
+  pause_seconds: 1.2            # between requests: iNaturalist asks apps to stay near 1 per second
+  max_per_batch: 50             # observations per send

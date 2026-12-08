@@ -12,7 +12,7 @@ const S = {
          targets: { wikiaves: true, ebird: true, custom: false }, side: 2048, quality: 90 },
   tab: { on: false, changes: null, open: false, info: null },
   chk: { day: null, view: null, pick: {}, built: null },
-  pub: { day: null, view: null, pick: { ebird: {}, wikiaves: {} } },
+  pub: { day: null, view: null, pick: { ebird: {}, wikiaves: {} }, inat: null, ipick: {} },
   book: { view: null, per_page: 2, cover: "", order: "day", text: "", size: "a4" },
   posts: { view: null, cur: null, slide: 0, layer: -1, picking: null, picked: [], stamp: 0 },
 };
@@ -126,7 +126,7 @@ async function watchJob(after) {
   const el = $("#busy");
   const names = { simulate: t("Reading the files and building the plan…"), run: t("Moving the files…"), undo: t("Putting the files back…"),
                   xmp: t("Writing the .xmp files…"), export: t("Developing and exporting the JPEGs…"),
-                  book: t("Making the book…") };
+                  book: t("Making the book…"), inaturalist: t("Sending to iNaturalist…") };
   const stages = { birds: t("Finding the birds…"), species: t("Suggesting the species…"), stars: t("Giving the stars…") };
   try {
     for (;;) {
@@ -1574,6 +1574,9 @@ async function loadPublish() {
   P.pick = { ebird: {}, wikiaves: {} };
   P.view.ebird.forEach((c) => c.photos.forEach((x) => { P.pick.ebird[x.key] = !x.sent && !queued.has(`ebird:${P.day}:${x.key}`); }));
   P.view.wikiaves.forEach((x) => { P.pick.wikiaves[x.key] = !x.sent && !queued.has(`wikiaves:${P.day}:${x.key}`); });
+  try { P.inat = await api(`/api/inat/${P.day}`); } catch (e) { P.inat = null; }
+  P.ipick = {};
+  if (P.inat) P.inat.observations.forEach((o) => { P.ipick[o.id] = !o.sent; });
   drawPublish();
 }
 
@@ -1585,6 +1588,7 @@ function drawPublish() {
     not_confirmed: t("species not confirmed"), not_bird: t("not a bird"), captive: t("captive birds"),
     not_exported: t("not developed yet"), ebird_no_checklist: t("eBird: no checklist at that time"),
     ebird_species_not_on_checklist: t("eBird: species not on the checklist"),
+    inat_no_place: t("iNaturalist: no place (no GPS and no checklist)"),
   };
   const skipped = Object.entries(v.skipped || {}).map(([k, n]) => `${h(why[k] || k)}: ${n}`).join(" · ");
   const photo = (site, x) => {
@@ -1627,7 +1631,7 @@ function drawPublish() {
       ${qw.length ? `<div>${h(t("WikiAves: {n} photos.", { n: qw.length }))} ${t("Open {link}: the extension fills in the files; you tick the terms and click “Enviar Arquivos”.", { link: `<a href="https://www.wikiaves.com.br/registro_indicarlocal.php" target="_blank" rel="noopener">${h(t("WikiAves › Send"))}</a>` })}</div>` : ""}
       <div class="btns"><button class="b small" type="button" id="pub-drop">${h(t("Take them out of the queue"))}</button></div>
     </div>` : "";
-  const main = `<div><div class="r">${h(t("Publish"))}</div><h2>${h(t("Your photos on eBird and WikiAves"))}</h2>
+  const main = `<div><div class="r">${h(t("Publish"))}</div><h2>${h(t("Your photos on eBird, WikiAves and iNaturalist"))}</h2>
       <p class="lead">${h(t("Only 5★ photos, developed, with the species you confirmed. Nothing goes out without your OK, and nothing goes twice."))}</p>
       ${skipped ? `<div class="muted small2">${h(t("Left out:"))} ${skipped}</div>` : ""}</div>
     ${queue}
@@ -1649,7 +1653,8 @@ function drawPublish() {
     ${v.wikiaves_country ? `<div class="btns">
       <button class="b p" type="button" data-approve="wikiaves" ${n("wikiaves") && wt.left ? "" : "disabled"}>${h(t("Approve for WikiAves ({n} photos)", { n: n("wikiaves") }))}</button>
       <button class="b small" type="button" data-mark="wikiaves" ${n("wikiaves") ? "" : "disabled"}>${h(t("I already sent these"))}</button>
-    </div>` : ""}`;
+    </div>` : ""}
+    ${inatBlock()}`;
   $("#screen").innerHTML = `<div class="bar2"><div class="crumb">${h(L.destination)} › <b>${h(day.folders.join(" · "))}</b></div></div>
     <div class="layout"><aside class="lib-side">${side}</aside><main class="main">${main}</main></div>`;
   $("#foot").innerHTML = `<span>${h(t("The photos go out in your name, in public. Check species and place before approving."))}</span>`;
@@ -1676,9 +1681,73 @@ function drawPublish() {
   if (lim) lim.onchange = async () => {
     try { await api("/api/publish/limit", { wikiaves_per_day: Number(lim.value) }); await loadPublish(); } catch (e) { fail(e); }
   };
+  bindInat();
   const drop = $("#pub-drop");
   if (drop) drop.onclick = async () => {
     try { await api("/api/publish/drop", { ids: v.queue.map((i) => i.id) }); await loadPublish(); } catch (e) { fail(e); }
+  };
+}
+
+// iNaturalist: Studio sends directly (inaturalist.py), with the key the user copies from the site
+function inatBlock() {
+  const P = S.pub, v = P.inat;
+  if (!v) return "";
+  const st = v.status;
+  const ni = Object.values(P.ipick).filter(Boolean).length;
+  const conn = st.connected
+    ? `<div class="row small2"><span>${h(t("Connected as {login} ({hours} h left).", { login: st.login || "?", hours: st.hours_left }))}</span>
+        <button class="b small" type="button" id="inat-out">${h(t("Disconnect"))}</button></div>`
+    : `<div class="card"><div class="small2">${t("To connect: open {link} while logged in to iNaturalist, copy the key it shows and paste it here. It lasts 24 hours and Studio keeps it only while open, never on disk.", { link: `<a href="https://www.inaturalist.org/users/api_token" target="_blank" rel="noopener">inaturalist.org/users/api_token</a>` })}</div>
+        <div class="row"><input class="i" type="password" id="inat-key" autocomplete="off" placeholder="${h(t("Paste the key here"))}" style="flex:1">
+        <button class="b p small" type="button" id="inat-in">${h(t("Connect"))}</button></div></div>`;
+  const obs = v.observations.map((o) => `<label class="pubph${o.sent ? " done" : ""}">
+      <img src="/api/thumb/${P.day}/${encodeURIComponent(o.keys[0])}" alt="" loading="lazy">
+      <span><input type="checkbox" data-inat="${h(o.id)}" ${P.ipick[o.id] ? "checked" : ""} ${o.sent ? "disabled" : ""}> <b>${h(o.species)}</b></span>
+      <span class="muted small2">${h(o.time)} · ${h(pretty(o.place))} · ${h(o.keys.length === 1 ? t("1 photo") : t("{n} photos", { n: o.keys.length }))}</span>
+      ${o.sent ? (o.target ? `<a class="tag ok" href="https://www.inaturalist.org/observations/${encodeURIComponent(o.target)}" target="_blank" rel="noopener">${h(t("sent"))}</a>` : `<span class="tag ok">${h(t("sent"))}</span>`) : ""}
+    </label>`).join("");
+  return `<h3>iNaturalist</h3>
+    <div class="muted small2">${h(t("One observation per bird: per species on each eBird checklist, the best photo and others of the same scene. Place: the photo's GPS, else the checklist's."))}</div>
+    ${conn}
+    ${obs ? `<div class="pubgrid">${obs}</div>` : `<div class="muted">${h(t("No photo of this day can go to iNaturalist."))}</div>`}
+    <div class="btns">
+      <button class="b p" type="button" id="inat-send" ${ni && st.connected ? "" : "disabled"}>${h(t("Send to iNaturalist ({n} observations)", { n: ni }))}</button>
+      <button class="b small" type="button" id="inat-mark" ${ni ? "" : "disabled"}>${h(t("I already sent these"))}</button>
+    </div>
+    ${ni > v.max_per_batch ? `<div class="warn small2">${h(t("At most {n} per send: the others wait for the next one.", { n: v.max_per_batch }))}</div>` : ""}`;
+}
+
+function bindInat() {
+  const P = S.pub;
+  if (!P.inat) return;
+  document.querySelectorAll("[data-inat]").forEach((el) => (el.onchange = () => { P.ipick[el.dataset.inat] = el.checked; drawPublish(); }));
+  const chosen = () => Object.keys(P.ipick).filter((k) => P.ipick[k]);
+  const inb = $("#inat-in");
+  if (inb) inb.onclick = async () => {
+    const key = $("#inat-key").value.trim();
+    if (!key) return;
+    try { const r = await api("/api/inat/connect", { key }); toast(t("Connected as {login}.", { login: r.login })); await loadPublish(); } catch (e) { fail(e); }
+  };
+  const out = $("#inat-out");
+  if (out) out.onclick = async () => { try { await api("/api/inat/disconnect", {}); await loadPublish(); } catch (e) { fail(e); } };
+  const send = $("#inat-send");
+  if (send) send.onclick = async () => {
+    const ids = chosen();
+    if (!confirm(t("Send {n} observations to iNaturalist, in your name and in public?", { n: ids.length }))) return;
+    try {
+      await api(`/api/inat/${P.day}/send`, { ids });
+      await watchJob(async (r) => {
+        if (r) toast(r.failed.length ? t("{n} sent; {f} failed: {list}", { n: r.sent, f: r.failed.length, list: r.failed.map((x) => `${x.species} (${x.error})`).join("; ") })
+                                     : t("{n} observations sent to iNaturalist.", { n: r.sent }), !!r.failed.length);
+        await loadPublish();
+      });
+    } catch (e) { fail(e); }
+  };
+  const mark = $("#inat-mark");
+  if (mark) mark.onclick = async () => {
+    const keys = P.inat.observations.filter((o) => P.ipick[o.id]).flatMap((o) => o.keys);
+    if (!confirm(t("Mark {n} photos as already sent? They will not be offered again.", { n: keys.length }))) return;
+    try { await api(`/api/publish/${P.day}/mark`, { site: "inaturalist", keys }); await loadPublish(); } catch (e) { fail(e); }
   };
 }
 
@@ -2109,7 +2178,7 @@ async function renderAI() {
   const can = [
     [t("Only reads"), t("List expeditions and days, summarise a day, list photos and scenes, look at a photo, compare with your eBird checklists, follow a long task.")],
     [t("Changes files, after your OK"), t("Organise the card (and undo it), identify a day, confirm species, give stars or discard, write the .xmp, export JPEGs, build the eBird import file, make the book, make posts and save their images.")],
-    [t("Left with you"), t("Publishing on eBird and WikiAves (with the browser extension), and anything that deletes.")],
+    [t("Left with you"), t("Publishing on eBird, WikiAves (with the browser extension) and iNaturalist, and anything that deletes.")],
   ];
   $("#screen").innerHTML = `<div class="layout"><main class="main ai">
     <div><div class="r">${h(t("Use with AI"))}</div><h2>${h(t("Ask in plain words instead of clicking"))}</h2>

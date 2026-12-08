@@ -1023,7 +1023,7 @@ def publish_mark(day: str, body: dict = Body(...)):
     sheet = need_sheet()
     _day(day)
     site = str(body.get("site") or "")
-    if site not in P.SITES:
+    if site not in P.SITES + ("inaturalist",):
         raise HTTPException(400)
     return {"marked": P.mark_sent(sheet, day, site, [str(k) for k in body.get("keys") or []])}
 
@@ -1100,6 +1100,51 @@ def publish_drop(body: dict = Body(...)):
     need_sheet()
     P.drop([str(i) for i in body.get("ids") or []])
     return {"ok": True}
+
+
+# ---------- Publish on iNaturalist (inaturalist.py: Studio sends directly, with the user's own key) ----------
+
+@app.get("/api/inat/{day}")
+def inat_view(day: str):
+    from .. import inaturalist as I
+    sheet = need_sheet()
+    _day(day)
+    v = I.plan(sheet, day)
+    for o in v["observations"]:
+        o.pop("files", None)                # no file paths to the page
+    return v
+
+
+@app.post("/api/inat/connect")
+def inat_connect(body: dict = Body(...)):
+    """{"key": "..."}: the key the user copied from inaturalist.org/users/api_token. Kept in memory only."""
+    from .. import inaturalist as I
+    try:
+        login = I.connect(str(body.get("key") or ""))
+    except (ValueError, PermissionError):
+        raise HTTPException(400, _("iNaturalist did not accept this key. Copy it again: it lasts 24 hours."))
+    except Exception as e:
+        raise HTTPException(502, _("Could not reach iNaturalist: {error}", error=str(e)[:200]))
+    return {"login": login, **I.status()}
+
+
+@app.post("/api/inat/disconnect")
+def inat_disconnect():
+    from .. import inaturalist as I
+    I.disconnect()
+    return I.status()
+
+
+@app.post("/api/inat/{day}/send")
+def inat_send(day: str, body: dict = Body(...)):
+    """{"ids": [...]}: the observations the user ticked. Runs as the long task (see /api/job)."""
+    from .. import inaturalist as I
+    sheet = need_sheet()
+    _day(day)
+    if not I.status()["connected"]:
+        raise HTTPException(400, _("Connect to iNaturalist first."))
+    ids = [str(i) for i in body.get("ids") or []]
+    return start_job("inaturalist", lambda progress: I.send(sheet, day, ids, progress))
 
 
 # ---------- the expedition book (book.py) ----------
