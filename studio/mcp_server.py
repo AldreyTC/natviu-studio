@@ -58,9 +58,11 @@ How to work:
   user when you switch to another expedition.
 - Answer in the user's language. Species names come in the language set in Studio.
 - Publishing on eBird or WikiAves is done by the user, with Studio's browser extension.
+- Publishing on iNaturalist is done in Studio's Publish screen, with the user's own key.
 - Posts for Instagram and Facebook: Studio makes the images and the caption and keeps the agenda
-  (list_posts, make_post, save_post_images); it never posts. The user posts them, or another tool
-  (a scheduler) does, from the saved folder.
+  (list_posts, make_post, save_post_images). Studio itself never posts. If the user has their own
+  cloud (send_post_to_cloud), it reminds them on Telegram at the time, or posts by itself once they
+  approve it on the phone. Otherwise the user posts, or a scheduler does, from the saved folder.
 """
 
 READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
@@ -687,6 +689,39 @@ async def save_post_images(post_id: str, plan_code: str | None = None, expeditio
         return ask
     r = await api("POST", f"/api/posts/{post_id}/save", {})
     return dict(done=True, folder=r["folder"], files=r["files"], caption=r["post"].get("caption", ""))
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
+async def send_post_to_cloud(post_id: str, mode: str = "remind", plan_code: str | None = None,
+                             expedition: str | None = None) -> dict:
+    """Two calls: the plan first, then the change after the user's OK. Sends one post (its images and
+    caption, date and time) to the user's own cloud (set up in the Posts tab). mode "remind": the cloud
+    reminds the user on Telegram at the time. mode "auto": it posts on Instagram and Facebook by itself
+    at the time, but only after the user approves it on the phone page of their cloud."""
+    if mode not in ("remind", "auto"):
+        raise StudioError('mode is "remind" or "auto".')
+    st = await use(expedition)
+    c = await api("GET", "/api/cloud")
+    if not c.get("connected"):
+        raise StudioError("Studio is not connected to a cloud. The user connects it in the Posts tab (Cloud).")
+    v = await api("GET", "/api/posts")
+    post = next((p for p in v["posts"] if p["id"] == post_id), None)
+    if not post:
+        raise StudioError("No post with this id (see list_posts).")
+    if post["problems"]:
+        raise StudioError("This post cannot be sent yet: " + " ".join(post["problems"]))
+    if mode == "auto" and not c.get("meta"):
+        raise StudioError("The cloud has no Instagram/Facebook access yet: use mode remind.")
+    shown = dict(expedition=st["current"], post=post_id, when=post.get("when") or "no date", images=len(post["slides"]),
+                 cloud=c.get("url"), mode=mode, already_sent=bool(post.get("cloud")),
+                 caption=(post.get("caption") or "")[:300])
+    ask = plan_or_go("send_post_to_cloud", {"post_id": post_id, "mode": mode}, shown, plan_code)
+    if ask:
+        return ask
+    r = await api("POST", f"/api/posts/{post_id}/cloud", {"mode": mode})
+    return dict(done=True, cloud=r.get("cloud"),
+                next="Approve it on the phone page of the cloud so it posts by itself." if mode == "auto" else
+                     "The cloud reminds the user on Telegram at the time.")
 
 
 def main(port: int | None = None) -> int:

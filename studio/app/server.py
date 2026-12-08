@@ -1317,6 +1317,51 @@ def posts_open(pid: str):
     return {"ok": True}
 
 
+# ---------- the user's own cloud for posts (cloud.py; the cloud itself is in cloud/) ----------
+
+def _cloud_call(fn, *a):
+    try:
+        return fn(*a)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    except KeyError as e:
+        raise HTTPException(404, e.args[0] if e.args else _("This post no longer exists.")) from None
+
+
+@app.get("/api/cloud")
+def cloud_status():
+    from .. import cloud
+    return cloud.status()
+
+
+@app.post("/api/cloud/connect")
+def cloud_connect(body: dict = Body(...)):
+    """{"url", "key"}: the user's cloud address and key, typed in Studio (kept in <data>/cloud.json)."""
+    from .. import cloud
+    return _cloud_call(cloud.connect, str(body.get("url") or ""), str(body.get("key") or ""))
+
+
+@app.post("/api/cloud/disconnect")
+def cloud_disconnect():
+    from .. import cloud
+    cloud.disconnect()
+    return cloud.status()
+
+
+@app.post("/api/cloud/pull")
+def cloud_pull():
+    """Brings back from the cloud what was posted or rescheduled on the phone."""
+    from .. import cloud
+    return _cloud_call(cloud.pull, need_sheet())
+
+
+@app.post("/api/posts/{pid}/cloud")
+def posts_cloud(pid: str, body: dict = Body(...)):
+    """{"mode": "remind"|"auto"}: sends the post to the user's cloud."""
+    from .. import cloud
+    return _cloud_call(cloud.send, need_sheet(), pid, str(body.get("mode") or "remind"))
+
+
 def _open_path(target: str) -> None:
     """Opens a file or folder Studio made in the computer's own program."""
     if sys.platform == "darwin":

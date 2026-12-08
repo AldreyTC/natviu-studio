@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2a22">
+<title>Natviu Studio · Nuvem</title>
+<style>
+  :root { --bg:#141b16; --card:#1d2a22; --line:#2d3d32; --text:#eef2ea; --muted:#a3b0a1; --green:#9ccf7a; --warn:#e8b45a; --bad:#e57a6a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 -apple-system, system-ui, sans-serif; padding:14px 14px 40px; }
+  h1 { font:600 20px Georgia, serif; margin:4px 0 2px; }
+  .muted { color:var(--muted); font-size:14px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 14px; }
+  .chip { border:1px solid var(--line); border-radius:99px; padding:3px 10px; font-size:13px; color:var(--muted); }
+  .chip.on { color:var(--green); border-color:var(--green); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin:0 0 14px; }
+  .strip { display:flex; gap:6px; overflow-x:auto; margin:-2px -2px 10px; padding:2px; }
+  .strip img { height:150px; border-radius:8px; flex:none; }
+  .t { font-weight:600; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input, select, textarea { width:100%; background:#0f1511; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px; font:inherit; }
+  textarea { min-height:130px; font-size:14px; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  button { background:#2b3a2f; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 14px; font:inherit; font-size:15px; }
+  button.p { background:var(--green); color:#132014; border-color:var(--green); font-weight:600; }
+  button.w { color:var(--warn); }
+  button:disabled { opacity:.45; }
+  .tag { display:inline-block; font-size:12px; border-radius:6px; padding:1px 7px; margin-left:6px; border:1px solid currentColor; }
+  .ok { color:var(--green); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  a { color:var(--green); }
+  #toast { position:fixed; left:14px; right:14px; bottom:16px; background:#0f1511; border:1px solid var(--line); border-radius:12px; padding:12px; display:none; }
+</style>
+</head>
+<body>
+<h1>Natviu Studio · <span data-t="Cloud">Nuvem</span></h1>
+<div class="muted" data-t="lead">Sua agenda de posts. Os posts vêm do Studio, no computador.</div>
+<div id="app"></div>
+<div id="toast"></div>
+<script>
+const PT = !/^en/i.test(navigator.language || "pt");
+const T = (pt, en) => PT ? pt : en;
+if (!PT) { document.documentElement.lang = "en"; document.querySelector('[data-t="Cloud"]').textContent = "Cloud";
+  document.querySelector('[data-t="lead"]').textContent = "Your post agenda. Posts come from Studio, on the computer."; }
+const $ = (s) => document.querySelector(s);
+const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let KEY = localStorage.getItem("natviu-cloud-key") || "";
+let ALL = false;
+
+function toast(msg, bad) {
+  const el = $("#toast"); el.textContent = msg; el.className = bad ? "bad" : ""; el.style.display = "block";
+  clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = "none"), 4000);
+}
+
+async function api(path, method = "GET", body) {
+  const r = await fetch(path, { method, headers: { authorization: `Bearer ${KEY}`, ...(body && { "content-type": "application/json" }) },
+                                body: body && JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { KEY = ""; localStorage.removeItem("natviu-cloud-key"); login(T("Chave errada.", "Wrong key.")); throw new Error("401"); }
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+
+function login(msg) {
+  $("#app").innerHTML = `<div class="card"><label>${T("A chave da sua nuvem (a mesma que você pôs no Studio)", "Your cloud key (the same one you put in Studio)")}</label>
+    <input id="key" type="password" autocomplete="current-password">
+    ${msg ? `<div class="bad" style="margin-top:8px">${h(msg)}</div>` : ""}
+    <div class="btns"><button class="p" id="go">${T("Entrar", "Open")}</button></div></div>`;
+  $("#go").onclick = () => { KEY = $("#key").value.trim(); localStorage.setItem("natviu-cloud-key", KEY); load(); };
+}
+
+const local = (iso) => { if (!iso) return ""; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const nice = (iso) => iso ? new Date(iso).toLocaleString(PT ? "pt-BR" : undefined, { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : T("sem data", "no date");
+const STATUS = { ready: T("pronto", "ready"), approved: T("aprovado", "approved"), posting: T("postando…", "posting…"), posted: T("postado", "posted"), failed: T("com erro", "failed"), removed: T("removido", "removed") };
+
+async function load() {
+  if (!KEY) return login();
+  let st, ps;
+  try { [st, ps] = await Promise.all([api("/api/status"), api("/api/posts" + (ALL ? "?all" : ""))]); } catch (e) { if (e.message !== "401") toast(e.message, true); return; }
+  const chip = (on, label) => `<span class="chip${on ? " on" : ""}">${on ? "✓" : "–"} ${label}</span>`;
+  const cards = ps.posts.map((p) => {
+    const done = ["posted", "posting", "removed"].includes(p.status);
+    const links = Object.entries(p.result || {}).map(([k, r]) => r.link ? `<a href="${h(r.link)}" target="_blank" rel="noopener">${h(k)}</a>` : h(k)).join(" · ");
+    return `<div class="card" data-id="${p.id}">
+      <div class="strip">${Array.from({ length: p.slides }, (_, i) => `<img src="/m/${p.id}/${i + 1}.jpg" alt="" loading="lazy">`).join("")}</div>
+      <div class="t">${h(p.title || T("Post", "Post"))}<span class="tag ${p.status === "posted" ? "ok" : p.status === "failed" ? "bad" : "warn"}">${h(STATUS[p.status] || p.status)}</span></div>
+      <div class="muted">${h(nice(p.when))} · ${p.mode === "auto" ? T("posta sozinho depois de aprovado", "posts by itself once approved") : T("lembrete no Telegram", "Telegram reminder")}</div>
+      ${p.error ? `<div class="bad" style="font-size:14px">${h(p.error)}</div>` : ""}
+      ${links ? `<div style="font-size:14px">${links}</div>` : ""}
+      ${done ? "" : `<div class="row">
+        <div><label>${T("Data e hora", "Date and time")}</label><input type="datetime-local" data-f="when" value="${local(p.when)}"></div>
+        <div><label>${T("Como", "How")}</label><select data-f="mode">
+          <option value="remind" ${p.mode === "remind" ? "selected" : ""}>${T("Lembrete", "Reminder")}</option>
+          <option value="auto" ${p.mode === "auto" ? "selected" : ""} ${st.meta ? "" : "disabled"}>${T("Postar sozinho", "Post by itself")}</option></select></div>
+      </div>
+      <label>${T("Legenda", "Caption")} <span data-n>${p.caption.length}</span>/2200</label>
+      <textarea data-f="caption">${h(p.caption)}</textarea>
+      <div class="btns">
+        <button class="p" data-a="save">${T("Salvar", "Save")}</button>
+        ${p.mode === "auto" && p.status !== "approved" ? `<button data-a="approve">${T("Aprovar", "Approve")}</button>` : ""}
+        <button data-a="copy">${T("Copiar legenda", "Copy caption")}</button>
+        <button data-a="posted">${T("Já postei", "I posted it")}</button>
+        ${st.meta ? `<button class="w" data-a="now">${T("Postar agora", "Post now")}</button>` : ""}
+        <button data-a="remove">${T("Tirar da agenda", "Take off the agenda")}</button>
+      </div>`}
+    </div>`;
+  }).join("") || `<div class="card muted">${T("Nenhum post ainda. No Studio, aba Posts, use “Mandar para a nuvem”.", "No posts yet. In Studio, Posts tab, use “Send to the cloud”.")}</div>`;
+  $("#app").innerHTML = `<div class="chips">${chip(st.telegram, "Telegram")}${chip(st.instagram && st.meta, "Instagram")}${chip(st.facebook && st.meta, "Facebook")}${chip(st.connector, "Claude")}</div>
+    ${cards}
+    <div class="btns"><button id="all">${ALL ? T("Esconder os postados", "Hide posted ones") : T("Mostrar também os postados", "Show posted ones too")}</button>
+    ${st.telegram ? `<button id="tg">${T("Testar o Telegram", "Test Telegram")}</button><button id="tgb">${T("Ligar os botões do Telegram", "Turn on the Telegram buttons")}</button>` : ""}
+    <button id="out">${T("Sair", "Sign out")}</button></div>`;
+  $("#all").onclick = () => { ALL = !ALL; load(); };
+  $("#out").onclick = () => { KEY = ""; localStorage.removeItem("natviu-cloud-key"); login(); };
+  if ($("#tgb")) $("#tgb").onclick = async () => { try { await api("/api/telegram/connect", "POST", {}); toast(T("Pronto: os botões e o /agenda do Telegram funcionam.", "Done: the Telegram buttons and /agenda work.")); } catch (e) { toast(e.message, true); } };
+  if ($("#tg")) $("#tg").onclick = async () => { try { await api("/api/telegram/test", "POST", {}); toast(T("Mensagem enviada.", "Message sent.")); } catch (e) { toast(e.message, true); } };
+  document.querySelectorAll(".card[data-id]").forEach((c) => {
+    const id = c.dataset.id, f = (n) => c.querySelector(`[data-f="${n}"]`);
+    const ta = f("caption");
+    if (ta) ta.oninput = () => (c.querySelector("[data-n]").textContent = ta.value.length);
+    const fields = () => ({ caption: f("caption").value, mode: f("mode").value, when: f("when").value ? new Date(f("when").value).toISOString() : null });
+    const act = async (fn, ok) => { try { await fn(); if (ok) toast(ok); await load(); } catch (e) { if (e.message !== "401") toast(e.message, true); } };
+    c.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => {
+      const a = b.dataset.a;
+      if (a === "save") act(() => api(`/api/posts/${id}`, "PATCH", fields()), T("Salvo.", "Saved."));
+      if (a === "approve") act(() => api(`/api/posts/${id}`, "PATCH", { ...fields(), status: "approved" }), T("Aprovado: posta sozinho na hora marcada.", "Approved: it posts by itself at the time set."));
+      if (a === "copy") navigator.clipboard.writeText(f("caption").value).then(() => toast(T("Legenda copiada.", "Caption copied.")));
+      if (a === "posted") act(() => api(`/api/posts/${id}`, "PATCH", { status: "posted" }), T("Marcado como postado.", "Marked as posted."));
+      if (a === "remove" && confirm(T("Tirar este post da agenda? As imagens continuam guardadas.", "Take this post off the agenda? The images stay stored.")))
+        act(() => api(`/api/posts/${id}`, "PATCH", { status: "removed" }));
+      if (a === "now" && confirm(T("Postar agora no Instagram e no Facebook, em público?", "Post now on Instagram and Facebook, in public?")))
+        act(async () => { await api(`/api/posts/${id}`, "PATCH", fields()); await api(`/api/posts/${id}/publish`, "POST", {}); }, T("Postado.", "Posted."));
+    }));
+  });
+}
+load();
+</script>
+</body>
+</html>

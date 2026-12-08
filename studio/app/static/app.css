@@ -310,3 +310,8 @@ textarea.i { padding: 8px 10px; background: var(--bg); color: var(--text); borde
 .player select.i, .pctl select.i { width: auto; }
 .btns select.i.small { width: auto; }
 input.i[type=datetime-local] { width: auto; }
+
+/* Use with AI: ready-made requests */
+.idea { margin: 12px 0 4px; }
+.idea .asks li { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; margin: 6px 0; }
+.idea .asks li .b { flex: none; }

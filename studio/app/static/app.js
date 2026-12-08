@@ -14,7 +14,7 @@ const S = {
   chk: { day: null, view: null, pick: {}, built: null },
   pub: { day: null, view: null, pick: { ebird: {}, wikiaves: {} }, inat: null, ipick: {} },
   book: { view: null, per_page: 2, cover: "", order: "day", text: "", size: "a4" },
-  posts: { view: null, cur: null, slide: 0, layer: -1, picking: null, picked: [], stamp: 0 },
+  posts: { view: null, cur: null, slide: 0, layer: -1, picking: null, picked: [], stamp: 0, cloud: null },
 };
 
 // ---------- helpers ----------
@@ -1891,6 +1891,7 @@ async function renderPosts() {
   $("#screen").innerHTML = `<div class="layout"><main class="main"><div class="empty">${h(t("Loading…"))}</div></main></div>`;
   try { S.posts.view = await api("/api/posts"); } catch (e) { fail(e); return; }
   const P = S.posts;
+  if (!P.cloud) { try { P.cloud = await api("/api/cloud"); } catch (e) { P.cloud = { connected: false }; } }
   if (P.cur && !P.view.posts.some((p) => p.id === P.cur)) P.cur = null;
   drawPosts();
 }
@@ -1906,7 +1907,7 @@ function drawPosts() {
       <img loading="lazy" src="${slideSrc(p, 0, 160)}" alt="">
       <div><div class="small2"><b>${h(whenText(p.when))}</b> <span class="tag pst-${h(p.status)}">${h(STATUS_NAMES()[p.status])}</span></div>
       <div class="muted small2">${h((p.caption || "").split("\n")[0] || t("No caption"))}</div>
-      <div class="muted small2">${h(p.slides.length === 1 ? t("1 photo") : t("{n} photos", { n: p.slides.length }))}${p.problems.length ? " · ⚠ " + h(t("needs a look")) : ""}</div></div></button>`;
+      <div class="muted small2">${h(p.slides.length === 1 ? t("1 photo") : t("{n} photos", { n: p.slides.length }))}${p.cloud ? " · ☁ " + h(p.cloud.status === "posted" ? t("posted by the cloud") : t("in the cloud")) : ""}${p.problems.length ? " · ⚠ " + h(t("needs a look")) : ""}</div></div></button>`;
   const side = `<aside class="side posts-side">
       <div><div class="r">${h(t("Posts"))}</div><h2>${h(t("Your agenda"))}</h2></div>
       <div class="btns"><button class="b p" type="button" id="ps-new">${h(t("New post"))}</button>
@@ -1914,6 +1915,7 @@ function drawPosts() {
       ${v.posts.length ? "" : `<div class="muted small2">${h(t("No post yet. Choose photos to make the first one."))}</div>`}
       ${dated.length ? `<div class="r">${h(t("Scheduled"))}</div>${dated.map(item).join("")}` : ""}
       ${undated.length ? `<div class="r">${h(t("No date yet"))}</div>${undated.map(item).join("")}` : ""}
+      ${cloudCard()}
     </aside>`;
   let main;
   if (P.picking) main = postPicker();
@@ -1926,6 +1928,53 @@ function drawPosts() {
   $("#screen").innerHTML = `<div class="layout">${side}<main class="main posts">${main}</main></div>`;
   $("#foot").innerHTML = `<span>${h(t("Studio never posts by itself: the images and the caption go to the Posts folder, for you to post."))}</span>`;
   bindPosts();
+}
+
+// The user's own cloud (cloud/ on Cloudflare): Telegram reminders, the phone agenda, posting by itself
+function cloudCard() {
+  const c = S.posts.cloud || { connected: false };
+  if (!c.connected) return `<details class="card"><summary class="r">${h(t("Cloud (optional)"))}</summary>
+      <div class="muted small2">${h(t("Your own cloud keeps the agenda on the phone, reminds you on Telegram and can post by itself. You install it once on your Cloudflare account (free): see “Use with AI” for help."))}</div>
+      <input class="i" id="cl-url" placeholder="https://natviu-studio-cloud.….workers.dev" autocomplete="off">
+      <input class="i" id="cl-key" type="password" placeholder="${h(t("The cloud key"))}" autocomplete="off">
+      <div class="btns"><button class="b small p" type="button" id="cl-in">${h(t("Connect"))}</button></div></details>`;
+  const chip = (on, n) => `<span class="tag${on ? " ok" : ""}">${on ? "✓" : "–"} ${h(n)}</span>`;
+  return `<div class="card"><div class="r">${h(t("Cloud"))}</div>
+      <div class="small2"><a href="${h(c.url)}" target="_blank" rel="noopener">${h(c.url.replace(/^https?:\/\//, ""))}</a></div>
+      ${c.error ? `<div class="warn small2">${h(c.error)}</div>` : `<div class="small2">${chip(c.telegram, "Telegram")} ${chip(c.meta && c.instagram, "Instagram")} ${chip(c.meta && c.facebook, "Facebook")} ${chip(c.connector, "Claude")}</div>`}
+      <div class="btns"><button class="b small" type="button" id="cl-pull">${h(t("Update from the cloud"))}</button>
+        <button class="b small" type="button" id="cl-out">${h(t("Disconnect"))}</button></div></div>`;
+}
+
+function cloudSend(p) {
+  const c = S.posts.cloud || {};
+  if (!c.connected) return "";
+  const pc = p.cloud;
+  return `<div class="row small2"><label>${h(t("In the cloud:"))}
+      <select class="i small" id="cl-mode">
+        <option value="remind" ${!pc || pc.mode !== "auto" ? "selected" : ""}>${h(t("Telegram reminder at the time"))}</option>
+        <option value="auto" ${pc && pc.mode === "auto" ? "selected" : ""} ${c.meta ? "" : "disabled"}>${h(t("Post by itself (after you approve it on the phone)"))}</option>
+      </select></label>
+      <button class="b small" type="button" id="cl-send" ${p.problems.length || (pc && pc.status === "posted") ? "disabled" : ""}>${h(pc ? t("Send to the cloud again") : t("Send to the cloud"))}</button></div>
+    ${pc ? `<div class="muted small2">${h(t("Sent on {when}.", { when: fmtDay(pc.sent_at.slice(0, 10)) + " " + pc.sent_at.slice(11, 16) }))}
+      ${pc.links ? Object.entries(pc.links).map(([k, u]) => `<a href="${h(u)}" target="_blank" rel="noopener">${h(k)}</a>`).join(" · ") : ""}</div>` : ""}`;
+}
+
+function bindCloud() {
+  const P = S.posts;
+  const go = async (fn, ok) => { try { await fn(); if (ok) toast(ok); P.cloud = null; await renderPosts(); } catch (e) { fail(e); } };
+  if ($("#cl-in")) $("#cl-in").onclick = () => go(() => api("/api/cloud/connect", { url: $("#cl-url").value, key: $("#cl-key").value }), t("Connected to your cloud."));
+  if ($("#cl-out")) $("#cl-out").onclick = () => confirm(t("Disconnect Studio from the cloud? The posts already there stay there.")) && go(() => api("/api/cloud/disconnect", {}));
+  if ($("#cl-pull")) $("#cl-pull").onclick = () => go(async () => { const r = await api("/api/cloud/pull", {}); toast(t("{n} changes brought from the cloud.", { n: r.changed })); });
+  const send = $("#cl-send");
+  if (send) send.onclick = () => {
+    const p = curPost(), mode = $("#cl-mode").value;
+    go(async () => {
+      clearTimeout(postTimer);
+      await api(`/api/posts/${p.id}`, { slides: p.slides, caption: $("#ps-cap") ? $("#ps-cap").value : p.caption });
+      await api(`/api/posts/${p.id}/cloud`, { mode });
+    }, mode === "auto" ? t("Sent. Approve it on the phone so it posts by itself at the time.") : t("Sent. The cloud reminds you on Telegram at the time."));
+  };
 }
 
 function postPicker() {
@@ -2010,6 +2059,7 @@ function postEditor(p) {
         <label for="ps-status">${h(t("Status:"))}</label>
         <select class="i" id="ps-status">${Object.entries(STATUS_NAMES()).map(([k, n]) => `<option value="${k}" ${p.status === k ? "selected" : ""}>${h(n)}</option>`).join("")}</select>
       </div>
+      ${cloudSend(p)}
       <div class="btns"><button class="b p" type="button" id="ps-save" ${p.problems.length ? "disabled" : ""}>${h(p.saved ? t("Save the images again") : t("Save the images"))}</button>
         ${p.saved ? `<button class="b" type="button" id="ps-open">${h(t("Open the folder"))}</button>` : ""}
         <button class="b small" type="button" id="ps-remove">${h(t("Remove the post"))}</button></div>
@@ -2053,6 +2103,7 @@ const slidesChanged = (redraw) => { clearTimeout(postTimer); postTimer = setTime
 function bindPosts() {
   const P = S.posts, v = P.view;
   const startPick = (mode) => () => { P.picking = mode; P.picked = []; drawPosts(); };
+  bindCloud();
   if ($("#ps-new")) $("#ps-new").onclick = startPick("new");
   if ($("#ps-new2")) $("#ps-new2").onclick = startPick("new");
   if ($("#ps-ics")) $("#ps-ics").onclick = async () => {
@@ -2177,8 +2228,29 @@ async function renderAI() {
   ];
   const can = [
     [t("Only reads"), t("List expeditions and days, summarise a day, list photos and scenes, look at a photo, compare with your eBird checklists, follow a long task.")],
-    [t("Changes files, after your OK"), t("Organise the card (and undo it), identify a day, confirm species, give stars or discard, write the .xmp, export JPEGs, build the eBird import file, make the book, make posts and save their images.")],
+    [t("Changes files, after your OK"), t("Organise the card (and undo it), identify a day, confirm species, give stars or discard, write the .xmp, export JPEGs, build the eBird import file, make the book, make posts, save their images and send them to your cloud.")],
     [t("Left with you"), t("Publishing on eBird, WikiAves (with the browser extension) and iNaturalist, and anything that deletes.")],
+  ];
+  // Ready-made requests, by where the assistant runs (the cloud is in cloud/, see its README)
+  const ideas = [
+    [t("To install your cloud and the Telegram bot"), t("In Claude Code, or another assistant that can use a terminal on your computer."), [
+      t("Install my Natviu Studio cloud on my Cloudflare account, following cloud/README.md in github.com/AldreyTC/natviu-studio, one step at a time. Never ask me to paste a key or token in the chat: run the “wrangler secret put” command and let me type it in the terminal."),
+      t("Help me create my Telegram bot for the Natviu Studio cloud (part 2 of cloud/README.md) and send a test reminder."),
+      t("Guide me screen by screen to give my cloud access to my Instagram and Facebook Page (part 3 of cloud/README.md). Explain each permission before I grant it."),
+      t("Connect my Natviu Studio cloud to the Claude app on my phone (part 4 of cloud/README.md)."),
+    ]],
+    [t("On the computer, with Studio"), t("Claude Desktop or Claude Code with Studio's extension (below)."), [
+      t("Make a carousel post with my best 5-star photos of yesterday, one per species, for Saturday at 9 am."),
+      t("Look at my posts with no date and suggest a week of posting, one a day at 6 pm. Show me the plan before changing anything."),
+      t("Send this week's posts to my cloud as Telegram reminders."),
+      t("Save the images of every post that is ready."),
+    ]],
+    [t("On the phone, with your cloud"), t("The Claude app, after you add your cloud as a connector (part 4 of cloud/README.md)."), [
+      t("What do I post this week?"),
+      t("Move the kingfisher post to Saturday at 9 am."),
+      t("Approve this week's posts to go out by themselves."),
+      t("I already posted today's post: mark it as posted."),
+    ]],
   ];
   $("#screen").innerHTML = `<div class="layout"><main class="main ai">
     <div><div class="r">${h(t("Use with AI"))}</div><h2>${h(t("Ask in plain words instead of clicking"))}</h2>
@@ -2187,6 +2259,12 @@ async function renderAI() {
     <div class="card">
       <h3>${h(t("What you can ask"))}</h3>
       <ul class="asks">${asks.map((a) => `<li>“${h(a)}”</li>`).join("")}</ul>
+    </div>
+
+    <div class="card">
+      <h3>${h(t("Ideas: AI on the computer, in the cloud and on the phone"))}</h3>
+      ${ideas.map(([title, where, list]) => `<div class="idea"><b>${h(title)}</b><div class="muted small2">${h(where)}</div>
+        <ul class="asks">${list.map((a) => `<li><span>“${h(a)}”</span> <button class="b small" type="button" data-copy="${h(a)}">${h(t("Copy"))}</button></li>`).join("")}</ul></div>`).join("")}
     </div>
 
     <div class="card support">
@@ -2218,6 +2296,9 @@ async function renderAI() {
       <table class="credits"><tbody>${can.map(([k, v]) => `<tr><td><b>${h(k)}</b></td><td>${h(v)}</td></tr>`).join("")}</tbody></table>
     </div>
   </main></div>`;
+  document.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = t("Copied"); } catch { toast(b.dataset.copy); }
+  }));
   $("#ai-copy").onclick = async () => {
     try { await navigator.clipboard.writeText(cmd); $("#ai-copy").textContent = t("Copied"); }
     catch {          // no clipboard here (some windows block it): select the text for the user to copy

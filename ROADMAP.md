@@ -14,7 +14,7 @@ project.
 | 5 | Publish to eBird, WikiAves and iNaturalist | **Built, in test** (2026-12-06; iNaturalist 2026-12-08) |
 | 6 | Installers and launch | **In progress**: Mac and Windows 0.6.0 published (2026-12-07) |
 | 7 | Improvements and the expedition book | **In progress**: 11 of 13 items and the book's first version (2026-12-07) |
-| 8 | Posts for Instagram and Facebook | **Stage 1 built, in test** (2026-12-08) |
+| 8 | Posts for Instagram and Facebook | **Stages 1 and 2 built, in test** (2026-12-08) |
 
 ## Phase 0 · Foundation and risk tests — done
 
@@ -436,12 +436,38 @@ running at the time). So the work is split:
   - Checked on a test expedition in the browser (Portuguese): a carousel of 2 and a single photo,
     texts and icons placed by click, captive and pending photos refused, caption remade and place
     hidden, images saved and saved again; and through the MCP tools.
-- **Stage 2 (to decide):** a "Post" button. First only for the owner's own accounts (a Meta app in
-  development mode needs no review), or through the Natviu Central, which already posts and
-  schedules for the Natviu channels; for every user, Meta's review or each user's own Meta app.
+- **Stage 2 (built, 2026-12-08, `cloud/`, `studio/cloud.py`): each user's own cloud.** The owner chose
+  a hybrid: organising, developing, publishing on eBird, WikiAves and iNaturalist, and making the
+  posts stay on the computer; the agenda, the reminders and the posting go to the cloud, reached
+  from the phone. Each user installs it once on their own Cloudflare account (free plan: a Worker,
+  D1 for the agenda and KV for the images; R2 was left out because it asks for a card). This keeps
+  Meta's rules simple: each user's own Meta app, for their own accounts, needs no review.
+  - Studio: Posts › Cloud (address and key, kept in `<data>/cloud.json` readable only by the user),
+    "Send to the cloud" on each post (Telegram reminder, or post by itself), "Update from the
+    cloud" (posted, and dates changed on the phone, come back). For AI: `send_post_to_cloud` ✏️.
+  - The cloud (`cloud/worker.js`, steps in `cloud/README.md`): every 5 minutes it looks for posts
+    due. A reminder sends the images and the caption (ready to copy) to the user's Telegram bot, with
+    "Já postei" and "+1 hora"; `/agenda` lists the next posts. Posting by itself happens only for a
+    post the user approved on the phone; it uses the Graph API calls of the Natviu Central (single
+    photo or carousel; Page photo or multi-photo post), saves each target's result at once so nothing
+    is posted twice, and reports on Telegram.
+  - The phone page (`cloud/phone.html`): the agenda with the images; change date, time, mode and
+    caption; approve, post now (after a confirmation), "I posted it", take off the agenda. It is in
+    Portuguese or English, following the phone's language.
+  - Claude on the phone: the cloud is also a connector (`/mcp/<secret>`), with `list_posts`,
+    `update_post` and `post_now`, told to ask the user before changing or posting.
+  - "Use with AI" has ready-made requests for installing the cloud and the bot, on the computer, and
+    on the phone.
+  - Checked on the computer (`wrangler dev` with fake Telegram and Meta servers): a post from
+    Studio's screen and from the Claude tool, the reminder (only once), the bot buttons and `/agenda`,
+    a carousel posted by itself on both targets and refused a second time, the connector's tools, a
+    wrong key and a wrong secret refused, changes brought back to Studio. **Not yet:** a real
+    Cloudflare account, a real bot, and a real Instagram/Facebook post.
 
 **Done when (stage 1):** a birder makes a carousel with texts, gets the images in Instagram's size
-and the caption, and posts it by hand without fixing anything.
+and the caption, and posts it by hand without fixing anything. **(stage 2):** the owner installs the
+cloud with an AI assistant's help, gets a Telegram reminder at the right time, and one approved
+carousel posts by itself on Instagram and Facebook.
 
 ## AI assistants (MCP)
 

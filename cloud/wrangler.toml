@@ -1,0 +1,28 @@
+# Natviu Studio · Cloud. Steps in cloud/README.md. Each user deploys it on their own Cloudflare account.
+name = "natviu-studio-cloud"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+[triggers]
+crons = ["*/5 * * * *"]           # every 5 minutes: reminders and scheduled posts
+
+[[d1_databases]]
+binding = "DB"
+database_name = "natviu-studio-cloud"
+database_id = "PUT-THE-ID-FROM-wrangler-d1-create-HERE"
+
+[[kv_namespaces]]
+binding = "IMAGES"                # the post images
+id = "PUT-THE-ID-FROM-wrangler-kv-namespace-create-HERE"
+
+[vars]
+TIME_ZONE = "America/Sao_Paulo"   # how dates show in Telegram
+GRAPH_VERSION = "v27.0"
+# Only for Instagram/Facebook posting by itself (see README): the account ids, not secrets.
+IG_USER_ID = ""
+FB_PAGE_ID = ""
