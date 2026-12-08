@@ -1,6 +1,6 @@
 {
   "name": "natviu-studio",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Ask Claude about your bird photos in Natviu Studio: species, stars, exports, eBird checklists and the expedition book. Photos stay on your computer; every change waits for your OK.",
   "author": { "name": "Natviu", "url": "https://natviu.org/studio/" },
   "homepage": "https://natviu.org/studio/",
