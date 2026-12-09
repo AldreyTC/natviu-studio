@@ -7,8 +7,9 @@
  *                                         │                                  or Instagram + Facebook
  *                                         └── phone page (/) and Claude connector (/mcp/<secret>)
  *
- * Storage: D1 (table posts, settings) and KV (the images, p/<post id>/<n>.jpg; KV needs no card on
- * the free plan, R2 does). Post ids are random,
+ * Storage: D1 (table posts, settings) and KV (the images, p/<post id>/<n>.jpg, and a video in parts
+ * of up to 20 MB, p/<post id>/v<n>, because KV takes 25 MB a value; KV needs no card on the free
+ * plan, R2 does). A post is images (a photo or a carousel) or one video (a Reel). Post ids are random,
  * so the image addresses cannot be guessed: Meta and Telegram download the images from /m/....
  * Nothing is deleted: "remove" only changes the status.
  *
@@ -68,7 +69,7 @@ async function base(env) {
 
 const row = (r) => r && {
   id: r.id, title: r.title, caption: r.caption, when: r.when_utc, status: r.status, mode: r.mode,
-  targets: JSON.parse(r.targets || "[]"), slides: r.slides, reminded: !!r.reminded,
+  targets: JSON.parse(r.targets || "[]"), slides: r.slides, video: !!r.video_parts, reminded: !!r.reminded,
   result: JSON.parse(r.result || "{}"), error: r.error || "", created: r.created, updated: r.updated,
 };
 
@@ -127,6 +128,39 @@ const imageUrls = async (env, p) => {
   const b = await base(env);
   return Array.from({ length: p.slides }, (_, i) => `${b}/m/${p.id}/${i + 1}.jpg`);
 };
+const videoUrl = async (env, p) => `${await base(env)}/m/${p.id}/video.mp4`;
+const PART = 20 * 1024 * 1024;   // a video is kept in parts: KV takes up to 25 MB a value
+
+/** The video of a post, served from its parts (with Range, which Meta's downloader may ask for). */
+async function serveVideo(req, env, id) {
+  const r = await env.DB.prepare("SELECT video_parts, video_size FROM posts WHERE id = ?").bind(id).first();
+  if (!r || !r.video_parts) return new Response("", { status: 404 });
+  const size = r.video_size;
+  let start = 0, end = size - 1, status = 200;
+  const m = (req.headers.get("range") || "").match(/^bytes=(\d*)-(\d*)$/);
+  if (m && (m[1] || m[2])) {
+    if (m[1]) { start = +m[1]; if (m[2]) end = Math.min(+m[2], size - 1); }
+    else { start = Math.max(0, size - +m[2]); }
+    if (start > end || start >= size) return new Response("", { status: 416, headers: { "content-range": `bytes */${size}` } });
+    status = 206;
+  }
+  const first = Math.floor(start / PART), last = Math.floor(end / PART);
+  const { readable, writable } = new FixedLengthStream(end - start + 1);
+  (async () => {
+    const w = writable.getWriter();
+    try {
+      for (let k = first; k <= last; k++) {
+        const buf = new Uint8Array(await env.IMAGES.get(`p/${id}/v${k + 1}`, { type: "arrayBuffer" }));
+        const a = k === first ? start - k * PART : 0, b = k === last ? end - k * PART + 1 : buf.length;
+        await w.write(buf.subarray(a, b));
+      }
+      await w.close();
+    } catch (e) { await w.abort(e); }
+  })();
+  const h = { "content-type": "video/mp4", "accept-ranges": "bytes", "cache-control": "public, max-age=300" };
+  if (status === 206) h["content-range"] = `bytes ${start}-${end}/${size}`;
+  return new Response(readable, { status, headers: h });
+}
 
 // ---------- Telegram ----------
 
@@ -150,8 +184,9 @@ const when = (iso, tz) => iso ? new Date(iso).toLocaleString("pt-BR", { timeZone
 
 /** The reminder: the images, then the caption alone (easy to copy), with the buttons. */
 async function remind(env, p) {
-  const urls = await imageUrls(env, p);
-  if (urls.length === 1) await tg(env, "sendPhoto", { chat_id: env.TELEGRAM_CHAT, photo: urls[0] });
+  const urls = p.video ? [] : await imageUrls(env, p);
+  if (p.video) await tg(env, "sendVideo", { chat_id: env.TELEGRAM_CHAT, video: await videoUrl(env, p) });
+  else if (urls.length === 1) await tg(env, "sendPhoto", { chat_id: env.TELEGRAM_CHAT, photo: urls[0] });
   else await tg(env, "sendMediaGroup", { chat_id: env.TELEGRAM_CHAT, media: urls.slice(0, 10).map((u) => ({ type: "photo", media: u })) });
   await tgSay(env, `🕊 <b>Hora de postar:</b> ${esc(p.title)} (${esc(when(p.when, env.TIME_ZONE))})\nA legenda vem na próxima mensagem: toque nela para copiar.`);
   await tgSay(env, `<code>${esc(String(p.caption).slice(0, 4000))}</code>`, [[
@@ -209,14 +244,28 @@ async function graph(env, path, params, method = "POST") {
   return j;
 }
 
-async function ready(env, id) {
-  for (let i = 0; i < 15; i++) {
-    const { status_code } = await graph(env, id, { fields: "status_code" }, "GET");
+async function ready(env, id, video = false) {
+  // an image is ready in seconds; Instagram takes a minute or more to process a video
+  for (let i = 0; i < (video ? 40 : 15); i++) {
+    const { status_code, status } = await graph(env, id, { fields: "status_code,status" }, "GET");
     if (status_code === "FINISHED" || status_code === "PUBLISHED") return;
-    if (status_code === "ERROR" || status_code === "EXPIRED") throw new Error("Instagram refused the image");
-    await new Promise((ok) => setTimeout(ok, 3000));
+    if (status_code === "ERROR" || status_code === "EXPIRED") throw new Error(`Instagram refused the ${video ? "video" : "image"}: ${status || status_code}`);
+    await new Promise((ok) => setTimeout(ok, video && status_code === "IN_PROGRESS" ? 8000 : 3000));
   }
   throw new Error("Instagram took too long");
+}
+
+async function reelToInstagram(env, url, caption) {
+  const box = (await graph(env, `${env.IG_USER_ID}/media`, { media_type: "REELS", video_url: url, caption, share_to_feed: "true" })).id;
+  await ready(env, box, true);
+  const { id } = await graph(env, `${env.IG_USER_ID}/media_publish`, { creation_id: box });
+  const { permalink } = await graph(env, id, { fields: "permalink" }, "GET").catch(() => ({}));
+  return { id, link: permalink || null };
+}
+
+async function videoToFacebook(env, url, caption) {
+  const { id } = await graph(env, `${env.FB_PAGE_ID}/videos`, { file_url: url, description: caption });
+  return { id, link: `https://www.facebook.com/${env.FB_PAGE_ID}/videos/${id}` };
 }
 
 async function toInstagram(env, urls, caption) {
@@ -269,7 +318,7 @@ async function publish(env, id) {
     if (tgReady(env)) await tgSay(env, `⚠️ <b>${esc(p.title)}</b> não foi postado: o Instagram e o Facebook não estão configurados na nuvem.`).catch(() => {});
     throw new Error("Instagram/Facebook not set up in the cloud");
   }
-  const urls = await imageUrls(env, p);
+  const urls = p.video ? [await videoUrl(env, p)] : await imageUrls(env, p);
   const result = { ...p.result };
   const errors = p.targets.length ? [] : ["no Instagram or Facebook chosen for this post"];
   for (const t of p.targets) {
@@ -277,7 +326,9 @@ async function publish(env, id) {
     if (t === "instagram" && !env.IG_USER_ID) { errors.push("instagram: IG_USER_ID not set in the cloud"); continue; }
     if (t === "facebook" && !env.FB_PAGE_ID) { errors.push("facebook: FB_PAGE_ID not set in the cloud"); continue; }
     try {
-      result[t] = await (t === "instagram" ? toInstagram : toFacebook)(env, urls, p.caption);
+      result[t] = p.video
+        ? await (t === "instagram" ? reelToInstagram : videoToFacebook)(env, urls[0], p.caption)
+        : await (t === "instagram" ? toInstagram : toFacebook)(env, urls, p.caption);
       // saved at once: if the Worker stops before the next target, this one is never posted twice
       await env.DB.prepare("UPDATE posts SET result = ?, updated = ? WHERE id = ?").bind(JSON.stringify(result), now(), id).run();
     }
@@ -318,7 +369,10 @@ async function receive(req, env) {
   const meta = JSON.parse(form.get("meta") || "{}");
   const files = [];
   for (let i = 1; i <= 10; i++) { const f = form.get(`image${i}`); if (f) files.push(f); }
-  if (!files.length) return json({ error: "no images" }, 400);
+  const video = form.get("video");
+  if (!files.length && !video) return json({ error: "no images" }, 400);
+  if (video && files.length) return json({ error: "a video goes alone in its post" }, 400);
+  if (video && video.size > 100 * 1024 * 1024) return json({ error: "video over 100 MB" }, 400);
   if (String(meta.caption || "").length > 2200) return json({ error: "caption over 2200 characters" }, 400);
   let id = String(meta.id || "");
   if (!id && meta.studio_id) {   // Studio never got the answer last time: the same post, not a second one
@@ -338,14 +392,22 @@ async function receive(req, env) {
     if (hold.meta.changes !== 1) return json({ error: "already posted" }, 409);
   }
   for (let i = 0; i < files.length; i++) await env.IMAGES.put(`p/${id}/${i + 1}.jpg`, await files[i].arrayBuffer());
+  let parts = 0, size = 0;
+  if (video) {
+    const all = new Uint8Array(await video.arrayBuffer());
+    size = all.length;
+    for (let k = 0; k * PART < size; k++) { await env.IMAGES.put(`p/${id}/v${k + 1}`, all.subarray(k * PART, (k + 1) * PART)); parts++; }
+  }
+  // approved in Studio: it posts by itself at its time (no second approval on the phone)
+  const status = mode === "auto" && meta.approved === true ? "approved" : "ready";
   if (old) {
-    await env.DB.prepare(`UPDATE posts SET title = ?, caption = ?, when_utc = ?, slides = ?, targets = ?, mode = ?,
-        status = 'ready', reminded = 0, error = '', updated = ? WHERE id = ? AND status = 'ready'`)
-      .bind(String(meta.title || ""), String(meta.caption || ""), w, files.length, targets, mode, now(), id).run();
+    await env.DB.prepare(`UPDATE posts SET title = ?, caption = ?, when_utc = ?, slides = ?, video_parts = ?, video_size = ?, targets = ?, mode = ?,
+        status = ?, reminded = 0, error = '', updated = ? WHERE id = ? AND status = 'ready'`)
+      .bind(String(meta.title || ""), String(meta.caption || ""), w, files.length, parts, size, targets, mode, status, now(), id).run();
   } else {
-    await env.DB.prepare(`INSERT INTO posts (id, studio_id, title, caption, when_utc, status, mode, targets, slides, reminded, result, error, created, updated)
-        VALUES (?, ?, ?, ?, ?, 'ready', ?, ?, ?, 0, '{}', '', ?, ?)`)
-      .bind(id, String(meta.studio_id || ""), String(meta.title || ""), String(meta.caption || ""), w, mode, targets, files.length, now(), now()).run();
+    await env.DB.prepare(`INSERT INTO posts (id, studio_id, title, caption, when_utc, status, mode, targets, slides, video_parts, video_size, reminded, result, error, created, updated)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '{}', '', ?, ?)`)
+      .bind(id, String(meta.studio_id || ""), String(meta.title || ""), String(meta.caption || ""), w, status, mode, targets, files.length, parts, size, now(), now()).run();
   }
   return json(await getPost(env, id));
 }
@@ -399,6 +461,8 @@ export default {
       return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
         "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'" } });
     }
+    const vid = p.match(/^\/m\/([0-9a-f]{32})\/video\.mp4$/);
+    if (vid) return serveVideo(req, env, vid[1]);
     const img = p.match(/^\/m\/([0-9a-f]{32})\/(\d{1,2})\.jpg$/);
     if (img) {
       const o = await env.IMAGES.get(`p/${img[1]}/${img[2]}.jpg`, { type: "stream" });
@@ -415,7 +479,7 @@ export default {
     try {
       if (p === "/api/status") {
         return json({ telegram: tgReady(env), meta: metaReady(env), instagram: !!env.IG_USER_ID, facebook: !!env.FB_PAGE_ID,
-          connector: !!env.MCP_SECRET, time: now(), version: "0.1.0" });
+          connector: !!env.MCP_SECRET, time: now(), version: "0.2.0", video: true });
       }
       if (p === "/api/posts" && req.method === "GET") return json({ posts: await listPosts(env, url.searchParams.has("all")) });
       if (p === "/api/posts" && req.method === "POST") return await receive(req, env);

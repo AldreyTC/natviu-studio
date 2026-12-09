@@ -16,7 +16,7 @@
   .chip.on { color:var(--green); border-color:var(--green); }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin:0 0 14px; }
   .strip { display:flex; gap:6px; overflow-x:auto; margin:-2px -2px 10px; padding:2px; }
-  .strip img { height:150px; border-radius:8px; flex:none; }
+  .strip img, .strip video { height:150px; border-radius:8px; flex:none; }
   .t { font-weight:600; }
   label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
   input, select, textarea { width:100%; background:#0f1511; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px; font:inherit; }
@@ -87,7 +87,7 @@ async function load() {
     const done = ["posted", "posting", "removed"].includes(p.status);
     const links = Object.entries(p.result || {}).map(([k, r]) => r.link ? `<a href="${h(r.link)}" target="_blank" rel="noopener">${h(k)}</a>` : h(k)).join(" · ");
     return `<div class="card" data-id="${p.id}">
-      <div class="strip">${Array.from({ length: p.slides }, (_, i) => `<img src="/m/${p.id}/${i + 1}.jpg" alt="" loading="lazy">`).join("")}</div>
+      <div class="strip">${p.video ? `<video src="/m/${p.id}/video.mp4" controls playsinline preload="metadata"></video>` : Array.from({ length: p.slides }, (_, i) => `<img src="/m/${p.id}/${i + 1}.jpg" alt="" loading="lazy">`).join("")}</div>
       <div class="t">${h(p.title || T("Post", "Post"))}<span class="tag ${p.status === "posted" ? "ok" : p.status === "failed" ? "bad" : "warn"}">${h(STATUS[p.status] || p.status)}</span></div>
       <div class="muted">${h(nice(p.when))} · ${p.mode === "auto" ? T("posta sozinho depois de aprovado", "posts by itself once approved") : T("lembrete no Telegram", "Telegram reminder")}</div>
       ${p.error ? `<div class="bad" style="font-size:14px">${h(p.error)}</div>

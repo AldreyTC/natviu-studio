@@ -1631,6 +1631,35 @@ def posts_create(body: dict = Body(...)):
     return _posts_call(posts.create, need_sheet(), picks)
 
 
+@app.post("/api/posts/files")
+def posts_create_files(body: dict = Body(...)):
+    """{"files": [paths], "caption", "when", "note", "campaign", "status"}: a new post made of ready
+    images (or one video) from the computer, copied into the expedition."""
+    from .. import posts
+    return _posts_call(posts.add_files_post, need_sheet(), body.get("files"), str(body.get("caption") or ""),
+                       str(body.get("when") or ""), str(body.get("note") or ""), str(body.get("campaign") or ""),
+                       str(body.get("status") or "draft"))
+
+
+@app.post("/api/posts/campaigns")
+def posts_campaign_new(body: dict = Body(...)):
+    from .. import posts
+    return _posts_call(posts.create_campaign, need_sheet(), str(body.get("name") or ""))
+
+
+@app.post("/api/posts/campaigns/{cid}")
+def posts_campaign_rename(cid: str, body: dict = Body(...)):
+    from .. import posts
+    return _posts_call(posts.rename_campaign, need_sheet(), cid, str(body.get("name") or ""))
+
+
+@app.post("/api/posts/campaigns/{cid}/approve")
+def posts_campaign_approve(cid: str):
+    """Approves every post of the campaign with a date and nothing to fix."""
+    from .. import posts
+    return _posts_call(posts.approve_campaign, need_sheet(), cid)
+
+
 @app.post("/api/posts/agenda")
 def posts_agenda():
     """Writes the agenda as a calendar file (Posts/agenda.ics) and opens it: the computer's calendar
@@ -1672,6 +1701,21 @@ def posts_slide(pid: str, i: int, w: int = 540):
     im.save(buf, "JPEG", quality=85)
     from fastapi.responses import Response
     return Response(buf.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/posts/{pid}/media/{i}")
+def posts_media(pid: str, i: int):
+    """The video (or ready image) of a slide, as it is, for the screen's own player."""
+    from .. import posts
+    from fastapi.responses import FileResponse
+    sheet = need_sheet()
+    post = _posts_call(posts._find, posts.load(sheet), pid)
+    if not 0 <= i < len(post["slides"]) or posts.kind_of(post["slides"][i]) == "photo":
+        raise HTTPException(404, _("This post no longer exists."))
+    f = posts.media_path(sheet, post["slides"][i])
+    if not f.is_file():
+        raise HTTPException(404, _("{key}: the file is missing.", key=f.name))
+    return FileResponse(f, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/posts/{pid}/save")
@@ -1730,6 +1774,14 @@ def cloud_pull():
     """Brings back from the cloud what was posted or rescheduled on the phone."""
     from .. import cloud
     return _cloud_call(cloud.pull, need_sheet())
+
+
+@app.post("/api/cloud/sync")
+def cloud_sync(body: dict = Body(...)):
+    """{"campaign": id or ""}: approved posts go to the cloud (again, when changed) to post by
+    themselves; posts no longer approved are held there; removed ones are removed there."""
+    from .. import cloud
+    return _cloud_call(cloud.sync, need_sheet(), str(body.get("campaign") or ""))
 
 
 @app.post("/api/posts/{pid}/cloud")

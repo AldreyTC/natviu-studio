@@ -465,6 +465,29 @@ running at the time). So the work is split:
     wrong key and a wrong secret refused, changes brought back to Studio. **Not yet:** a real
     Cloudflare account, a real bot, and a real Instagram/Facebook post.
 
+- **Stage 3 (built, 2026-12-09, versions 0.9.2 and 0.9.3): campaigns.** Asked by the owner to review a
+  ready-made campaign of 39 posts (the Pará expedition) before it goes out: change photos and text,
+  move dates, approve. Available to every user.
+  - A campaign groups posts; the Posts tab filters the agenda by campaign, shows how many are
+    approved, renames it and approves all its dated posts at once ("Approve all"), listing what is
+    left and why.
+  - A post can now be made of ready images (a card designed elsewhere, JPEG, PNG or WebP) or of one
+    video (MP4 or MOV, a Reel), besides the developed photos. They are copied into
+    `_studio/media/`, so the post never depends on the folder they came from. Any image can be
+    changed for a file or for a developed photo; the video plays in the editor.
+  - New status "approved" (needs a date and nothing to fix); each post has a short note for the
+    agenda.
+  - For AI: `make_campaign` ✏️ (a whole campaign from files, captions, dates and notes, optionally
+    approved), `change_post` ✏️ (caption, date, note, status) and `approve_campaign` ✏️.
+  - The cloud (version 0.2.0) takes videos and posts them as Reels on Instagram and as a video on
+    the Page; a video is kept in KV in parts of 20 MB (KV takes 25 MB a value). A post approved in
+    Studio goes to the cloud already approved: no second approval on the phone.
+  - "Send to the cloud (N)" in the Posts tab (and `send_campaign_to_cloud` ✏️ for AI) brings the
+    cloud in line with a campaign: approved posts go, changed ones go again (Studio keeps a hash of
+    what it sent), posts no longer approved are held there and removed ones are removed there.
+  - Upgrading a cloud made before 0.2.0: the two `ALTER TABLE` lines at the end of
+    `cloud/schema.sql`, then `wrangler deploy`.
+
 **Done when (stage 1):** a birder makes a carousel with texts, gets the images in Instagram's size
 and the caption, and posts it by hand without fixing anything. **(stage 2):** the owner installs the
 cloud with an AI assistant's help, gets a Telegram reminder at the right time, and one approved

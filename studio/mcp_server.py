@@ -599,8 +599,9 @@ async def make_book(per_page: int = 2, size: str = "a4", order: str = "day", cov
 
 def _post_brief(p: dict) -> dict:
     return dict(id=p["id"], when=p.get("when") or None, status=p["status"], format=p["format"],
-                photos=[f"{s['day']}/{s['key']}" for s in p["slides"]], caption=p.get("caption", ""),
-                saved_folder=p.get("saved") or None, problems=p.get("problems", []))
+                campaign=p.get("campaign") or None, note=p.get("note") or None,
+                photos=[f"{s['day']}/{s['key']}" if s.get("key") else (s.get("video") or s.get("file")) for s in p["slides"]],
+                caption=p.get("caption", ""), saved_folder=p.get("saved") or None, problems=p.get("problems", []))
 
 
 @mcp.tool(annotations=LOOK)
@@ -610,7 +611,7 @@ async def list_posts(expedition: str | None = None) -> dict:
     posts the saved images, by hand or with a scheduler."""
     await use(expedition)
     v = await api("GET", "/api/posts")
-    return dict(posts=[_post_brief(p) for p in v["posts"]],
+    return dict(posts=[_post_brief(p) for p in v["posts"]], campaigns=v.get("campaigns", []),
                 photos_available=[dict(photo=f"{p['day']}/{p['key']}", name=p["name"], time=p["time"], place=p["place"])
                                   for p in v["photos"] if p["ok"]],
                 left_out=[dict(photo=f"{p['day']}/{p['key']}", why=p["why"]) for p in v["photos"] if not p["ok"]],
@@ -722,6 +723,114 @@ async def send_post_to_cloud(post_id: str, mode: str = "remind", plan_code: str 
     return dict(done=True, cloud=r.get("cloud"),
                 next="Approve it on the phone page of the cloud so it posts by itself." if mode == "auto" else
                      "The cloud reminds the user on Telegram at the time.")
+
+
+@mcp.tool(annotations=WRITE)
+async def make_campaign(name: str, posts: list[dict], approve: bool = False, plan_code: str | None = None,
+                        expedition: str | None = None) -> dict:
+    """Two calls: the plan first, then the change after the user's OK. Changes files: makes a
+    campaign (a group of posts the user reviews together in the Posts tab, with an agenda) and its
+    posts, from ready images or videos on the computer. posts: [{"files": ["/abs/path.jpg", ...] (up
+    to 10 images for a carousel, or one .mp4/.mov video), "caption": "...", "when": "2026-12-10T18:30"
+    (computer's time, or with a zone such as Z), "note": "short label shown in the agenda"}], in order.
+    The files are copied into the expedition. approve: true marks each dated post as approved (it may
+    go out at its time); leave it false to let the user approve them in the Posts tab."""
+    st = await use(expedition)
+    if not str(name or "").strip():
+        raise StudioError("Give the campaign a name.")
+    if not isinstance(posts, list) or not posts:
+        raise StudioError("posts is a list of {files, caption, when, note}.")
+    for k, p in enumerate(posts, 1):
+        files = p.get("files") if isinstance(p, dict) else None
+        if not isinstance(files, list) or not files:
+            raise StudioError(f"Post {k}: files is a list of paths on this computer.")
+        for f in files:
+            if not os.path.isfile(os.path.expanduser(str(f))):
+                raise StudioError(f"Post {k}: {f} was not found.")
+    shown = dict(expedition=st["current"], campaign=name, posts=len(posts), approve=approve,
+                 first=[dict(when=p.get("when") or "no date", note=p.get("note") or "", files=len(p["files"]))
+                        for p in posts[:5]],
+                 last_date=max((str(p.get("when") or "") for p in posts), default="") or "no date")
+    ask = plan_or_go("make_campaign", {"name": name, "posts": posts, "approve": approve}, shown, plan_code)
+    if ask:
+        return ask
+    c = await api("POST", "/api/posts/campaigns", {"name": name})
+    made, failed = [], []
+    for k, p in enumerate(posts, 1):
+        try:
+            r = await api("POST", "/api/posts/files", {"files": p["files"], "caption": p.get("caption") or "",
+                                                         "when": p.get("when") or "", "note": p.get("note") or "",
+                                                         "campaign": c["id"], "status": "ready"})
+            made.append(r["id"])
+        except StudioError as e:
+            failed.append(dict(post=k, note=p.get("note") or "", error=str(e)))
+    out = dict(done=True, campaign=c, posts_made=len(made), failed=failed)
+    if approve:
+        out["approval"] = await api("POST", f"/api/posts/campaigns/{c['id']}/approve", {})
+    out["next"] = "The user reviews the campaign in the Posts tab: preview, change photos, text, date and time, approve."
+    return out
+
+
+@mcp.tool(annotations=WRITE)
+async def change_post(post_id: str, caption: str | None = None, when: str | None = None, note: str | None = None,
+                      status: str | None = None, plan_code: str | None = None, expedition: str | None = None) -> dict:
+    """Two calls: the plan first, then the change after the user's OK. Changes files: one post's
+    caption, date and time ("2026-12-10T18:30", "" for no date), agenda note, or status ("draft",
+    "ready", "approved": may go out at its time; approving needs a date and nothing to fix)."""
+    st = await use(expedition)
+    v = await api("GET", "/api/posts")
+    post = next((p for p in v["posts"] if p["id"] == post_id), None)
+    if not post:
+        raise StudioError("No post with this id (see list_posts).")
+    change = {k: x for k, x in (("caption", caption), ("when", when), ("note", note), ("status", status)) if x is not None}
+    if not change:
+        raise StudioError("Nothing to change.")
+    shown = dict(expedition=st["current"], post=post_id, note=post.get("note") or "",
+                 before={k: post.get(k) for k in change}, after=change)
+    ask = plan_or_go("change_post", {"post_id": post_id, **change}, shown, plan_code)
+    if ask:
+        return ask
+    return dict(done=True, post=_post_brief(await api("POST", f"/api/posts/{post_id}", change)))
+
+
+@mcp.tool(annotations=WRITE)
+async def approve_campaign(campaign_id: str, plan_code: str | None = None, expedition: str | None = None) -> dict:
+    """Two calls: the plan first, then the change after the user's OK. Changes files: approves every
+    post of a campaign that has a date and nothing to fix (they may go out at their time) and lists
+    the ones left out, with the reason."""
+    st = await use(expedition)
+    v = await api("GET", "/api/posts")
+    c = next((x for x in v.get("campaigns", []) if x["id"] == campaign_id), None)
+    if not c:
+        raise StudioError("No campaign with this id (see list_posts).")
+    todo = [p for p in v["posts"] if p.get("campaign") == campaign_id and p["status"] not in ("approved", "posted")]
+    shown = dict(expedition=st["current"], campaign=c["name"], to_approve=len(todo))
+    ask = plan_or_go("approve_campaign", {"campaign_id": campaign_id}, shown, plan_code)
+    if ask:
+        return ask
+    return dict(done=True, **await api("POST", f"/api/posts/campaigns/{campaign_id}/approve", {}))
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
+async def send_campaign_to_cloud(campaign_id: str = "", plan_code: str | None = None, expedition: str | None = None) -> dict:
+    """Two calls: the plan first, then the change after the user's OK. Brings the user's own cloud in
+    line with Studio for one campaign ("" for every post): approved posts go to the cloud and post
+    by themselves on Instagram and Facebook at their time (changed ones go again); posts no longer
+    approved are held there; removed ones are removed there. Videos go as Reels."""
+    st = await use(expedition)
+    c = await api("GET", "/api/cloud")
+    if not c.get("connected"):
+        raise StudioError("Studio is not connected to a cloud. The user connects it in the Posts tab (Cloud).")
+    v = await api("GET", "/api/posts")
+    mine = [p for p in v["posts"] if not campaign_id or p.get("campaign") == campaign_id]
+    todo = [p for p in mine if p.get("cloud_stale")]
+    shown = dict(expedition=st["current"], cloud=c.get("url"), instagram_facebook_ready=bool(c.get("meta")),
+                 campaign=next((x["name"] for x in v.get("campaigns", []) if x["id"] == campaign_id), "all posts"),
+                 to_send_or_hold=[dict(when=p.get("when"), note=p.get("note") or "", status=p["status"]) for p in todo])
+    ask = plan_or_go("send_campaign_to_cloud", {"campaign_id": campaign_id}, shown, plan_code)
+    if ask:
+        return ask
+    return dict(done=True, **await api("POST", "/api/cloud/sync", {"campaign": campaign_id}))
 
 
 def main(port: int | None = None) -> int:
