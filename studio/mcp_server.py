@@ -215,7 +215,7 @@ def started(job: dict, what: str) -> dict:
 
 # ---------- read-only tools ----------
 
-@mcp.tool(annotations=READ)
+@mcp.tool(title="List expeditions", annotations=READ)
 async def list_expeditions() -> dict:
     """The expeditions Studio knows, which one is open, and the open one's days and places."""
     st = await api("GET", "/api/state")
@@ -229,7 +229,7 @@ async def list_expeditions() -> dict:
     return out
 
 
-@mcp.tool(annotations=LOOK)
+@mcp.tool(title="Day summary", annotations=LOOK)
 async def day_summary(day: str, expedition: str | None = None) -> dict:
     """One day in numbers: photos, stars, species (confirmed or suggested), scenes still to check."""
     await use(expedition)
@@ -250,7 +250,7 @@ async def day_summary(day: str, expedition: str | None = None) -> dict:
     return out
 
 
-@mcp.tool(annotations=LOOK)
+@mcp.tool(title="List a day's photos", annotations=LOOK)
 async def list_photos(day: str, min_stars: int | None = None, species: str | None = None,
                       include_discarded: bool = True, expedition: str | None = None, limit: int = 300) -> dict:
     """A day's photos: key, time, place, stars (and who gave them), species confirmed or suggested.
@@ -270,7 +270,7 @@ async def list_photos(day: str, min_stars: int | None = None, species: str | Non
     return {"day": day, "count": len(rows), "photos": rows[:limit], "truncated": len(rows) > limit}
 
 
-@mcp.tool(annotations=LOOK)
+@mcp.tool(title="List a day's scenes", annotations=LOOK)
 async def day_scenes(day: str, status: str | None = None, expedition: str | None = None) -> dict:
     """A day's scenes (bursts of the same bird) with the model's top suggestions.
     status filter: pending, suggested, confirmed, no_bird, discarded."""
@@ -291,7 +291,7 @@ async def day_scenes(day: str, status: str | None = None, expedition: str | None
     return {"day": day, "counts": v["counts"], "scenes": scenes}
 
 
-@mcp.tool(annotations=LOOK)
+@mcp.tool(title="Photo preview", annotations=LOOK)
 async def photo_preview(day: str, key: str, size: str = "small", expedition: str | None = None) -> Image:
     """A small JPEG of one photo (from the preview inside the RAW), to look at it.
     size: small (400 px) or large (1024 px). No metadata is sent."""
@@ -306,7 +306,7 @@ async def photo_preview(day: str, key: str, size: str = "small", expedition: str
     return Image(data=buf.getvalue(), format="jpeg")
 
 
-@mcp.tool(annotations=LOOK)
+@mcp.tool(title="eBird checklists vs photos", annotations=LOOK)
 async def checklists_view(day: str, expedition: str | None = None) -> dict:
     """The day's eBird checklists compared with the photos: species photographed but missing from a
     checklist, and outings with photos but no checklist (for build_checklist_file)."""
@@ -323,7 +323,7 @@ async def checklists_view(day: str, expedition: str | None = None) -> dict:
                                                 file_made=o["built"] or None) for o in v["outings"]])
 
 
-@mcp.tool(annotations=READ)
+@mcp.tool(title="Long task progress", annotations=READ)
 async def job_status() -> dict:
     """Progress of the long task running in Studio (reading the card, moving, identify, export, book)."""
     j = await api("GET", "/api/job")
@@ -333,7 +333,7 @@ async def job_status() -> dict:
 
 # ---------- tools that change files (plan first, then the user's OK) ----------
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Organise the card into folders", annotations=WRITE)
 async def organise_card(plan_code: str | None = None, refresh: bool = False, expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes files: moves the card's photos into the expedition's day and place folders.
     First call: reads the card and makes the folder plan (moves nothing). Then show the plan and ask;
@@ -357,7 +357,7 @@ async def organise_card(plan_code: str | None = None, refresh: bool = False, exp
     return started(await api("POST", "/api/run"), f"Moving {plan['waiting']} files; the undo log is written as it goes.")
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Undo an organise", annotations=WRITE)
 async def undo_organise(log: str | None = None, plan_code: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes files: puts back the files one organise moved (default: the latest one that still has
     files moved). Plan first, then the user's OK."""
@@ -373,7 +373,7 @@ async def undo_organise(log: str | None = None, plan_code: str | None = None) ->
     return started(await api("POST", "/api/undo", {"log": pick["name"]}), f"Putting back {pick['still_moved']} files.")
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Identify a day's birds", annotations=WRITE)
 async def identify_day(day: str, plan_code: str | None = None, expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes Studio's work files only (_studio/<day>/): finds the birds, groups scenes, suggests the
     species and gives the automatic stars. The photos and .xmp files are not touched; the species and
@@ -398,7 +398,7 @@ async def _photos(day: str, keys: list[str]) -> dict:
     return by
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Set stars", annotations=WRITE)
 async def set_rating(day: str, keys: list[str], stars: int | None, plan_code: str | None = None,
                      expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes Studio's work files only (_studio/<day>/review.json): gives 0 to 5 stars to some photos
@@ -417,7 +417,7 @@ async def set_rating(day: str, keys: list[str], stars: int | None, plan_code: st
     return {"done": True, "stars": stars, "photos": keys}
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Discard or bring back photos", annotations=WRITE)
 async def discard_photos(day: str, keys: list[str], discard: bool = True, plan_code: str | None = None,
                          expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes Studio's work files only: marks photos as discarded (discard=false brings them back).
@@ -450,7 +450,7 @@ async def _known_name(name: str) -> tuple[str, list[str]]:
     return "", difflib.get_close_matches(name, [n["name"] for n in names], n=5, cutoff=0.6)
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Set species", annotations=WRITE)
 async def set_species(day: str, scene: str | None = None, species: str | None = None, keys: list[str] | None = None,
                       group: str | None = None, accept_suggestions: bool = False, plan_code: str | None = None,
                       expedition: str | None = None) -> dict:
@@ -495,7 +495,7 @@ async def set_species(day: str, scene: str | None = None, species: str | None = 
     return {"done": True, "scenes_changed": r.get("changed"), "language": st.get("language")}
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Write stars and species to .xmp", annotations=WRITE)
 async def write_xmp(day: str, plan_code: str | None = None, expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes files: writes stars and species of the day's RAW photos into their .xmp files, for
     Lightroom and other programs. A .xmp the user made is never changed."""
@@ -511,7 +511,7 @@ async def write_xmp(day: str, plan_code: str | None = None, expedition: str | No
     return started(await api("POST", f"/api/identify/{day}/xmp"), f"Writing the .xmp of {day}.")
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Develop and export JPEGs", annotations=WRITE)
 async def develop_and_export(day: str, keys: list[str] | None = None, wikiaves: bool = True, ebird: bool = False,
                              custom: bool = False, min_stars: int = 5, plan_code: str | None = None,
                              expedition: str | None = None) -> dict:
@@ -540,7 +540,7 @@ async def develop_and_export(day: str, keys: list[str] | None = None, wikiaves: 
                    f"Exporting {len(chosen)} photos of {day}.")
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Build eBird import file", annotations=WRITE)
 async def build_checklist_file(day: str, outings: list[str] | None = None, plan_code: str | None = None,
                                expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes files: writes the eBird import file (CSV) for outings with photos but no checklist
@@ -566,7 +566,7 @@ async def build_checklist_file(day: str, outings: list[str] | None = None, plan_
             "next": "The user imports this file at eBird (Submit > Import data)."}
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Make the expedition book", annotations=WRITE)
 async def make_book(per_page: int = 2, size: str = "a4", order: str = "day", cover: str | None = None,
                     cover_text: str = "", plan_code: str | None = None, expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes files: draws the
@@ -604,7 +604,7 @@ def _post_brief(p: dict) -> dict:
                 caption=p.get("caption", ""), saved_folder=p.get("saved") or None, problems=p.get("problems", []))
 
 
-@mcp.tool(annotations=LOOK)
+@mcp.tool(title="List social posts", annotations=LOOK)
 async def list_posts(expedition: str | None = None) -> dict:
     """The expedition's posts for Instagram and Facebook (the agenda: dated first, by date) and the
     developed photos that can go in a new post (photos are "day/key"). Studio never posts: the user
@@ -618,7 +618,7 @@ async def list_posts(expedition: str | None = None) -> dict:
                 max_photos=v["max_slides"], caption_max=v["caption_max"], folder=v["folder"])
 
 
-@mcp.tool(annotations=LOOK)
+@mcp.tool(title="Post preview", annotations=LOOK)
 async def post_preview(post_id: str, photo: int = 1, expedition: str | None = None) -> Image:
     """One image of a post as it will be saved (photo: 1 for the first), small, to look at it."""
     await use(expedition)
@@ -636,7 +636,7 @@ def _photo_pairs(photos: list) -> list:
     return out
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Make a social post", annotations=WRITE)
 async def make_post(photos: list[str], caption: str | None = None, when: str | None = None,
                     plan_code: str | None = None, expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes files: adds a post
@@ -670,7 +670,7 @@ async def make_post(photos: list[str], caption: str | None = None, when: str | N
                 next="The user can add texts and icons in the Posts tab; save_post_images writes the images.")
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Save a post's images", annotations=WRITE)
 async def save_post_images(post_id: str, plan_code: str | None = None, expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes files: writes the
     post's images (JPEG, Instagram size) and its caption to a folder of its own in the expedition's
@@ -692,7 +692,7 @@ async def save_post_images(post_id: str, plan_code: str | None = None, expeditio
     return dict(done=True, folder=r["folder"], files=r["files"], caption=r["post"].get("caption", ""))
 
 
-@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
+@mcp.tool(title="Send a post to your cloud", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
 async def send_post_to_cloud(post_id: str, mode: str = "remind", plan_code: str | None = None,
                              expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Sends one post (its images and
@@ -725,7 +725,7 @@ async def send_post_to_cloud(post_id: str, mode: str = "remind", plan_code: str 
                      "The cloud reminds the user on Telegram at the time.")
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Make a post campaign", annotations=WRITE)
 async def make_campaign(name: str, posts: list[dict], approve: bool = False, plan_code: str | None = None,
                         expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes files: makes a
@@ -771,7 +771,7 @@ async def make_campaign(name: str, posts: list[dict], approve: bool = False, pla
     return out
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Change a post", annotations=WRITE)
 async def change_post(post_id: str, caption: str | None = None, when: str | None = None, note: str | None = None,
                       status: str | None = None, plan_code: str | None = None, expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes files: one post's
@@ -793,7 +793,7 @@ async def change_post(post_id: str, caption: str | None = None, when: str | None
     return dict(done=True, post=_post_brief(await api("POST", f"/api/posts/{post_id}", change)))
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(title="Approve a campaign", annotations=WRITE)
 async def approve_campaign(campaign_id: str, plan_code: str | None = None, expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Changes files: approves every
     post of a campaign that has a date and nothing to fix (they may go out at their time) and lists
@@ -811,7 +811,7 @@ async def approve_campaign(campaign_id: str, plan_code: str | None = None, exped
     return dict(done=True, **await api("POST", f"/api/posts/campaigns/{campaign_id}/approve", {}))
 
 
-@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
+@mcp.tool(title="Send a campaign to your cloud", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
 async def send_campaign_to_cloud(campaign_id: str = "", plan_code: str | None = None, expedition: str | None = None) -> dict:
     """Two calls: the plan first, then the change after the user's OK. Brings the user's own cloud in
     line with Studio for one campaign ("" for every post): approved posts go to the cloud and post
