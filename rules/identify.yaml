@@ -43,3 +43,30 @@ name_min_confidence: 0.5
 #  mostly makes that explicit; it adds the few listed candidates that stayed under name_min_confidence.
 list_candidate_min: 0.30
 promote_listed_candidate: true
+
+# Rule of 2026-12-10 (photographer's decision): the checklist that covers the time of the photo is the
+# reference when the model confuses look-alikes, even if it gives the right bird almost no chance
+# (real case: the model said one woodcreeper at 93%; the checklist of that hour had two others, and
+# one of them was the bird).
+#  1. Take the checklists whose time covers the photo (start to start + duration, with this margin).
+#     None: take every checklist of the day (people often create it later).
+#  2. If the model's first choice is on them, it stays.
+#  3. Else look there for the same genus, then the same popular name. The species found is the one
+#     suggested; with more than one, the most likely for the model.
+#  4. More than one: marked as a doubt. The same family alone is not enough (removed on 2026-12-10,
+#     photographer's decision, after the measurement below).
+#  5. A species taken from the list in place of the model's is never written in a file name until the
+#     user confirms it.
+# The review screen always shows both: what the model said and what is on the checklist.
+# Measured on 2026-12-10 on the real 21-day trip (1047 photos with the photographer's species):
+#   - the first suggestion right: 632 (before this rule: 618; with a family step too: 608)
+#   - the right species among the names on screen: 686 (before: the suggestion or runner-up, 625)
+#   - names written without confirmation: 370 of 400 right, 92% (before: 463 of 510, 91%). If the
+#     species from the list were written too: 501 of 627, 80%. Hence step 5.
+suggest_similar_on_list: true
+list_margin_minutes: 20
+
+# Popular name = first word of the Portuguese name (or last word of the English one). These first
+# words only mean something with the second one ("pica-pau", "beija-flor")…
+compound_group_names: [pica, beija, bem, papa, limpa, bico, olho, rabo, maria, joão, tem, quero, bate,
+                       vira, fura, mãe, pé, cabeça, peito, asa, cauda, barba, balança, tira]

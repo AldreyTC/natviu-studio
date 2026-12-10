@@ -1047,6 +1047,13 @@ def identify_view(day: str):
             names = set()
         top = [dict(name=translate(t["sci"], cc, lang), sci=t["sci"], p=t["p"], on_list=t["on_list"]) for t in (info or {}).get("top", [])]
         current = mine or (top[0]["name"] if info and info["namable"] else "")
+        sides = None                               # what the model said and what is on the checklist
+        if info and "model" in info:
+            on = info["list"]
+            sides = dict(model=translate(info["model"]["sci"], cc, lang), model_p=info["model"]["p"],
+                         list=translate(on["sci"], cc, lang) if on["sci"] else "",
+                         also=[translate(s, cc, lang) for s in on.get("also", [])],
+                         doubt=on["doubt"], at_time=on["at_time"], replaced=on["how"] not in ("", "same"))
         status = "confirmed" if mine else ("suggested" if current else ("no_bird" if not sc["birds"] else "pending"))
         if all(review.get(k, {}).get("rejected") for k in sc["keys"]):
             status = "discarded"                   # every photo of the scene discarded: nothing to check
@@ -1057,7 +1064,7 @@ def identify_view(day: str):
             group = gs.pop() if len(gs) == 1 else ""
         else:
             group = ai_group
-        out.append(dict(sc, best=best, top=top, confidence=(info or {}).get("confidence", ""),
+        out.append(dict(sc, best=best, top=top, sides=sides, confidence=(info or {}).get("confidence", ""),
                         group=group, group_label=G.label(group, lang) if group else "", group_suggested=bool(group and not mine),
                         ai_group=ai_group, ai_group_label=G.label(ai_group, lang) if ai_group else "",
                         group_p=(info or {}).get("group_p"), group_top=(info or {}).get("group_top", []),

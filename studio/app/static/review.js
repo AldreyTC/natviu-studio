@@ -147,7 +147,7 @@ const hintOf = (sc) => (sc.group_suggested || (sc.status === "confirmed" && sc.g
 
 function sceneCard(sc) {
   const top = sc.top[0];
-  const others = sc.top.slice(sc.status === "confirmed" ? 0 : 1, 5).filter((o) => o.name !== sc.current && o.p >= 0.01)
+  const others = sc.top.slice(sc.status === "confirmed" ? 0 : 1, 5).filter((o) => o.name !== sc.current && (o.p >= 0.01 || o.on_list || (sc.sides && o.name === sc.sides.model)))
     .slice(0, 3).map((o) => `<button class="b small" type="button" data-pick="${h(o.name)}" data-scene="${h(sc.scene)}">${h(o.name)} · ${pct(o.p)}</button>`).join("");
   const name = sc.current || (top ? top.name : "");
   return `<div class="card scene st-${sc.status}">
@@ -164,7 +164,8 @@ function sceneCard(sc) {
       <div class="muted small">${h(t("Not a bird: it stays out of eBird. Choose the name or type it."))}</div>`
     : sc.birds.length ? `
       <div class="sugg"><span class="spname">${h(name || t("Species pending"))}</span>
-        ${top && sc.status !== "confirmed" ? `<span class="muted small">${pct(top.p)}${top.on_list ? " · " + h(t("on your checklist")) : ""}</span>` : ""}</div>
+        ${top && sc.status !== "confirmed" && !sc.sides ? `<span class="muted small">${pct(top.p)}${top.on_list ? " · " + h(t("on your checklist")) : ""}</span>` : ""}</div>
+      ${bothSides(sc)}
       ${others ? `<div class="btns">${others}</div>` : ""}
       <div class="seg">
         <input class="i" data-type="${h(sc.scene)}" placeholder="${h(t("Type another species"))}" aria-label="${h(t("Species"))}">
@@ -355,6 +356,7 @@ function speciesBlock(p) {
   return `<div class="vsp">
       <div><span class="sp${sc.status === "confirmed" ? "" : " pend"}">${h(shown)}</span>
         <span class="tag st">${h(STATUS()[sc.status])}</span>${groupTag(sc)}</div>
+      ${sc.group ? "" : bothSides(sc)}
       ${split ? `<div class="small">${h(t("This photo: {name}", { name: own || t("Species pending") }))}</div>` : ""}
       ${gopts ? `<div class="btns">${gopts}</div>` : ""}
       ${opts && !sc.group ? `<div class="btns">${opts}</div>` : ""}

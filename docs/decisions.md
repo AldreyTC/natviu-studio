@@ -54,3 +54,17 @@ older one.
 | D17 | Itinerary | Two ways, side by side: choose the eBird spreadsheet (imported at once, with help on how to download it) or type it. The fields open on the right side of Organise. Overrides the 2026-12-04 wording |
 | D18 | Other photographers | A work says what its photos are of: birds and nature (default), travel, event or wedding. Steps that only make sense for nature are hidden in the others. Automatic stars for the others: D19 |
 | D19 | Stars for people and travel | Travel and event works get automatic stars from their own measure and rules (`rules/stars_people.yaml`): sharpness of the main faces and of the eyes (else of the person, else of the sharpest part of the frame), lost light, a face cut by the edge, and the best of each burst. They go from 1 to 4: the 5 stars stay with the photographer, because the moment and the expression are not measured. Each camera is compared with its own best of the day. Faces are found by YuNet (OpenCV Zoo, MIT), run by OpenCV on the computer; no face is recognised or stored. Closed eyes (open-closed-eye-0001, Intel Open Model Zoo, Apache-2.0, also run by OpenCV) hold a photo at 3 stars and put it after the open-eyed frames of its burst; it is a hint, since a laugh or a kiss close the eyes on purpose. The Library says why each photo got its automatic stars. With no automatic 5 stars, the RAW photos with 4 stars are the ones marked for Develop in these works; a photo that is only a JPEG gets stars but is not developed. Bird works rate exactly as before |
+
+## 2026-12-10
+
+| # | Topic | Decision |
+|---|---|---|
+| D20 | The checklist of the photo's time is the reference | Overrides D7's "at any time of the day" and extends D13. The model identifies first. Studio takes the eBird checklists covering the time of the photo (20-minute margin; none: all the day's lists). If the model's first choice is not on them, it looks there for the same genus, then the same popular name (the same family alone is not enough), and suggests the one found, however low its probability; with more than one, the most likely for the model, marked as a doubt. The review screen shows both: "Model: X 90% · On your checklist: Y (or Z)". A species taken from the list is never written in a file name before the user confirms it. The decision is always the user's |
+
+### Notes
+
+- **Measured on a real 21-day trip** (1047 photos with the photographer's species). The first
+  suggestion is right in 632 photos (618 before D20), and the right species is among the names on
+  screen in 686 (625 before). A third step, the same family, was tried and removed: it brought more
+  wrong look-alikes than right ones (608 and 696). Names written without confirmation are 92% right
+  (91% before), but there are fewer of them (400 against 510), so more photos wait for a tap.

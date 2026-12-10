@@ -3,8 +3,13 @@
 The model first looks at every species of the country (local copy, species.py). Then the species on
 the user's eBird checklists of that day weigh more (rules/identify.yaml): the checklists are a
 reference, not a filter. A candidate of the model that is on the checklists, with at least
-list_candidate_min on the model alone (30%), is chosen and named: the checklist confirms it. Per scene: average of its crops. The species is SUGGESTED; the user
-confirms it. Without a checklist for the day, the file name says "species pending".
+list_candidate_min on the model alone (30%), is chosen and named: the checklist confirms it.
+The checklist that covers the time of the photos goes further: when the model's first choice is not
+on it but a similar species is (same genus or same popular name), the one on the list is
+suggested, however unlikely the model finds it. What the model said is kept and shown beside it, and
+the species taken from the list waits for the user: it is not written in any file name by itself.
+Per scene: average of its crops. The species is SUGGESTED; the user confirms it. Without a checklist
+for the day, the file name says "species pending".
 The same crops are also compared with reptiles, butterflies, mammals and amphibians (groups.py): a
 scene that looks like another group gets that group and its species as suggestions, never a bird name.
 Writes <destination>/_studio/<day>/ids.json.
@@ -42,6 +47,55 @@ def day_checklists(day: str) -> list:
 
 def confidence(p: float, rules: dict) -> str:
     return "likely" if p >= rules["likely"] else "possible" if p >= rules["possible"] else "no_id"
+
+
+def covering(lists: list, times: list, margin: int) -> list:
+    """The checklists whose time (start to start + duration, with the margin) holds one of the times
+    (minutes since midnight)."""
+    out = []
+    for c in lists:
+        try:
+            h, m = str(c["time"])[:5].split(":")
+            start = int(h) * 60 + int(m)
+            end = start + int(float(c.get("duration_min") or 0))
+        except (KeyError, ValueError):
+            continue                            # a checklist with no time covers nothing
+        if any(start - margin <= t <= end + margin for t in times):
+            out.append(c)
+    return out
+
+
+def popular_group(e: dict, lang: str, rules: dict) -> set:
+    """The popular names a species shares with its look-alikes: the last word in English ("Elegant
+    Woodcreeper" → woodcreeper), the first in Portuguese ("arapaçu-elegante" → arapaçu)."""
+    out = set()
+    en = str(e.get("en") or "").lower().split()
+    if len(en) > 1:
+        out.add("en:" + en[-1])
+    if lang == "pt":
+        parts = str(e.get("name") or "").lower().split("/")[0].replace(" ", "-").split("-")
+        n = 1
+        if parts[0] in rules.get("compound_group_names", []):
+            n = 3 if parts[1:2] == ["de"] else 2          # "bico-de-lacre", not every "bico-de-…"
+        if parts[0]:
+            out.add("pt:" + "-".join(parts[:n]))
+    return out
+
+
+def similar_on_list(first: int, p0, species: list, listed: list, lang: str, rules: dict) -> tuple:
+    """(how, [species]) on the checklist that look like the model's first choice, the most likely for
+    the model first. how: same (the choice itself is there), genus, name; ("", []) if none."""
+    if first in listed:
+        return "same", [first]
+    a = species[first]
+    genus, group = a["sci"].split(" ")[0], popular_group(a, lang, rules)
+    tests = (("genus", lambda b: b["sci"].split(" ")[0] == genus),
+             ("name", lambda b: bool(group & popular_group(b, lang, rules))))
+    for how, alike in tests:                    # the closest kind of likeness wins
+        found = [j for j in listed if alike(species[j])]
+        if found:
+            return how, sorted(found, key=lambda j: -float(p0[j]))
+    return "", []
 
 
 _MODEL = None
@@ -141,6 +195,13 @@ def make(sheet: dict, day: str, progress=None) -> dict:
         logits = logits + np.log(float(rules["checklist_weight"])) * on_list[None, :]
     prob = softmax(logits)
     cand_min = float(rules.get("list_candidate_min", 1.1))
+    use_similar = rules.get("suggest_similar_on_list", False)
+    margin = int(rules.get("list_margin_minutes", 20))
+    by_sci = {e["sci"]: j for j, e in enumerate(species)}
+
+    def minute(r):
+        t = r.get("datetime", "")[11:16]
+        return int(t[:2]) * 60 + int(t[3:]) if len(t) == 5 else None
 
     by_scene = defaultdict(list)
     for i, r in enumerate(lines):
@@ -169,10 +230,29 @@ def make(sheet: dict, day: str, progress=None) -> dict:
         confirmed_by_list = bool(listed) and rules.get("promote_listed_candidate", False)
         if confirmed_by_list:
             best = listed[0]
-            top = [best] + [j for j in top if j != best][:4]
+        # The checklist of the time of the photos (else every checklist of the day) against the model's
+        # first choice: a similar species on it is suggested instead.
+        first = int(np.argmax(p0))
+        how, alike, at_time = "", [], []
+        if lists and use_similar:
+            at_time = covering(lists, [t for t in (minute(lines[i]) for i in idx) if t is not None], margin)
+            there = sorted({by_sci[e["sci"]] for c in (at_time or lists) for e in c.get("species", [])
+                            if e["sci"] in by_sci})
+            how, alike = similar_on_list(first, p0, species, there, lang, rules)
+        if alike:
+            best = alike[0]
+            confirmed_by_list = confirmed_by_list and best in listed
+        doubt = how not in ("", "same") and len(alike) > 1       # more than one look-alike
+        replaced = how not in ("", "same")
+        first_ones = [best] + ([first] if first != best else []) + alike[1:3]
+        top = (first_ones + [j for j in top if j not in first_ones])[:5]
         conf = confidence(max(float(p[best]), float(p0[best])), rules)
         namable = confirmed_by_list or (float(p[best]) >= float(rules.get("name_min_confidence", rules["possible"]))
                                         and (not need_list or (bool(lists) and bool(on_list[best]))))
+        if replaced:
+            namable = False                     # suggested on screen; in a file name only after the user confirms
+            if conf == "no_id":
+                conf = "possible"               # the checklist is the evidence, not the model
         shares = {g: float(np.mean([other[i]["shares"].get(g, 0) for i in idx])) for g in other[idx[0]]["shares"]}
         group = max((g for g in shares if g != "bird"), key=shares.get, default="")
         extra = {}
@@ -180,6 +260,11 @@ def make(sheet: dict, day: str, progress=None) -> dict:
             namable = False
             extra = dict(group=group, group_p=round(shares[group], 3),
                          group_top=G.suggest(cc, group, np.mean([other[i]["logits"][group] for i in idx], 0), lang))
+        if lists:                               # both sides, for the review screen
+            extra.setdefault("model", dict(sci=species[first]["sci"], p=round(float(p0[first]), 3)))
+            extra.setdefault("list", dict(sci=species[best]["sci"] if alike or on_list[best] else "",
+                                          how=how, doubt=doubt, at_time=bool(at_time),
+                                          also=[species[j]["sci"] for j in alike[1:3]]))
         result["scenes"][sc] = dict(
             photos=[Path(lines[i]["file"]).stem for i in idx], confidence=conf, namable=namable,
             model_p=round(float(p0[best]), 3), confirmed_by_list=confirmed_by_list,

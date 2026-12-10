@@ -94,3 +94,16 @@ function spAttach(input, getList, onPick, labelOf) {
 function spSearchList(names, groups) {
   return spPrepare([...(groups || []).map((g) => ({ name: g.label, sci: "", en: g.id, group: g.id, isGroup: true })), ...(names || [])]);
 }
+
+/** "Model: X 90% · On your checklist: Y", with the doubt when there is one. h() and t() are the page's. */
+function bothSides(sc) {
+  const s = sc.sides;
+  if (!s) return "";
+  const on = !s.list ? t("On your checklist: nothing similar")
+    : s.also.length ? t("On your checklist: {name} (or {others})", { name: s.list, others: s.also.join(", ") })
+      : t("On your checklist: {name}", { name: s.list });
+  const why = s.doubt ? t("In doubt: more than one similar bird on your checklist.") : "";
+  const day = s.list && !s.at_time ? t("No checklist at the time of the photo: the day's checklists were used.") : "";
+  return `<div class="small sides">${h(t("Model: {name} {p}", { name: s.model, p: `${Math.round(s.model_p * 100)}%` }))} · <b>${h(on)}</b></div>`
+    + (why || day ? `<div class="muted small">${h([why, day].filter(Boolean).join(" "))}</div>` : "");
+}

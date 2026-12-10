@@ -1098,8 +1098,9 @@ function sceneCard(sc) {
       </div>`
     : sc.birds.length ? `
       ${top ? `<div class="sugg"><span class="spname">${h(sc.current || top.name)}</span>
-        ${sc.status !== "confirmed" ? `<span class="muted">${h(top.sci)} · ${pct(top.p)}</span> ${badge(top)}` : ""}</div>` : ""}
-      ${sc.status === "pending" && top ? `<div class="muted small">${h(sc.namable ? "" : (S.idf.view.checklists ? t("Low confidence or not on your checklists: confirm it or choose another.") : t("No eBird checklist for this day: confirm the species to use it in the name.")))}</div>` : ""}
+        ${sc.status !== "confirmed" ? `<span class="muted">${h(top.sci)}${sc.sides ? "" : ` · ${pct(top.p)}`}</span> ${badge(top)}` : ""}</div>` : ""}
+      ${bothSides(sc)}
+      ${sc.status === "pending" && top && !(sc.sides && sc.sides.doubt) ? `<div class="muted small">${h(sc.namable ? "" : sc.sides && sc.sides.replaced ? t("Taken from your checklist, not from the model: confirm it or choose another.") : (S.idf.view.checklists ? t("Low confidence or not on your checklists: confirm it or choose another.") : t("No eBird checklist for this day: confirm the species to use it in the name.")))}</div>` : ""}
       ${others ? `<div class="muted small">${h(t("Other options"))}</div><div class="btns">${others}</div>` : ""}
       <div class="seg">
         <input class="i" data-sp-input="${h(sc.scene)}" placeholder="${h(t("Type another species"))}" aria-label="${h(t("Species"))}">
@@ -1285,6 +1286,7 @@ function drawSceneView() {
       ${gopts ? `<div class="muted small2">${h(t("Not a bird? Options from Studio ({group}, {p}):", { group: sc.ai_group_label.toLowerCase(), p: pct(sc.group_p || 0) }))}</div>
         <div class="btns">${gopts}</div>` : ""}
       ${sc.group ? "" : sc.birds.length ? `
+        ${bothSides(sc)}
         <div class="muted small2">${h(t("Options from Studio (● = on your checklist):"))}</div>
         <div class="btns">${opts}</div>`
       : `<div class="muted small2">${h(t("The detector found no bird here. Stars: 1 if alone, 2 in a burst."))}</div>`}
