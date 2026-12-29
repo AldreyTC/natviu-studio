@@ -1519,6 +1519,67 @@ def inat_disconnect():
     return I.status()
 
 
+# ---------- Send any folder to iNaturalist (inat_folder.py): no expedition, stars or checklist needed ----------
+
+def _inat_folder(path: str) -> Path:
+    return _folder(str(path or ""))
+
+
+@app.get("/api/inatfolder")
+def inatfolder_view(path: str):
+    from .. import inat_folder as F
+    return F.plan(_inat_folder(path))
+
+
+@app.post("/api/inatfolder/save")
+def inatfolder_save(body: dict = Body(...)):
+    """{"path", "photos": {name: {species, taxon_id, captive, cut}}, "place", "date"}: kept in the data folder."""
+    from .. import inat_folder as F
+    folder = _inat_folder(body.get("path"))
+    try:
+        F.save(folder, body)
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(400, _("This place or date is not valid."))
+    return F.plan(folder)
+
+
+@app.get("/api/inatfolder/taxa")
+def inatfolder_taxa(q: str = ""):
+    from .. import inat_folder as F
+    try:
+        return {"results": F.taxa(q)}
+    except Exception as e:
+        raise HTTPException(502, _("Could not reach iNaturalist: {error}", error=str(e)[:200]))
+
+
+@app.get("/api/inatfolder/places")
+def inatfolder_places(q: str = ""):
+    from .. import inat_folder as F
+    try:
+        return {"results": F.places(q)}
+    except Exception as e:
+        raise HTTPException(502, _("Could not reach iNaturalist: {error}", error=str(e)[:200]))
+
+
+@app.post("/api/inatfolder/send")
+def inatfolder_send(body: dict = Body(...)):
+    """{"path", "ids": [...]}: the observations the user ticked. Runs as the long task (see /api/job)."""
+    from .. import inat_folder as F
+    from .. import inaturalist as I
+    folder = _inat_folder(body.get("path"))
+    if not I.status()["connected"]:
+        raise HTTPException(400, _("Connect to iNaturalist first."))
+    ids = [str(i) for i in body.get("ids") or []]
+    return start_job("inaturalist", lambda progress: F.send(folder, ids, progress))
+
+
+@app.post("/api/inatfolder/mark")
+def inatfolder_mark(body: dict = Body(...)):
+    from .. import inat_folder as F
+    folder = _inat_folder(body.get("path"))
+    return {"marked": F.mark_sent(folder, [str(i) for i in body.get("ids") or []])}
+
+
 @app.post("/api/inat/{day}/send")
 def inat_send(day: str, body: dict = Body(...)):
     """{"ids": [...]}: the observations the user ticked. Runs as the long task (see /api/job)."""

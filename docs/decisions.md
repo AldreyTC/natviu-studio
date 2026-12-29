@@ -61,6 +61,12 @@ older one.
 |---|---|---|
 | D20 | The checklist of the photo's time is the reference | Overrides D7's "at any time of the day" and extends D13. The model identifies first. Studio takes the eBird checklists covering the time of the photo (20-minute margin; none: all the day's lists). If the model's first choice is not on them, it looks there for the same genus, then the same popular name (the same family alone is not enough), and suggests the one found, however low its probability; with more than one, the most likely for the model, marked as a doubt. The review screen shows both: "Model: X 90% · On your checklist: Y (or Z)". A species taken from the list is never written in a file name before the user confirms it. The decision is always the user's |
 
+## 2026-12-29
+
+| # | Topic | Decision |
+|---|---|---|
+| D21 | Publishing depends on nothing | Asked by the photographer: every step, publishing included, must work on photos that were organised, chosen and edited elsewhere. First destination: iNaturalist, which has an official API. "Send this folder to iNaturalist" opens no work and needs no stars, no Develop, no confirmed species and no eBird checklist: date and GPS come from inside each JPEG, the place of photos with no GPS is asked once for the folder, the species is optional (the iNaturalist community identifies) and one observation is one animal (photos close in time, grouped by `rules/publish.yaml › inaturalist › folder`; the user separates or joins). What was typed and what was sent live in the data folder, never beside the photos. The day-by-day Publish screen keeps its stricter rules (5★, developed, confirmed, never captive), because there Studio chooses the photos; here the user chose them. |
+
 ### Notes
 
 - **Measured on a real 21-day trip** (1047 photos with the photographer's species). The first

@@ -355,3 +355,14 @@ table.itin2 .seg { margin: 3px 0; }
 table.itin2 .seg .from { width: 110px; font-size: 14px; }
 table.itin2 input.place { min-width: 220px; }
 table.itin2 tr.todo td.when b { color: var(--warn); }
+
+/* Send a folder to iNaturalist */
+.ifobs.done { opacity: .6; }
+.ifhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.ifhead label { cursor: pointer; font-size: 17px; }
+.ifphotos { display: flex; flex-wrap: wrap; gap: 10px; }
+.ifphotos figure { margin: 0; width: 170px; display: flex; flex-direction: column; gap: 4px; }
+.ifphotos img { width: 100%; aspect-ratio: 3/2; object-fit: cover; border-radius: 3px; display: block; background: var(--line); }
+.ifphotos figcaption { color: var(--muted); overflow-wrap: anywhere; }
+.ifcheck { display: flex; align-items: center; gap: 8px; align-self: flex-end; min-height: 40px; font-size: 15px; cursor: pointer; }
+.ifsend { position: sticky; bottom: 0; z-index: 2; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); }

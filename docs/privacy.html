@@ -133,6 +133,26 @@
   <p>The eBird import file that Studio builds is saved on your computer. You upload it to eBird
   yourself; Studio never sends it.</p>
 
+  <h2>Publishing on iNaturalist (optional)</h2>
+  <p>iNaturalist has an official way for programs to create observations, so here Studio sends
+  directly, from your computer to <code>api.inaturalist.org</code>, with a key you copy from your own
+  iNaturalist account. The key lasts 24 hours; Studio keeps it only while it is open, never on disk,
+  and never sees your password.</p>
+  <ul>
+    <li>What is sent, only when you press <b>Send</b>: a copy of each photo you ticked (at most 2048
+    pixels on the long side), its date and time, its place (the photo's GPS, the eBird checklist's
+    place or the place you chose), the species name if there is one and whether the animal was
+    captive.</li>
+    <li>In <b>Send this folder to iNaturalist</b>, the species and place names you type are looked up
+    on iNaturalist as you type, to offer suggestions. iNaturalist sees your internet (IP) address and
+    the letters typed.</li>
+    <li>What you typed for a folder and the list of photos already sent are kept in Studio's data
+    folder on your computer. Nothing is written beside your photos.</li>
+    <li>Once an observation is on iNaturalist it is public, under iNaturalist's own terms and privacy
+    policy, with its date and place. iNaturalist hides the exact place of threatened species by
+    itself.</li>
+  </ul>
+
   <h2>Using Studio with an AI assistant (optional)</h2>
   <p>You can connect Studio to Claude or another AI assistant that speaks MCP (Model Context Protocol).
   Nothing is connected unless you install it. When you use it:</p>

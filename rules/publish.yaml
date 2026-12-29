@@ -58,3 +58,16 @@ inaturalist:
   long_side: 2048               # iNaturalist keeps at most 2048 px; smaller uploads are faster
   pause_seconds: 1.2            # between requests: iNaturalist asks apps to stay near 1 per second
   max_per_batch: 50             # observations per send
+
+  # "Send a folder to iNaturalist" (studio/inat_folder.py): photos already chosen and edited
+  # elsewhere, with no expedition, no stars and no eBird checklist. Only JPEGs directly in the folder.
+  folder:
+    # Photos taken up to this many seconds after the one before are taken as the same animal and go
+    # in one observation. The user can separate or join them on the screen.
+    group_seconds: 90
+    photos_per_observation: 6     # a longer burst starts another observation
+    accuracy_gps_m: 30            # the photo's own GPS
+    # A place chosen by name (a town, a park): the animal may be anywhere in it. At least this many
+    # metres; a large place gets half the side of its area.
+    accuracy_place_m: 1000
+    accuracy_typed_m: 100         # coordinates typed or pasted by the user (e.g. from a map)

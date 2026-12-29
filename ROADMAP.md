@@ -535,6 +535,20 @@ Next:
       Checked on 2026-12-08 on 14 faces (Wikimedia Commons): 6 of 7 closed found, no open one
       marked. Glasses raise the doubt; sunglasses are not reliable. The Library says why a photo
       got its automatic stars.
+- [x] **Send any folder to iNaturalist** (`studio/inat_folder.py`, 2026-12-29, decision D21): a card
+      on the Folders screen, for photos already chosen and edited elsewhere. No work is opened and
+      nothing is needed before: no stars, no Develop, no confirmed species, no eBird checklist.
+      Studio reads the date and the GPS inside each JPEG, groups the photos taken close in time into
+      observations (the user separates or joins them), offers species names from iNaturalist as the
+      user types (the name is optional) and asks for the place of the photos with no GPS (a place
+      by name, or coordinates) and the day of the ones with no date. Checked on a made-up folder
+      against a fake iNaturalist; not yet sent to the real site.
+- [ ] Publish on eBird, WikiAves and Instagram from any folder, in the same way.
+- [ ] Identify with no eBird checklist: ask where the photos were taken, folder by folder, and say
+      that a checklist or an itinerary makes the suggestions better.
+- [ ] Develop one photo at a time, as well as in a batch.
+- [ ] iNaturalist: log in from Studio instead of pasting a key (needs an application registered
+      with iNaturalist).
 - [ ] Tune `rules/stars_people.yaml` on a real wedding and a real trip rated by the photographer,
       as was done for birds.
 - [ ] Organise for events: folders by moment (getting ready, ceremony, party) instead of by place.
