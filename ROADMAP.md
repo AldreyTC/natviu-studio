@@ -550,7 +550,11 @@ Next:
       species recorded in that state weigh more (`rules/identify.yaml › region_weight`); names
       still stay "species pending". Checked: the lists, the weights and the screen. **Not yet run
       with the model, nor measured on the real trip.**
-- [ ] Develop one photo at a time, as well as in a batch.
+- [x] **Develop one photo, a few or the whole day** (2026-12-29). "Export this photo" and "Export
+      the day" were already there; now each photo of the film strip has a tick and "Export the
+      chosen (n)" sends only those. On the Folders screen, clicking a photo and then Develop opens
+      Develop on that photo, with every photo of its day listed (no stars needed). Checked on the
+      screen with made-up files; the export itself was not run (no LightCraft in the test).
 - [ ] iNaturalist: log in from Studio instead of pasting a key (needs an application registered
       with iNaturalist).
 - [ ] Tune `rules/stars_people.yaml` on a real wedding and a real trip rated by the photographer,

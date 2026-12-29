@@ -222,7 +222,7 @@ function folderActions(v) {
       ${birds ? act("stars", t("Give stars"), t("Automatic stars from the sharpness, the pose and the size of the bird. You fix the exceptions."), t("Finds the bird in each photo first, by itself."))
               : act("stars", t("Give stars"), t("Automatic stars from 1 to 4: sharp faces and eyes (or the scene, with no people), open eyes, the light, the best of each burst. You give the 5 stars."), t("Needs nothing before. The first time it downloads the models (about 50 MB; needs the internet once)."))}
       ${birds ? act("identify", t("Identify species"), t("Suggests the species of each scene. You confirm."), t("Finds the birds and gives the stars on the way. Needs the country.")) : ""}
-      ${act("develop", t("Develop"), t("Light, colour and crop, then JPEGs for the web or for print."), t("Needs RAW files; JPEG-only photos cannot be developed yet. Stars only help to choose."))}
+      ${act("develop", t("Develop"), t("Light, colour and crop, then JPEGs for the web or for print."), t("Needs RAW files; JPEG-only photos cannot be developed yet. Stars only help to choose. Click a photo first to open it directly."))}
       ${birds && v.photos.some((x) => /\.jpe?g$/i.test(x.name)) ? act("inat", t("Send to iNaturalist"), t("Photos already chosen and edited: one observation per animal, with the date and the place read from each file."), t("Needs nothing before: no stars, no species, no eBird checklist. Only the JPEGs of this folder.")) : ""}
     </div>
     <div class="small">${h(birds ? t("Opening a folder moves and renames nothing. Studio only keeps its notes (stars, species, settings) in a _studio folder inside {folder}.", { folder: w.name })
@@ -353,6 +353,13 @@ async function folderAction(id) {
     }
     S.form = null; S.plan = null; S.idf.view = null; S.dev.view = null; S.org = { pane: "plan", source: "" };
     S.lib.day = S.idf.day = S.dev.day = r.day || null;
+    const chosen = id === "develop" && v.photos[F.sel];        // a photo was selected: Develop opens on it
+    if (chosen) {
+      const info = F.info[joinPath(v.path, chosen.name)];
+      S.dev.want = chosen.name.replace(/\.[^.]+$/, "");
+      S.dev.min = 0;                                           // every photo of the day, so that it is listed
+      if (!r.day && info && info.datetime) S.dev.day = info.datetime.slice(0, 10);
+    }
     frame();
     if (r.scanning) { await watchJob(); apply(await api("/api/state")); frame(); }   // the dates of the work are known now
   } catch (e) { return fail(e); }
@@ -1634,6 +1641,11 @@ async function loadDevelop() {
       else D.noraw = true;                            // a day of JPEGs only: there is nothing Develop can open
     }
   } catch (e) { fail(e); return; }
+  if (D.want) {                                       // asked from the Folders screen: go to that photo
+    const i = D.view.photos.findIndex((p) => p.key === D.want || p.key.startsWith(D.want + "-"));
+    if (i >= 0) D.sel = i;
+    D.want = "";
+  }
   if (D.sel >= D.view.photos.length) D.sel = 0;
   D.pv = null;
   drawDevelop();
@@ -1641,6 +1653,11 @@ async function loadDevelop() {
 }
 
 function devPhoto() { return S.dev.view && S.dev.view.photos[S.dev.sel]; }
+// The photos ticked on the film strip, to export a few at once (only the ones still listed for the day).
+function devPicked() {
+  const D = S.dev, ticked = (D.pick || {})[D.day] || {};
+  return D.view ? D.view.photos.map((p) => p.key).filter((k) => ticked[k]) : [];
+}
 
 function drawDevelop() {
   const L = S.lib, D = S.dev, v = D.view;
@@ -1674,15 +1691,19 @@ function drawDevelop() {
       <div class="btns">
         <button class="b p" type="button" id="exp-day" ${v.engine && v.photos.length ? "" : "disabled"}>${h(t("Export the day ({n})", { n: v.photos.length }))}</button>
         <button class="b" type="button" id="exp-one" ${v.engine && v.photos.length ? "" : "disabled"}>${h(t("Export this photo"))}</button>
+        <button class="b" type="button" id="exp-some" ${v.engine && devPicked().length ? "" : "disabled"}>${h(t("Export the chosen ({n})", { n: devPicked().length }))}</button>
+        ${devPicked().length ? `<button class="b small" type="button" id="exp-none">${h(t("Clear the choice"))}</button>` : ""}
       </div>
+      <div class="muted" style="font-size:14px">${h(t("One photo, a few or the whole day: tick the photos on the strip above the picture to export only those."))}</div>
       <div class="muted" style="font-size:14px">${h(t("About 15 s per photo. A JPEG that is replaced goes to _to_delete."))}</div>
     </div>`;
   let main;
   if (!v.photos.length) main = `<div class="empty">${h(D.min === 0 || D.noraw ? t("This day has no RAW photo to develop.") : t("No photo with these stars on this day."))}</div>`;
   else {
     const p = devPhoto();
-    main = `<div class="strip film">${v.photos.map((x, i) => `<button class="mini${i === D.sel ? " on" : ""}" type="button" data-dsel="${i}" aria-label="${h(x.key)}">
-        <img loading="lazy" src="/api/thumb/${D.day}/${encodeURIComponent(x.key)}" alt="">${x.exported && x.exported.when ? `<span class="done">✓</span>` : ""}</button>`).join("")}</div>
+    main = `<div class="strip film">${v.photos.map((x, i) => `<span class="minibox"><button class="mini${i === D.sel ? " on" : ""}" type="button" data-dsel="${i}" aria-label="${h(x.key)}">
+        <img loading="lazy" src="/api/thumb/${D.day}/${encodeURIComponent(x.key)}" alt="">${x.exported && x.exported.when ? `<span class="done">✓</span>` : ""}</button>
+        <input type="checkbox" class="minipick" data-dpick="${h(x.key)}" ${devPicked().includes(x.key) ? "checked" : ""} aria-label="${h(t("Choose {name} to export", { name: x.key }))}"></span>`).join("")}</div>
       <div class="devwrap">
         <div class="devpic"><img id="dev-img" alt="${h(p.file_name)}" src="/api/thumb/${D.day}/${encodeURIComponent(p.key)}?size=l">
           <div id="dev-state" class="devstate">${h(!v.engine ? t("LightCraft was not found. Give its location in Develop.") : subject() === "birds" ? t("Preparing: measuring the light on the bird…") : t("Preparing: measuring the light…"))}</div></div>
@@ -1964,6 +1985,19 @@ function bindDevelop() {
   };
   const eo = $("#exp-one");
   if (eo) eo.onclick = () => devPhoto() && exportKeys([devPhoto().key]);
+  document.querySelectorAll("[data-dpick]").forEach((el) => (el.onchange = () => {
+    D.pick = D.pick || {};
+    (D.pick[D.day] = D.pick[D.day] || {})[el.dataset.dpick] = el.checked;
+    const n = devPicked().length, some = $("#exp-some");     // no redraw: the picture and its sliders stay as they are
+    if (some) { some.disabled = !(D.view.engine && n); some.textContent = t("Export the chosen ({n})", { n }); }
+    if (!!n !== !!$("#exp-none")) { drawDevelop(); const again = document.querySelector(`[data-dpick="${CSS.escape(el.dataset.dpick)}"]`); if (again) again.focus(); }
+  }));
+  const es = $("#exp-some");
+  if (es) es.onclick = () => {
+    const keys = devPicked();
+    if (keys.length && confirm(t("Develop and export {n} photos? It takes about 15 s per photo.", { n: keys.length }))) exportKeys(keys);
+  };
+  if ($("#exp-none")) $("#exp-none").onclick = () => { if (D.pick) D.pick[D.day] = {}; drawDevelop(); };
 }
 
 document.addEventListener("keydown", (e) => {

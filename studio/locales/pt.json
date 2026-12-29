@@ -943,7 +943,6 @@
   "Give stars and approve the day from a tablet or phone. Only the review: nothing is moved or exported from there. What you mark there shows up here.": "Dê estrelas e aprove o dia pelo tablet ou celular. Só a revisão: nada é movido nem exportado por lá. O que você marcar lá aparece aqui.",
   "Organise the trip": "Organizar a viagem",
   "Where to keep the trip": "Onde guardar a viagem",
-  "Needs RAW files; JPEG-only photos cannot be developed yet. Stars only help to choose.": "Precisa de arquivos RAW; fotos só em JPEG ainda não são reveladas. As estrelas só ajudam a escolher.",
   "Marked automatically: 4★ and 5★ photos. Mark or unmark any photo in the Library or on the tablet (key D); rejected photos are left out.": "Marcadas sozinhas: as fotos 4★ e 5★. Marque ou desmarque qualquer foto na Biblioteca ou no tablet (tecla D); as descartadas ficam de fora.",
   "Only RAW files are developed; photos that are only JPEG are not listed here.": "Só arquivos RAW são revelados; fotos que são só JPEG não aparecem aqui.",
   "Studio needs the internet once to download a model ({name}). Connect and try again.": "O Studio precisa da internet uma vez para baixar um modelo ({name}). Conecte e tente de novo.",
@@ -1051,5 +1050,10 @@
   "Use {place} for every day with no checklist": "Usar {place} em todos os dias sem lista",
   "The place changed: identify again to use it.": "O local mudou: identifique de novo para usá-lo.",
   "Used: the {n} species recorded in {place} weigh more.": "Em uso: as {n} espécies registradas em {place} pesam mais.",
-  "Place saved for {n} days.": "Local guardado para {n} dias."
+  "Place saved for {n} days.": "Local guardado para {n} dias.",
+  "Needs RAW files; JPEG-only photos cannot be developed yet. Stars only help to choose. Click a photo first to open it directly.": "Precisa de arquivos RAW; fotos só em JPEG ainda não são reveladas. As estrelas só ajudam a escolher. Clique antes numa foto para abri-la direto.",
+  "Choose {name} to export": "Escolher {name} para exportar",
+  "Export the chosen ({n})": "Exportar as escolhidas ({n})",
+  "Clear the choice": "Limpar a escolha",
+  "One photo, a few or the whole day: tick the photos on the strip above the picture to export only those.": "Uma foto, algumas ou o dia inteiro: marque as fotos na faixa acima da imagem para exportar só essas."
 }

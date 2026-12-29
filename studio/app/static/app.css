@@ -366,3 +366,7 @@ table.itin2 tr.todo td.when b { color: var(--warn); }
 .ifphotos figcaption { color: var(--muted); overflow-wrap: anywhere; }
 .ifcheck { display: flex; align-items: center; gap: 8px; align-self: flex-end; min-height: 40px; font-size: 15px; cursor: pointer; }
 .ifsend { position: sticky; bottom: 0; z-index: 2; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); }
+
+/* Develop: a tick on each photo of the film strip, to export a few at once */
+.minibox { position: relative; display: inline-flex; flex: 0 0 auto; }
+.minipick { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; margin: 0; cursor: pointer; accent-color: var(--primary); }
