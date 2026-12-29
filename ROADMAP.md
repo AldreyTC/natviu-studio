@@ -543,6 +543,17 @@ Next:
       user types (the name is optional) and asks for the place of the photos with no GPS (a place
       by name, or coordinates) and the day of the ones with no date. Checked on a made-up folder
       against a fake iNaturalist; not yet sent to the real site.
+- [x] **Organise for events** (2026-12-29, decision D24): weddings, parties, jobs. Organise now
+      accepts works marked "Event or wedding": it asks for the kind of event (or the client) and
+      its name in place of country and state, and for the parts of each day (Getting ready,
+      Ceremony, Party…) in place of the itinerary. Each part gets its own folder; a day with no
+      part named gets one folder. Checked: the sheet, the folder plan (tests/organize_event.py)
+      and the screen up to the simulation. No real card was organised.
+- [x] **Stars for other animals** (2026-12-29, decision D24): a work of nature photos can say
+      "Birds and mammals"; the detector then also looks for the mammals it knows
+      (rules/detector.yaml › animal_classes) and the stars measure the main animal. Reptiles,
+      amphibians, butterflies and monkeys are not found: stars by hand. **Not run with the model,
+      nor measured on real photos.**
 - [x] **Publish any folder on eBird and WikiAves, and start a post from it** (2026-12-29, decision
       D23). The folder screen "Publish this folder" has three destinations. eBird and WikiAves use
       the same queue and browser extension as the Publish tab, with no work open: each photo needs

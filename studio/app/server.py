@@ -377,7 +377,7 @@ def browse(path: str = ""):
     saved = next((x for x in sheets() if _same(x["destination"], w["root"])), None)
     inside = sum(f["photos"] for f in folders)
     work = dict(root=str(w["root"]), layout=w["layout"], day=w["day"], name=w["root"].name,
-                saved=saved["expedition"] if saved else "", subject=(saved or {}).get("subject") or "",
+                saved=saved["expedition"] if saved else "", subject=(saved or {}).get("subject") or "", animals=(saved or {}).get("animals") or "birds",
                 country=(saved or {}).get("country") or "",
                 usable=bool(photos or inside or w["layout"] == "expedition" or saved))
     save_settings(browse=str(p))
@@ -529,6 +529,10 @@ def work_update(body: dict = Body(...)):
         if body["subject"] not in SUBJECTS:
             raise HTTPException(400, "subject")
         sheet["subject"] = body["subject"]
+    if "animals" in body:                    # "birds" (the default) or "any": what the stars look for
+        if body["animals"] not in ("birds", "any"):
+            raise HTTPException(400, "animals")
+        sheet["animals"] = body["animals"]
     if "country" in body:
         from ..species import country_code
         country = str(body["country"] or "").strip()
@@ -601,9 +605,11 @@ def itinerary_from_ebird(body: dict = Body(...)):
 @app.post("/api/expedition")
 def save_expedition(body: dict = Body(...)):
     """Creates or updates the expedition sheet from the Organize form."""
-    missing = {"country": _("Fill in the country."), "state": _("Fill in the state."),
+    event = body.get("subject") == "event"       # a wedding, a party, a job: no country, no state, no itinerary needed
+    missing = {"country": _("Fill in the kind of event or the client.") if event else _("Fill in the country."),
+               "state": _("Fill in the name of the event.") if event else _("Fill in the state."),
                "start": _("Fill in the first day."), "end": _("Fill in the last day."),
-               "parent": _("Choose where to keep the expedition.")}
+               "parent": _("Choose where to keep the event.") if event else _("Choose where to keep the expedition.")}
     for k, msg in missing.items():
         if not str(body.get(k) or "").strip():
             raise HTTPException(400, msg)
@@ -621,10 +627,15 @@ def save_expedition(body: dict = Body(...)):
     for d in body.get("itinerary", []):
         segs = [dict(**{"from": str(s.get("from") or "00:00")}, place=clean(s.get("place", "")),
                      hotspot=s.get("hotspot", "")) for s in d.get("segments", []) if s.get("place")]
+        if not segs and event:               # an event day with no part named: one folder for the day
+            segs = [dict(**{"from": "00:00"}, place=clean(_("Event")), hotspot="")]
         if not segs:
             continue
         segs.sort(key=lambda s: s["from"])
         segs[0]["from"] = "00:00"
+        if event:                            # each part of the day gets its own folder
+            for g in segs:
+                g["folder"] = g["place"]
         itinerary.append(dict(date=str(d["date"]), kind="field",
                               folder=clean(d.get("folder") or segs[0]["place"]), segments=segs))
     if not itinerary:

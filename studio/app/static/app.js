@@ -15,7 +15,7 @@ const S = {
   pub: { day: null, view: null, pick: { ebird: {}, wikiaves: {} }, inat: null, ipick: {} },
   book: { view: null, per_page: 2, cover: "", order: "day", text: "", size: "a4" },
   posts: { view: null, cur: null, slide: 0, layer: -1, picking: null, picked: [], stamp: 0, cloud: null, camp: "" },
-  fold: { path: null, view: null, sel: -1, info: {}, subject: "birds", country: "" },
+  fold: { path: null, view: null, sel: -1, info: {}, subject: "birds", country: "", animals: "birds" },
   org: { pane: "plan", source: "" },
   inf: { path: "", view: null, pick: {}, places: null, q: "" },
 };
@@ -85,8 +85,9 @@ const screen = () => (location.hash.slice(1) || (S.sheet ? "library" : "folders"
 // What the photos of the open work are of. Species, eBird and WikiAves only make sense for nature.
 const SUBJECTS = () => ({ birds: t("Birds and nature"), travel: t("Travel"), event: t("Event or wedding") });
 const subject = () => (S.sheet && S.sheet.subject) || "birds";
+const isEvent = () => S.form && S.form.subject === "event";
 const BIRD_ONLY = new Set(["identify", "checklists", "publish", "book"]);
-const shownTabs = () => TABS.filter(([id]) => !(S.sheet && ((subject() !== "birds" && BIRD_ONLY.has(id)) || (subject() === "event" && id === "organize"))));
+const shownTabs = () => TABS.filter(([id]) => !(S.sheet && ((subject() !== "birds" && BIRD_ONLY.has(id)) )));
 // A screen that needs a work, when none is open or it has no photo yet.
 const noWork = () => `<div class="main"><div class="empty">${h(t("No folder is open yet."))} <a href="#folders">${h(t("Choose a folder with photos."))}</a></div></div>`;
 const noPhotos = () => `<div class="main"><div class="empty">${h(t("This work has no photos yet."))} <a href="#folders">${h(t("Choose a folder with photos."))}</a> · <a href="#organize">${h(t("Organise the photos"))}</a></div></div>`;
@@ -188,6 +189,7 @@ async function openFolder(path) {
     }
     F.view = v; F.path = v.path; F.sel = -1;
     if (v.work && v.work.subject) F.subject = v.work.subject;
+    F.animals = (v.work && v.work.animals) || "birds";
     if (v.work && v.work.country) F.country = v.work.country;
   } catch (e) {
     fail(e);
@@ -213,11 +215,16 @@ function folderActions(v) {
       <div class="actwho">
         <label class="f">${h(t("The photos are of"))}<select class="i" id="f-subject">
           ${Object.entries(SUBJECTS()).map(([k, label]) => `<option value="${k}" ${F.subject === k ? "selected" : ""}>${h(label)}</option>`).join("")}</select></label>
+        ${birds ? `<label class="f">${h(t("Animals in the photos"))}<select class="i" id="f-animals" aria-describedby="f-animals-hint">
+          <option value="birds" ${F.animals !== "any" ? "selected" : ""}>${h(t("Birds"))}</option>
+          <option value="any" ${F.animals === "any" ? "selected" : ""}>${h(t("Birds and mammals"))}</option></select></label>` : ""}
         ${birds ? `<label class="f">${h(t("Country of the photos"))}<input class="i" id="f-country" value="${h(F.country)}" placeholder="${h(organised ? t("from the folder name") : t("e.g. Brasil"))}"></label>` : ""}
       </div>
     </div>
+    ${birds && F.animals === "any" ? `<div class="muted" style="font-size:15px" id="f-animals-hint">${h(t("The stars will measure the main animal of each photo, bird or mammal. The detector does not find reptiles, amphibians, butterflies or monkeys: give those their stars by hand."))}</div>` : ""}
     <div class="acts">
-      ${!organised && F.subject !== "event" ? act("organize", t("Organise"), t("Day folders by place, with names. You see the plan first; nothing moves before your OK."), t("Optional. Asks for the trip and the itinerary.")) : ""}
+      ${!organised ? (F.subject === "event" ? act("organize", t("Organise"), t("Folders by day and by part of the event (ceremony, party…), with names. You see the plan first; nothing moves before your OK."), t("Optional. Asks for the name of the event and its days."))
+                    : act("organize", t("Organise"), t("Day folders by place, with names. You see the plan first; nothing moves before your OK."), t("Optional. Asks for the trip and the itinerary."))) : ""}
       ${act("library", t("See and choose"), t("Large view, filters, stars and rejects by hand, from the keyboard."), t("Needs nothing before."))}
       ${birds ? act("stars", t("Give stars"), t("Automatic stars from the sharpness, the pose and the size of the bird. You fix the exceptions."), t("Finds the bird in each photo first, by itself."))
               : act("stars", t("Give stars"), t("Automatic stars from 1 to 4: sharp faces and eyes (or the scene, with no people), open eyes, the light, the best of each burst. You give the 5 stars."), t("Needs nothing before. The first time it downloads the models (about 50 MB; needs the internet once)."))}
@@ -275,6 +282,7 @@ function drawFolders() {
   $("#f-pick").onclick = async () => {
     try { const r = await api("/api/pick", { kind: "folder" }); if (r.path) openFolder(r.path); } catch (e) { fail(e); }
   };
+  if ($("#f-animals")) $("#f-animals").onchange = (e) => { F.animals = e.target.value; drawFolders(); if ($("#f-animals")) $("#f-animals").focus(); };
   if ($("#f-subject")) $("#f-subject").onchange = (e) => { F.subject = e.target.value; drawFolders(); if ($("#f-subject")) $("#f-subject").focus(); };
   if ($("#f-country")) $("#f-country").onchange = (e) => { F.country = e.target.value.trim(); };
   drawFolderView();
@@ -333,7 +341,7 @@ async function folderAction(id) {
   if (id === "organize") {
     S.form = formFromSheet(null);
     S.form.photos = [v.path];
-    S.form.subject = F.subject === "travel" ? "travel" : "birds";
+    S.form.subject = F.subject;
     if (F.country) S.form.country = F.country;
     S.org = { pane: "plan", source: "" }; S.plan = null;
     location.hash = "#organize";
@@ -349,6 +357,7 @@ async function folderAction(id) {
     r = await api("/api/work/open", { path: v.path, subject: F.subject, country: F.country });
     apply(r);
     if (subject() !== F.subject) apply(await api("/api/work/update", { subject: F.subject }));
+    if (F.subject === "birds" && ((S.sheet.animals || "birds") !== F.animals)) apply(await api("/api/work/update", { animals: F.animals }));
     if (F.subject === "birds" && F.country && F.country !== (S.sheet.country || "")) {
       try { apply(await api("/api/work/update", { country: F.country })); } catch (e) { fail(e); }
     }
@@ -428,14 +437,14 @@ function formFromSheet(s) {
                   photos: [""], ebird_csv: "", ebird_region: "", clock_offset_seconds: 0, itinerary: [] };
   if (!s) return blank;
   if (s.layout === "folder") {          // a folder opened as it is: organising it starts a new expedition from its photos
-    const f = { ...blank, subject: s.subject === "travel" ? "travel" : "birds", country: s.country || blank.country,
+    const f = { ...blank, subject: s.subject === "travel" || s.subject === "event" ? s.subject : "birds", country: s.subject === "event" ? "" : (s.country || blank.country),
                 start: String(s.start || ""), end: String(s.end || ""), photos: [String(s.destination)] };
     f.itinerary = daysBetween(f.start, f.end).map((d) => ({ date: d, folder: "", segments: [{ from: "00:00", place: "", hotspot: "" }] }));
     return f;
   }
   const dest = String(s.destination || "");
   return {
-    name: s.expedition, subject: s.subject === "travel" ? "travel" : "birds",
+    name: s.expedition, subject: s.subject === "travel" || s.subject === "event" ? s.subject : "birds",
     country: s.country, state: s.state, state_code: s.state_code || "", start: String(s.start), end: String(s.end),
     parent: dest.slice(0, Math.max(dest.lastIndexOf("/"), dest.lastIndexOf("\\"))),
     photos: (s.sources && s.sources.photos && s.sources.photos.length) ? [...s.sources.photos] : [""],
@@ -462,15 +471,16 @@ function expeditionName() {
 function namesCard() {
   const f = S.form;
   const d = f.itinerary.find((x) => x.segments.some((g) => g.place)) || null;
-  const place = d ? cleanName(d.folder || d.segments.find((g) => g.place).place) : t("Place");
-  const seg = d ? cleanName(d.segments.find((g) => g.place).place) : t("Place");
+  const none = isEvent() ? t("Event") : t("Place");
+  const place = d ? cleanName(d.folder || d.segments.find((g) => g.place).place) : none;
+  const seg = d ? cleanName(d.segments.find((g) => g.place).place) : none;
   const day = d ? d.date : "AAAA-MM-DD";
   const ddmmyy = d ? day.slice(8, 10) + day.slice(5, 7) + day.slice(2, 4) : "ddmmyy";
-  const st = cleanName(f.state) || t("State");
+  const st = cleanName(f.state) || (isEvent() ? t("Name") : t("State"));
   const sp = f.subject === "birds" ? `${t("Species")}_` : "";
   return `<div class="card names">
     <div class="r">${h(t("How the names come out"))}</div>
-    <div class="row"><span class="muted">${h(t("Expedition"))}</span><span>${h(expeditionName() || "—")}</span></div>
+    <div class="row"><span class="muted">${h(isEvent() ? t("Folder of the event") : t("Expedition"))}</span><span>${h(expeditionName() || "—")}</span></div>
     <div class="row"><span class="muted">${h(t("Day folder"))}</span><span>${h(`${st}_${place}_${day}`)}</span></div>
     <div class="row"><span class="muted">${h(t("Edited photo"))}</span><span>${h(`${sp}${seg}_DSC01234_${ddmmyy}.jpg`)}</span></div>
     <div class="row" style="border:0"><span class="muted">${h(t("Original RAW"))}</span><span>${h(t("DSC01234.ARW (unchanged)"))}</span></div>
@@ -480,9 +490,12 @@ function namesCard() {
 const fileName = (p) => String(p || "").split(/[\\/]/).pop();
 const daysWithPlace = () => S.form.itinerary.filter((d) => d.segments.some((g) => g.place.trim())).length;
 
+const itineraryCount = () => t(isEvent() ? "Days with named parts: {n} of {total}." : "Days with a place: {n} of {total}.", { n: daysWithPlace(), total: S.form.itinerary.length });
+
 function itineraryStatus() {
   const f = S.form, total = f.itinerary.length, n = daysWithPlace();
   if (!total) return t("Fill in the first and last day of the trip (step 1) to start.");
+  if (isEvent()) return n ? t("Days with named parts: {n} of {total}.", { n, total }) : t("No part named: one folder per day.");
   if (!n) return t("No day has a place yet.");
   return t("Days with a place: {n} of {total}.", { n, total })
     + (S.org.source === "ebird" && f.ebird_csv ? " " + t("From eBird: {file}.", { file: fileName(f.ebird_csv) }) : "");
@@ -492,15 +505,16 @@ function itineraryStatus() {
 function itineraryCard() {
   const f = S.form, birds = f.subject === "birds", n = daysWithPlace();
   return `<div class="card">
-    <div class="r">4 · ${h(t("Itinerary"))}</div>
+    <div class="r">4 · ${h(isEvent() ? t("Parts of the event") : t("Itinerary"))}</div>
     <div class="muted" style="font-size:15px">${h(birds
       ? t("Where were you each day? Studio uses it to name the folders and the photos. Choose one of the two ways.")
+      : isEvent() ? t("Optional. Name the parts of each day (Getting ready, Ceremony, Party…) with the time each one started: the photos go to a folder per part. With nothing typed, each day gets one folder.")
       : t("Where were you each day? Studio uses it to name the folders and the photos."))}</div>
     <div class="btns">
       ${birds ? `<button class="b${n ? "" : " p"}" type="button" id="pick-ebird">${h(t("Choose the eBird spreadsheet"))}</button>
       <button class="help${S.org.pane === "help" ? " on" : ""}" type="button" id="help-ebird" aria-expanded="${S.org.pane === "help"}"
         aria-label="${h(t("How to download your eBird spreadsheet"))}" title="${h(t("How to download your eBird spreadsheet"))}">?</button>` : ""}
-      <button class="b" type="button" id="type-itin">${h(n ? t("See or change the itinerary") : t("Type the itinerary"))}</button>
+      <button class="b" type="button" id="type-itin">${h(isEvent() ? (n ? t("See or change the parts") : t("Name the parts")) : n ? t("See or change the itinerary") : t("Type the itinerary"))}</button>
     </div>
     <div class="muted" style="font-size:15px" id="itin-status">${h(itineraryStatus())}</div>
   </div>`;
@@ -534,33 +548,34 @@ function ebirdHelp() {
 function itineraryPane() {
   const f = S.form, n = daysWithPlace();
   const head = `<div style="display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px">
-      <div><div class="r">${h(t("Itinerary"))}</div><h2>${h(t("Where you were each day"))}</h2></div>
+      <div><div class="r">${h(isEvent() ? t("Parts of the event") : t("Itinerary"))}</div><h2>${h(isEvent() ? t("What happened each day") : t("Where you were each day"))}</h2></div>
       <div class="btns"><button class="b p" type="button" id="itin-done">${h(t("Done: back to the folder plan"))}</button></div>
     </div>`;
   if (!f.itinerary.length) return head + `<div class="empty">${h(t("Fill in the first and last day of the trip (step 1) to start."))}</div>`;
   const lead = S.org.source === "ebird"
     ? t("Filled from your eBird checklists. Check the places: short names make better folders. A day with no checklist is empty; type its place, or leave it empty and its photos stay where they are.")
+    : isEvent() ? t("Name the first part of each day and add the others with the time each one started. A day left empty gets one folder, named “Event”.")
     : t("Type the place of each day. If you changed place during the day, add a place with the time you got there. A day left empty is not organised: its photos stay where they are.");
   const week = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(S.lang === "pt" ? "pt-BR" : "en", { weekday: "short" });
   const rows = f.itinerary.map((d, i) => {
     const has = d.segments.some((g) => g.place.trim());
-    return `<tr${has ? "" : ` class="todo"`}>
+    return `<tr${has || isEvent() ? "" : ` class="todo"`}>
       <td class="when"><b>${h(fmtDay(d.date))}</b> <span class="small">${h(week(d.date))}</span></td>
       <td>${d.segments.map((g, j) => `<div class="seg">
         ${j === 0 ? `<span class="muted from">${h(t("from the start"))}</span>`
                   : `<input class="i" type="time" aria-label="${h(t("From"))}" value="${h(g.from)}" data-d="${i}" data-s="${j}" data-k="from">`}
-        <input class="i place" aria-label="${h(t("Place"))} ${h(d.date)}" placeholder="${h(t("Place (e.g. Lagoa Azul)"))}" value="${h(g.place)}" data-d="${i}" data-s="${j}" data-k="place">
+        <input class="i place" aria-label="${h(t("Place"))} ${h(d.date)}" placeholder="${h(isEvent() ? t("Part (e.g. Ceremony)") : t("Place (e.g. Lagoa Azul)"))}" value="${h(g.place)}" data-d="${i}" data-s="${j}" data-k="place">
         ${g.hotspot ? `<span class="tag" title="${h(t("From an eBird checklist"))}">eBird</span>` : ""}
         ${j > 0 ? `<button class="x" type="button" aria-label="${h(t("Remove"))}" data-rmseg="${i}:${j}">×</button>` : ""}
       </div>`).join("")}</td>
-      <td class="n"><button class="b small" type="button" data-addseg="${i}">${h(t("+ Place after a time"))}</button></td>
+      <td class="n"><button class="b small" type="button" data-addseg="${i}">${h(isEvent() ? t("+ Part after a time") : t("+ Place after a time"))}</button></td>
     </tr>`;
   }).join("");
   return head + `<p class="lead" style="margin:0">${h(lead)}</p>
     <div class="tablebox"><table class="itin2">
-      <thead><tr><th>${h(t("Day"))}</th><th>${h(t("Places of the day"))}</th><th></th></tr></thead>
+      <thead><tr><th>${h(t("Day"))}</th><th>${h(isEvent() ? t("Parts of the day") : t("Places of the day"))}</th><th></th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <div class="muted" style="font-size:15px" id="itin-count">${h(t("Days with a place: {n} of {total}.", { n, total: f.itinerary.length }))}</div>`;
+    <div class="muted" style="font-size:15px" id="itin-count">${h(itineraryCount())}</div>`;
 }
 
 function pathCard(n, title, key, value, kind, hint) {
@@ -582,23 +597,23 @@ async function renderOrganize() {
        </select></label>` : "";
   $("#screen").innerHTML = `<div class="layout">
   <aside class="side">
-    <div><h1>${h(f.subject === "travel" ? t("Organise the trip") : t("Organise the expedition"))}</h1>
-      <p class="lead">${h(t("Say where the photos are and where you went. Studio builds the folders and the names. Nothing changes before your OK."))}</p>
+    <div><h1>${h(f.subject === "travel" ? t("Organise the trip") : f.subject === "event" ? t("Organise the event") : t("Organise the expedition"))}</h1>
+      <p class="lead">${h(f.subject === "event" ? t("Say where the photos are and which event it was. Studio builds the folders and the names. Nothing changes before your OK.") : t("Say where the photos are and where you went. Studio builds the folders and the names. Nothing changes before your OK."))}</p>
       <p class="lead" style="font-size:15px">${h(t("Are your photos already in the folders you want? Organising is optional:"))} <a href="#folders">${h(t("open the folder as it is."))}</a></p></div>
     ${others}
     <div class="card">
-      <div class="r">1 · ${h(t("The trip"))}</div>
+      <div class="r">1 · ${h(f.subject === "event" ? t("The event") : t("The trip"))}</div>
       <label class="f">${h(t("The photos are of"))}<select class="i" data-f="subject">
-        ${Object.keys(SUBJECTS()).filter((k) => k !== "event").map((k) => `<option value="${k}" ${f.subject === k ? "selected" : ""}>${h(SUBJECTS()[k])}</option>`).join("")}</select></label>
+        ${Object.keys(SUBJECTS()).map((k) => `<option value="${k}" ${f.subject === k ? "selected" : ""}>${h(SUBJECTS()[k])}</option>`).join("")}</select></label>
       <div class="grid2">
-        <label class="f">${h(t("Country"))}<input class="i" data-f="country" value="${h(f.country)}"></label>
-        <label class="f">${h(f.subject === "birds" ? t("State") : t("State or region"))}<input class="i" data-f="state" value="${h(f.state)}"></label>
+        <label class="f">${h(f.subject === "event" ? t("Kind of event or client") : t("Country"))}<input class="i" data-f="country" value="${h(f.country)}" placeholder="${h(f.subject === "event" ? t("e.g. Wedding") : "")}"></label>
+        <label class="f">${h(f.subject === "birds" ? t("State") : f.subject === "event" ? t("Name of the event") : t("State or region"))}<input class="i" data-f="state" value="${h(f.state)}" placeholder="${h(f.subject === "event" ? t("e.g. Ana and João") : "")}"></label>
         <label class="f">${h(t("First day"))}<input class="i" type="date" data-f="start" value="${h(f.start)}"></label>
         <label class="f">${h(t("Last day"))}<input class="i" type="date" data-f="end" value="${h(f.end)}"></label>
       </div>
     </div>
     ${pathCard(2, t("Photo folder"), "photos", f.photos[0], "folder", t("The memory card or the folder you copied it to. Dates are read from each file."))}
-    ${pathCard(3, f.subject === "travel" ? t("Where to keep the trip") : t("Where to keep the expedition"), "parent", f.parent, "folder", f.parent && expeditionName() ? t("Studio will create {folder} here.", { folder: expeditionName() }) : t("Your expeditions folder. Studio creates the expedition folder inside it."))}
+    ${pathCard(3, f.subject === "travel" ? t("Where to keep the trip") : f.subject === "event" ? t("Where to keep the event") : t("Where to keep the expedition"), "parent", f.parent, "folder", f.parent && expeditionName() ? t("Studio will create {folder} here.", { folder: expeditionName() }) : f.subject === "event" ? t("Your events folder. Studio creates the folder of the event inside it.") : t("Your expeditions folder. Studio creates the expedition folder inside it."))}
     ${itineraryCard()}
     ${namesCard()}
     <div class="btns"><button class="b p" type="button" id="simulate">${h(t("Save and simulate the plan"))}</button></div>
@@ -625,7 +640,7 @@ async function drawOrgPane() {
   $("#itin-done").onclick = () => { S.org.pane = "plan"; renderOrganize(); };
   const counts = () => {
     if ($("#itin-status")) $("#itin-status").textContent = itineraryStatus();
-    if ($("#itin-count")) $("#itin-count").textContent = t("Days with a place: {n} of {total}.", { n: daysWithPlace(), total: f.itinerary.length });
+    if ($("#itin-count")) $("#itin-count").textContent = itineraryCount();
     $("#screen .names").outerHTML = namesCard();
   };
   area.querySelectorAll("[data-k]").forEach((el) => {

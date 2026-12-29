@@ -1,4 +1,4 @@
-"""Finds the birds in a photo (and, for travel and event photos, the people). Settings in rules/detector.yaml.
+"""Finds the birds in a photo (other animals too, when the work says so; for travel and event photos, the people). Settings in rules/detector.yaml.
 
 Default: YOLOv8m (ultralytics, AGPL-3.0), the most accurate in the phase 0 test.
 Alternative: RT-DETR (transformers, Apache-2.0), with `kind: transformers`.
@@ -80,23 +80,38 @@ def _load():
     return _LOADED
 
 
-def detect(img, confidence=None, what: str = "bird") -> list:
-    """All birds (or, with what="person", all people) in the image (PIL, RGB) at or above the
-    confidence threshold."""
-    model, proc, bird, device, r = _load()
+def target(sheet: dict) -> str:
+    """What the stars look for in a work of nature photos: "bird" (the default) or, when the user said
+    the photos have other animals too (sheet["animals"] == "any"), "animal"."""
+    return "animal" if (sheet or {}).get("animals") == "any" else "bird"
+
+
+def class_ids(names: dict, what: str, bird: int, animal_names: list) -> list:
+    """The detector's class numbers for what is looked for. names: {number: class name} of the model.
+    "animal" is the bird plus the animals the rules list (the ones the model knows)."""
+    by_name = {str(n).lower(): int(i) for i, n in names.items()}
     if what == "person":
-        bird = COCO_PERSON if proc is None else next(
-            int(i) for i, n in model.config.id2label.items() if n.lower() == "person")
+        return [by_name.get("person", COCO_PERSON)]
+    if what == "animal":
+        return [bird] + [by_name[n.lower()] for n in animal_names if n.lower() in by_name and by_name[n.lower()] != bird]
+    return [bird]
+
+
+def detect(img, confidence=None, what: str = "bird") -> list:
+    """All birds in the image (PIL, RGB) at or above the confidence threshold. what="person": all
+    people; what="animal": birds and the other animals of rules/detector.yaml › animal_classes."""
+    model, proc, bird, device, r = _load()
+    ids = class_ids(model.names if proc is None else model.config.id2label, what, bird, r.get("animal_classes") or [])
     threshold = r["confidence"] if confidence is None else confidence
     side = r["image_side"]
     if proc is None:
-        res = model.predict(img, imgsz=side, conf=threshold, classes=[bird], verbose=False, device=device)[0]
+        res = model.predict(img, imgsz=side, conf=threshold, classes=ids, verbose=False, device=device)[0]
         return [[float(b.conf), *map(float, b.xyxyn[0])] for b in res.boxes]
     import torch
     x = proc(images=img, return_tensors="pt", size={"height": side, "width": side}).to(device)
     with torch.no_grad():
         out = model(**x)
-    p = out.logits[0].sigmoid().cpu()[:, bird]
+    p = out.logits[0].sigmoid().cpu()[:, ids].max(dim=1).values
     cx, cy, w, h = out.pred_boxes[0].cpu().clamp(0, 1).unbind(-1)
     return [[float(p[i]), max(0.0, float(cx[i] - w[i] / 2)), max(0.0, float(cy[i] - h[i] / 2)),
              min(1.0, float(cx[i] + w[i] / 2)), min(1.0, float(cy[i] + h[i] / 2))]
