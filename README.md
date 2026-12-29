@@ -25,6 +25,7 @@ Project page: <https://aldreytc.github.io/natviu-studio/> (English) · <https://
 | **Export** | JPEGs sized for WikiAves (up to 8 MB), eBird or your own use |
 | **Checklists** | Groups photos by place and time and builds the eBird import file for new checklists |
 | **Publish** | A browser extension fills eBird and WikiAves in your own account, batch by batch, after your approval |
+| **Publish a folder** | Any folder of finished JPEGs, with nothing needed before: one observation per animal, date and place read from each file. iNaturalist (species optional, sent by Studio), eBird and WikiAves (species named by you, never captive, through the browser extension). "Make a post" starts an Instagram post from the same folder |
 | **Review on a tablet** | Rate and confirm species from a tablet on the same Wi-Fi |
 
 ## Ground rules

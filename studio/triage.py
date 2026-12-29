@@ -26,7 +26,7 @@ import rawpy
 import yaml
 from PIL import Image
 
-from .detector import detect, main_bird
+from .detector import detect, main_bird, target
 from .i18n import _
 from .paths import RULES, WORK
 
@@ -156,7 +156,7 @@ def make(sheet: dict, day: str, progress=None) -> list:
                 W, H = img.size
                 small = img.resize((1600, round(1600 * H / W))) if W > 1600 else img.copy()
                 small.save(out / "prev" / (Path(it["name"]).stem + ".jpg"), quality=85)
-                boxes = detect(small)
+                boxes = detect(small, what=target(sheet))      # birds, or any animal the work asks for
                 row["n_birds"] = len(boxes)
                 if boxes:
                     c, x1, y1, x2, y2 = main_bird(boxes)

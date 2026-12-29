@@ -6,6 +6,13 @@
 # people often create the checklist later).
 checklist_weight: 20
 
+# A day with no eBird checklist: the user can say in which state the photos were taken (Identify
+# screen). The species ever recorded in that state (eBird, through the Natviu API) then weigh this
+# much more than the rest of the country. A reference, not a filter, and weaker than a checklist:
+# a state's list is long (São Paulo has over 800 species). The names still stay "species pending".
+# Added on 2026-12-29 (photographer's request). NOT yet measured on the real 21-day trip: tune it there.
+region_weight: 5
+
 # A scene (photos less than 10 s apart) can hold different birds. A photo whose bird looks too
 # different from the photos before it (BioCLIP image similarity below this) starts a new group.
 # Measured 2026-12-05: macaws vs a cormorant 0.34; the same bird on another background 0.67.

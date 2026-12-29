@@ -535,6 +535,46 @@ Next:
       Checked on 2026-12-08 on 14 faces (Wikimedia Commons): 6 of 7 closed found, no open one
       marked. Glasses raise the doubt; sunglasses are not reliable. The Library says why a photo
       got its automatic stars.
+- [x] **Send any folder to iNaturalist** (`studio/inat_folder.py`, 2026-12-29, decision D21): a card
+      on the Folders screen, for photos already chosen and edited elsewhere. No work is opened and
+      nothing is needed before: no stars, no Develop, no confirmed species, no eBird checklist.
+      Studio reads the date and the GPS inside each JPEG, groups the photos taken close in time into
+      observations (the user separates or joins them), offers species names from iNaturalist as the
+      user types (the name is optional) and asks for the place of the photos with no GPS (a place
+      by name, or coordinates) and the day of the ones with no date. Checked on a made-up folder
+      against a fake iNaturalist; not yet sent to the real site.
+- [x] **Organise for events** (2026-12-29, decision D24): weddings, parties, jobs. Organise now
+      accepts works marked "Event or wedding": it asks for the kind of event (or the client) and
+      its name in place of country and state, and for the parts of each day (Getting ready,
+      Ceremony, Party…) in place of the itinerary. Each part gets its own folder; a day with no
+      part named gets one folder. Checked: the sheet, the folder plan (tests/organize_event.py)
+      and the screen up to the simulation. No real card was organised.
+- [x] **Stars for other animals** (2026-12-29, decision D24): a work of nature photos can say
+      "Birds and mammals"; the detector then also looks for the mammals it knows
+      (rules/detector.yaml › animal_classes) and the stars measure the main animal. Reptiles,
+      amphibians, butterflies and monkeys are not found: stars by hand. **Not run with the model,
+      nor measured on real photos.**
+- [x] **Publish any folder on eBird and WikiAves, and start a post from it** (2026-12-29, decision
+      D23). The folder screen "Publish this folder" has three destinations. eBird and WikiAves use
+      the same queue and browser extension as the Publish tab, with no work open: each photo needs
+      the species named by the user and is never a captive animal (the same rule as the Publish
+      tab); stars and Develop are not needed. eBird asks for the checklist (link or code), for the
+      folder or per observation. WikiAves counts in the same daily limit. "Make a post" on the
+      Folders screen opens Posts with the selected image. Checked: engine, routes and screen with
+      made-up photos. **Not run against eBird or WikiAves themselves, nor with the extension.**
+- [x] **Identify with no eBird checklist** (2026-12-29, decision D22): a day with no checklist says
+      that a checklist or the itinerary gives better suggestions and asks, day by day, in which
+      state the photos were taken (one button applies it to every day with no checklist). The
+      species recorded in that state weigh more (`rules/identify.yaml › region_weight`); names
+      still stay "species pending". Checked: the lists, the weights and the screen. **Not yet run
+      with the model, nor measured on the real trip.**
+- [x] **Develop one photo, a few or the whole day** (2026-12-29). "Export this photo" and "Export
+      the day" were already there; now each photo of the film strip has a tick and "Export the
+      chosen (n)" sends only those. On the Folders screen, clicking a photo and then Develop opens
+      Develop on that photo, with every photo of its day listed (no stars needed). Checked on the
+      screen with made-up files; the export itself was not run (no LightCraft in the test).
+- [ ] iNaturalist: log in from Studio instead of pasting a key (needs an application registered
+      with iNaturalist).
 - [ ] Tune `rules/stars_people.yaml` on a real wedding and a real trip rated by the photographer,
       as was done for birds.
 - [ ] Organise for events: folders by moment (getting ready, ceremony, party) instead of by place.

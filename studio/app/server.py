@@ -377,7 +377,7 @@ def browse(path: str = ""):
     saved = next((x for x in sheets() if _same(x["destination"], w["root"])), None)
     inside = sum(f["photos"] for f in folders)
     work = dict(root=str(w["root"]), layout=w["layout"], day=w["day"], name=w["root"].name,
-                saved=saved["expedition"] if saved else "", subject=(saved or {}).get("subject") or "",
+                saved=saved["expedition"] if saved else "", subject=(saved or {}).get("subject") or "", animals=(saved or {}).get("animals") or "birds",
                 country=(saved or {}).get("country") or "",
                 usable=bool(photos or inside or w["layout"] == "expedition" or saved))
     save_settings(browse=str(p))
@@ -529,6 +529,10 @@ def work_update(body: dict = Body(...)):
         if body["subject"] not in SUBJECTS:
             raise HTTPException(400, "subject")
         sheet["subject"] = body["subject"]
+    if "animals" in body:                    # "birds" (the default) or "any": what the stars look for
+        if body["animals"] not in ("birds", "any"):
+            raise HTTPException(400, "animals")
+        sheet["animals"] = body["animals"]
     if "country" in body:
         from ..species import country_code
         country = str(body["country"] or "").strip()
@@ -601,9 +605,11 @@ def itinerary_from_ebird(body: dict = Body(...)):
 @app.post("/api/expedition")
 def save_expedition(body: dict = Body(...)):
     """Creates or updates the expedition sheet from the Organize form."""
-    missing = {"country": _("Fill in the country."), "state": _("Fill in the state."),
+    event = body.get("subject") == "event"       # a wedding, a party, a job: no country, no state, no itinerary needed
+    missing = {"country": _("Fill in the kind of event or the client.") if event else _("Fill in the country."),
+               "state": _("Fill in the name of the event.") if event else _("Fill in the state."),
                "start": _("Fill in the first day."), "end": _("Fill in the last day."),
-               "parent": _("Choose where to keep the expedition.")}
+               "parent": _("Choose where to keep the event.") if event else _("Choose where to keep the expedition.")}
     for k, msg in missing.items():
         if not str(body.get(k) or "").strip():
             raise HTTPException(400, msg)
@@ -621,10 +627,15 @@ def save_expedition(body: dict = Body(...)):
     for d in body.get("itinerary", []):
         segs = [dict(**{"from": str(s.get("from") or "00:00")}, place=clean(s.get("place", "")),
                      hotspot=s.get("hotspot", "")) for s in d.get("segments", []) if s.get("place")]
+        if not segs and event:               # an event day with no part named: one folder for the day
+            segs = [dict(**{"from": "00:00"}, place=clean(_("Event")), hotspot="")]
         if not segs:
             continue
         segs.sort(key=lambda s: s["from"])
         segs[0]["from"] = "00:00"
+        if event:                            # each part of the day gets its own folder
+            for g in segs:
+                g["folder"] = g["place"]
         itinerary.append(dict(date=str(d["date"]), kind="field",
                               folder=clean(d.get("folder") or segs[0]["place"]), segments=segs))
     if not itinerary:
@@ -1001,6 +1012,24 @@ def identify_day(day: str):
     return start_job("identify", work)
 
 
+@app.post("/api/identify/{day}/where")
+def identify_where(day: str, body: dict = Body(...)):
+    """{"region": "BR-SP" or "", "all": bool}: the state where the photos of a day with no eBird checklist
+    were taken. With "all", every day of the work that has no checklist gets it."""
+    from ..identify import day_checklists, set_day_region
+    sheet = need_sheet()
+    _day(day)
+    days = [day]
+    if body.get("all"):
+        days += [d for d in day_folders(sheet) if d != day and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) and not day_checklists(d)]
+    try:
+        for d in days:
+            set_day_region(sheet, d, str(body.get("region") or ""))
+    except ValueError:
+        raise HTTPException(400, _("This place or date is not valid."))
+    return {"days": len(days)}
+
+
 @app.get("/api/identify/{day}")
 def identify_view(day: str):
     sheet = need_sheet()
@@ -1008,9 +1037,14 @@ def identify_view(day: str):
     lang = i18n.language()
     from ..identify import day_checklists
     lists = day_checklists(day)
+    from ..identify import day_region
+    from ..species import country_code, regions
+    cc = country_code(sheet, [c.get("region", "") for c in lists])
     base = dict(day=day, checklists=len(lists),
                 checklist_species=len({e["sci"] for c in lists for e in c.get("species", [])}),
-                photos=len(day_files(sheet, day)))
+                photos=len(day_files(sheet, day)),
+                # with no checklist, the user can say the state: its species then weigh more
+                region=day_region(sheet, day), regions=regions(cc) if cc and not lists else [])
     if not (work / "triage.csv").exists() or not (work / "ids.json").exists():
         return dict(base, ran=False)
     tri = list(csv.DictReader(open(work / "triage.csv", encoding="utf-8")))
@@ -1096,6 +1130,7 @@ def identify_view(day: str):
         v = review.get(k, {}).get("stars", auto.get(f, {}).get("stars"))
         all_stars["none" if v is None else str(v)] += 1
     return dict(base, ran=True, country=ids.get("country", ""), scenes=out, groups=G.labels(lang),
+                used_region=ids.get("region", ""), region_species=ids.get("region_species", 0),
                 approved=read_json(work / "review.json", {}).get("approved") or {},
                 species=sorted(species.values(), key=lambda g: g["name"]),
                 counts=dict(counts), stars=dict(all_stars), with_bird=sum(len(s["birds"]) for s in out))
@@ -1446,7 +1481,8 @@ def publish_queue(site: str = ""):
     sheet = current_sheet() or {}
     return {"expedition": sheet.get("expedition", ""),
             "items": [{k: v for k, v in i.items() if k != "file"} for i in P.queue()
-                      if (not site or i["site"] == site) and i.get("expedition") == sheet.get("expedition")]}
+                      if (not site or i["site"] == site)
+                      and (i.get("expedition") == sheet.get("expedition") or i.get("folder"))]}   # a folder's photos: always
 
 
 @app.get("/api/publish/file/{item_id}")
@@ -1472,6 +1508,11 @@ def publish_view(day: str):
 def publish_done(body: dict = Body(...)):
     """From the extension: {"id", "target"?} once a photo is attached on the site."""
     from .. import publish as P
+    it = next((i for i in P.queue() if i["id"] == str(body.get("id") or "")), None)
+    if it and it.get("folder"):             # approved in "publish this folder": no work is needed
+        from .. import inat_folder as F
+        F.site_done(it, str(body.get("target") or ""))
+        return {"ok": True}
     sheet = need_sheet()
     if not P.done(sheet, str(body.get("id") or ""), str(body.get("target") or "")):
         raise HTTPException(404)
@@ -1517,6 +1558,91 @@ def inat_disconnect():
     from .. import inaturalist as I
     I.disconnect()
     return I.status()
+
+
+# ---------- Send any folder to iNaturalist (inat_folder.py): no expedition, stars or checklist needed ----------
+
+def _inat_folder(path: str) -> Path:
+    return _folder(str(path or ""))
+
+
+@app.get("/api/inatfolder")
+def inatfolder_view(path: str):
+    from .. import inat_folder as F
+    return F.plan(_inat_folder(path))
+
+
+@app.post("/api/inatfolder/save")
+def inatfolder_save(body: dict = Body(...)):
+    """{"path", "photos": {name: {species, taxon_id, captive, cut}}, "place", "date"}: kept in the data folder."""
+    from .. import inat_folder as F
+    folder = _inat_folder(body.get("path"))
+    try:
+        F.save(folder, body)
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(400, _("This place or date is not valid."))
+    return F.plan(folder)
+
+
+@app.get("/api/inatfolder/taxa")
+def inatfolder_taxa(q: str = ""):
+    from .. import inat_folder as F
+    try:
+        return {"results": F.taxa(q)}
+    except Exception as e:
+        raise HTTPException(502, _("Could not reach iNaturalist: {error}", error=str(e)[:200]))
+
+
+@app.get("/api/inatfolder/places")
+def inatfolder_places(q: str = ""):
+    from .. import inat_folder as F
+    try:
+        return {"results": F.places(q)}
+    except Exception as e:
+        raise HTTPException(502, _("Could not reach iNaturalist: {error}", error=str(e)[:200]))
+
+
+@app.post("/api/inatfolder/send")
+def inatfolder_send(body: dict = Body(...)):
+    """{"path", "ids": [...]}: the observations the user ticked. Runs as the long task (see /api/job)."""
+    from .. import inat_folder as F
+    from .. import inaturalist as I
+    folder = _inat_folder(body.get("path"))
+    if not I.status()["connected"]:
+        raise HTTPException(400, _("Connect to iNaturalist first."))
+    ids = [str(i) for i in body.get("ids") or []]
+    return start_job("inaturalist", lambda progress: F.send(folder, ids, progress))
+
+
+@app.post("/api/inatfolder/approve")
+def inatfolder_approve(body: dict = Body(...)):
+    """{"path", "site": "ebird"|"wikiaves", "ids"}: the user's OK. The browser extension sends them."""
+    from .. import inat_folder as F
+    folder = _inat_folder(body.get("path"))
+    site = str(body.get("site") or "")
+    if site not in F.SITES:
+        raise HTTPException(400)
+    return {"queued": F.approve(folder, site, [str(i) for i in body.get("ids") or []])}
+
+
+@app.post("/api/inatfolder/drop")
+def inatfolder_drop(body: dict = Body(...)):
+    from .. import inat_folder as F
+    folder = _inat_folder(body.get("path"))
+    site = str(body.get("site") or "")
+    if site not in F.SITES:
+        raise HTTPException(400)
+    return {"dropped": F.site_drop(folder, site)}
+
+
+@app.post("/api/inatfolder/mark")
+def inatfolder_mark(body: dict = Body(...)):
+    from .. import inat_folder as F
+    folder = _inat_folder(body.get("path"))
+    site, ids = str(body.get("site") or ""), [str(i) for i in body.get("ids") or []]
+    if site in F.SITES:
+        return {"marked": F.site_mark(folder, site, ids)}
+    return {"marked": F.mark_sent(folder, ids)}
 
 
 @app.post("/api/inat/{day}/send")

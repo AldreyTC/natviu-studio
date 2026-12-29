@@ -120,7 +120,7 @@ def user_xmp(raw: Path) -> str:
 
 def frame(sheet: dict, day: str, key: str, raw: Path, info: dict) -> dict:
     """Subject, boxes and crop of one photo (found once, then kept in develop.json)."""
-    from .detector import detect
+    from .detector import detect, target
     ed, _ex = rules()
     rule = ed["crop"]
     subject = json.loads((work_dir(sheet, day) / "subject.json").read_text(encoding="utf-8")) \
@@ -132,7 +132,7 @@ def frame(sheet: dict, day: str, key: str, raw: Path, info: dict) -> dict:
         kind, boxes = "landscape", []
     elif row.get("box"):
         kind, boxes = "bird", [rotate_box([float(v) for v in row["box"].split(",")], o)]
-        boxes = add_neighbours(boxes, [c[1:] for c in detect(pv, rule["neighbours_confidence"])], rule["neighbours_reach"])
+        boxes = add_neighbours(boxes, [c[1:] for c in detect(pv, rule["neighbours_confidence"], target(sheet))], rule["neighbours_reach"])
     else:
         kind, boxes = "other", []
     info.update(kind=kind, boxes=[[round(v, 4) for v in b] for b in boxes],
