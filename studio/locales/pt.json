@@ -1043,5 +1043,13 @@
   "Send 1 observation to iNaturalist, as {login}?": "Enviar 1 observação ao iNaturalist, como {login}?",
   "Send {n} observations to iNaturalist, as {login}?": "Enviar {n} observações ao iNaturalist, como {login}?",
   "With no species name: {n}. The iNaturalist community will identify them.": "Sem nome de espécie: {n}. A comunidade do iNaturalist vai identificá-las.",
-  "Mark {n} observations as already sent? Studio will not offer them again.": "Marcar {n} observações como já enviadas? O Studio não vai oferecê-las de novo."
+  "Mark {n} observations as already sent? Studio will not offer them again.": "Marcar {n} observações como já enviadas? O Studio não vai oferecê-las de novo.",
+  "Suggestions are better with your eBird checklists of the day or the itinerary.": "As sugestões ficam melhores com as suas listas do eBird do dia ou com o roteiro.",
+  "Add the eBird spreadsheet or the itinerary": "Informar a planilha do eBird ou o roteiro",
+  "Or say where these photos were taken": "Ou diga onde estas fotos foram tiradas",
+  "Anywhere in the country": "Qualquer lugar do país",
+  "Use {place} for every day with no checklist": "Usar {place} em todos os dias sem lista",
+  "The place changed: identify again to use it.": "O local mudou: identifique de novo para usá-lo.",
+  "Used: the {n} species recorded in {place} weigh more.": "Em uso: as {n} espécies registradas em {place} pesam mais.",
+  "Place saved for {n} days.": "Local guardado para {n} dias."
 }

@@ -1001,6 +1001,24 @@ def identify_day(day: str):
     return start_job("identify", work)
 
 
+@app.post("/api/identify/{day}/where")
+def identify_where(day: str, body: dict = Body(...)):
+    """{"region": "BR-SP" or "", "all": bool}: the state where the photos of a day with no eBird checklist
+    were taken. With "all", every day of the work that has no checklist gets it."""
+    from ..identify import day_checklists, set_day_region
+    sheet = need_sheet()
+    _day(day)
+    days = [day]
+    if body.get("all"):
+        days += [d for d in day_folders(sheet) if d != day and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) and not day_checklists(d)]
+    try:
+        for d in days:
+            set_day_region(sheet, d, str(body.get("region") or ""))
+    except ValueError:
+        raise HTTPException(400, _("This place or date is not valid."))
+    return {"days": len(days)}
+
+
 @app.get("/api/identify/{day}")
 def identify_view(day: str):
     sheet = need_sheet()
@@ -1008,9 +1026,14 @@ def identify_view(day: str):
     lang = i18n.language()
     from ..identify import day_checklists
     lists = day_checklists(day)
+    from ..identify import day_region
+    from ..species import country_code, regions
+    cc = country_code(sheet, [c.get("region", "") for c in lists])
     base = dict(day=day, checklists=len(lists),
                 checklist_species=len({e["sci"] for c in lists for e in c.get("species", [])}),
-                photos=len(day_files(sheet, day)))
+                photos=len(day_files(sheet, day)),
+                # with no checklist, the user can say the state: its species then weigh more
+                region=day_region(sheet, day), regions=regions(cc) if cc and not lists else [])
     if not (work / "triage.csv").exists() or not (work / "ids.json").exists():
         return dict(base, ran=False)
     tri = list(csv.DictReader(open(work / "triage.csv", encoding="utf-8")))
@@ -1096,6 +1119,7 @@ def identify_view(day: str):
         v = review.get(k, {}).get("stars", auto.get(f, {}).get("stars"))
         all_stars["none" if v is None else str(v)] += 1
     return dict(base, ran=True, country=ids.get("country", ""), scenes=out, groups=G.labels(lang),
+                used_region=ids.get("region", ""), region_species=ids.get("region_species", 0),
                 approved=read_json(work / "review.json", {}).get("approved") or {},
                 species=sorted(species.values(), key=lambda g: g["name"]),
                 counts=dict(counts), stars=dict(all_stars), with_bird=sum(len(s["birds"]) for s in out))

@@ -45,6 +45,36 @@ def day_checklists(day: str) -> list:
         return []
 
 
+def day_region(sheet: dict, day: str) -> str:
+    """The state where the photos of a day were taken (an eBird code such as BR-SP), said by the user on
+    the Identify screen for a day with no eBird checklist. Kept in <destination>/_studio/<day>/where.json."""
+    from .species import REGION_CODE
+    try:
+        r = str(json.loads((Path(sheet["destination"]) / WORK / day / "where.json").read_text(encoding="utf-8")).get("region") or "")
+    except (OSError, ValueError, AttributeError):
+        r = ""
+    return r if REGION_CODE.fullmatch(r) else ""
+
+
+def set_day_region(sheet: dict, day: str, region: str) -> None:
+    from .species import REGION_CODE
+    region = str(region or "").strip().upper()
+    if region and not REGION_CODE.fullmatch(region):
+        raise ValueError(region)
+    out = Path(sheet["destination"]) / WORK / day
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "where.json").write_text(json.dumps({"region": region}), encoding="utf-8")
+
+
+def region_weights(species: list, codes: set, weight: float) -> np.ndarray:
+    """What to add to the model's scores (log scale) for the species recorded in the state: log(weight)
+    for them, 0 for the others. All zeros when the state's list is not known."""
+    known = np.array([e["code"] in codes for e in species]) if codes else np.zeros(len(species), bool)
+    if not known.any() or weight <= 1:
+        return np.zeros(len(species))
+    return np.log(float(weight)) * known
+
+
 def confidence(p: float, rules: dict) -> str:
     return "likely" if p >= rules["likely"] else "possible" if p >= rules["possible"] else "no_id"
 
@@ -143,15 +173,22 @@ def make(sheet: dict, day: str, progress=None) -> dict:
     out = Path(sheet["destination"]) / WORK / day
     lines = [r for r in csv.DictReader(open(out / "triage.csv", encoding="utf-8")) if r["crop"]]
     lists = day_checklists(day)
-    cc = country_code(sheet, [c.get("region", "") for c in lists])
+    # No checklist for the day: the state the user gave stands in for it, more weakly (rules: region_weight)
+    region = "" if lists else day_region(sheet, day)
+    cc = country_code(sheet, [c.get("region", "") for c in lists] + [region])
     if not cc:
         raise ValueError(_("Say in which country the photos were taken: the species list depends on it."))
     lang = language()
     species = [e for e in load(cc, lang) if e["code"] not in EXCLUDE]
+    in_region = np.zeros(len(species))
+    if region and region[:2] == cc:
+        from .species import region_codes
+        in_region = region_weights(species, region_codes(region), float(rules.get("region_weight", 1)))
     on_list_sci = {e["sci"] for c in lists for e in c.get("species", [])}
     on_list = np.array([e["sci"] in on_list_sci for e in species])
     need_list = rules.get("name_needs_checklist", True)
     result = dict(day=day, country=cc, checklists=len(lists), checklist_species=len(on_list_sci),
+                  region=region if in_region.any() else "", region_species=int((in_region > 0).sum()),
                   photos={}, scenes={})
     if not lines:
         (out / "ids.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -193,6 +230,8 @@ def make(sheet: dict, day: str, progress=None) -> dict:
     model_only = softmax(logits)                              # what the model says, before the checklists
     if lists:
         logits = logits + np.log(float(rules["checklist_weight"])) * on_list[None, :]
+    elif in_region.any():
+        logits = logits + in_region[None, :]
     prob = softmax(logits)
     cand_min = float(rules.get("list_candidate_min", 1.1))
     use_similar = rules.get("suggest_similar_on_list", False)

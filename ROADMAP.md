@@ -544,8 +544,12 @@ Next:
       by name, or coordinates) and the day of the ones with no date. Checked on a made-up folder
       against a fake iNaturalist; not yet sent to the real site.
 - [ ] Publish on eBird, WikiAves and Instagram from any folder, in the same way.
-- [ ] Identify with no eBird checklist: ask where the photos were taken, folder by folder, and say
-      that a checklist or an itinerary makes the suggestions better.
+- [x] **Identify with no eBird checklist** (2026-12-29, decision D22): a day with no checklist says
+      that a checklist or the itinerary gives better suggestions and asks, day by day, in which
+      state the photos were taken (one button applies it to every day with no checklist). The
+      species recorded in that state weigh more (`rules/identify.yaml › region_weight`); names
+      still stay "species pending". Checked: the lists, the weights and the screen. **Not yet run
+      with the model, nor measured on the real trip.**
 - [ ] Develop one photo at a time, as well as in a batch.
 - [ ] iNaturalist: log in from Studio instead of pasting a key (needs an application registered
       with iNaturalist).

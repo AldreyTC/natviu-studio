@@ -1125,6 +1125,22 @@ function sceneCard(sc) {
   </div>`;
 }
 
+// A day with no eBird checklist: the user can say the state, and its species weigh more (identify.py).
+function whereCard(v) {
+  if (v.checklists) return "";
+  const help = `<div class="small2">${h(t("Suggestions are better with your eBird checklists of the day or the itinerary."))} <a href="#organize">${h(t("Add the eBird spreadsheet or the itinerary"))}</a></div>`;
+  if (!v.regions || !v.regions.length) return help;
+  const name = (code) => (v.regions.find((r) => r.code === code) || {}).name || code;
+  const stale = v.ran && (v.used_region || "") !== (v.region || "");
+  return `${help}
+    <label class="f">${h(t("Or say where these photos were taken"))}<select class="i" id="id-where">
+      <option value="">${h(t("Anywhere in the country"))}</option>
+      ${v.regions.map((r) => `<option value="${h(r.code)}" ${v.region === r.code ? "selected" : ""}>${h(r.name)}</option>`).join("")}</select></label>
+    ${v.region && S.lib.days.length > 1 ? `<button class="b small" type="button" id="id-where-all">${h(t("Use {place} for every day with no checklist", { place: name(v.region) }))}</button>` : ""}
+    ${stale ? `<div class="warn small2">${h(t("The place changed: identify again to use it."))}</div>`
+      : v.ran && v.used_region ? `<div class="muted small2">${h(t("Used: the {n} species recorded in {place} weigh more.", { n: v.region_species, place: name(v.used_region) }))}</div>` : ""}`;
+}
+
 function drawIdentify() {
   const L = S.lib, I = S.idf, v = I.view;
   const day = L.days.find((d) => d.day === I.day);
@@ -1138,6 +1154,7 @@ function drawIdentify() {
     <div class="card"><div class="r">${h(t("This day"))}</div>
       <div class="row"><span class="muted">${h(t("Photos"))}</span><span>${v.photos}</span></div>
       <div class="muted" style="font-size:15px">${h(lists)}</div>
+      ${whereCard(v)}
       <div class="btns"><button class="b${v.ran ? "" : " p"}" type="button" id="run-id" ${needsCountry() ? "disabled" : ""}>${h(v.ran ? t("Identify again") : t("Identify and rate this day"))}</button>
         ${L.days.length > 1 ? `<button class="b" type="button" id="run-id-all" ${needsCountry() ? "disabled" : ""}>${h(t("All days ({n})", { n: L.days.length }))}</button>` : ""}</div>
       ${v.ran ? "" : `<div class="muted" style="font-size:15px">${h(t("Finds the birds, groups the bursts, suggests the species and gives stars. The first time it downloads the models and the species names."))}</div>`}
@@ -1213,6 +1230,12 @@ function bindIdentify() {
     const sc = el.closest("[data-sc]") && I.view.scenes.find((x) => x.scene === el.closest("[data-sc]").dataset.sc);
     if (sc) openSceneView(sc.scene, Math.max(0, sc.keys.indexOf(el.dataset.open)));
   }));
+  if ($("#id-where")) $("#id-where").onchange = async (e) => {
+    try { await api(`/api/identify/${S.idf.day}/where`, { region: e.target.value }); await loadIdentify(); if ($("#id-where")) $("#id-where").focus(); } catch (err) { fail(err); }
+  };
+  if ($("#id-where-all")) $("#id-where-all").onclick = async () => {
+    try { const r = await api(`/api/identify/${S.idf.day}/where`, { region: S.idf.view.region, all: true }); toast(t("Place saved for {n} days.", { n: r.days })); } catch (err) { fail(err); }
+  };
   $("#run-id").onclick = async () => {
     try {
       await api(`/api/identify/${I.day}`, {});
