@@ -95,6 +95,8 @@ def wikiaves_today(when: datetime | None = None) -> dict:
                 sent_today += sum(1 for r in csv.DictReader(fh)
                                   if r.get("site") == "wikiaves" and r.get("how") != "by_hand"
                                   and (r.get("when") or "").startswith(today))
+    from .inat_folder import wikiaves_sent_today
+    sent_today += wikiaves_sent_today(today)                # the ones sent from "publish this folder"
     waiting = sum(1 for i in queue() if i["site"] == "wikiaves")
     limit = wikiaves_per_day()
     return dict(sent=sent_today, waiting=waiting, limit=limit, left=max(0, limit - sent_today - waiting))

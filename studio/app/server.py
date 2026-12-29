@@ -1470,7 +1470,8 @@ def publish_queue(site: str = ""):
     sheet = current_sheet() or {}
     return {"expedition": sheet.get("expedition", ""),
             "items": [{k: v for k, v in i.items() if k != "file"} for i in P.queue()
-                      if (not site or i["site"] == site) and i.get("expedition") == sheet.get("expedition")]}
+                      if (not site or i["site"] == site)
+                      and (i.get("expedition") == sheet.get("expedition") or i.get("folder"))]}   # a folder's photos: always
 
 
 @app.get("/api/publish/file/{item_id}")
@@ -1496,6 +1497,11 @@ def publish_view(day: str):
 def publish_done(body: dict = Body(...)):
     """From the extension: {"id", "target"?} once a photo is attached on the site."""
     from .. import publish as P
+    it = next((i for i in P.queue() if i["id"] == str(body.get("id") or "")), None)
+    if it and it.get("folder"):             # approved in "publish this folder": no work is needed
+        from .. import inat_folder as F
+        F.site_done(it, str(body.get("target") or ""))
+        return {"ok": True}
     sheet = need_sheet()
     if not P.done(sheet, str(body.get("id") or ""), str(body.get("target") or "")):
         raise HTTPException(404)
@@ -1597,11 +1603,35 @@ def inatfolder_send(body: dict = Body(...)):
     return start_job("inaturalist", lambda progress: F.send(folder, ids, progress))
 
 
+@app.post("/api/inatfolder/approve")
+def inatfolder_approve(body: dict = Body(...)):
+    """{"path", "site": "ebird"|"wikiaves", "ids"}: the user's OK. The browser extension sends them."""
+    from .. import inat_folder as F
+    folder = _inat_folder(body.get("path"))
+    site = str(body.get("site") or "")
+    if site not in F.SITES:
+        raise HTTPException(400)
+    return {"queued": F.approve(folder, site, [str(i) for i in body.get("ids") or []])}
+
+
+@app.post("/api/inatfolder/drop")
+def inatfolder_drop(body: dict = Body(...)):
+    from .. import inat_folder as F
+    folder = _inat_folder(body.get("path"))
+    site = str(body.get("site") or "")
+    if site not in F.SITES:
+        raise HTTPException(400)
+    return {"dropped": F.site_drop(folder, site)}
+
+
 @app.post("/api/inatfolder/mark")
 def inatfolder_mark(body: dict = Body(...)):
     from .. import inat_folder as F
     folder = _inat_folder(body.get("path"))
-    return {"marked": F.mark_sent(folder, [str(i) for i in body.get("ids") or []])}
+    site, ids = str(body.get("site") or ""), [str(i) for i in body.get("ids") or []]
+    if site in F.SITES:
+        return {"marked": F.site_mark(folder, site, ids)}
+    return {"marked": F.mark_sent(folder, ids)}
 
 
 @app.post("/api/inat/{day}/send")

@@ -47,7 +47,16 @@ def notes(folder: Path) -> dict:
     d.setdefault("sent", {})            # name → {obs, at, size}
     d.setdefault("place", None)         # {name, lat, lon, accuracy}: for photos with no GPS
     d.setdefault("date", "")            # yyyy-mm-dd: for photos with no date inside
+    d.setdefault("checklist", "")       # eBird checklist of the folder's photos (S123…), unless a photo says another
+    d.setdefault("sites", {})           # "ebird" | "wikiaves" → {name: {at, target, how}}: photos already there
     return d
+
+
+def checklist_id(text) -> str:
+    """The checklist's id from what the user pasted: "S123456789" or its eBird link. "" when there is none."""
+    import re
+    m = re.search(r"\bS\d{5,12}\b", str(text or ""))
+    return m.group(0) if m else ""
 
 
 def _save(folder: Path, d: dict) -> None:
@@ -76,6 +85,9 @@ def save(folder: Path, body: dict) -> None:
             p["species"] = str(v["species"] or "").strip()[:120]
             tid = v.get("taxon_id")
             p["taxon_id"] = int(tid) if str(tid or "").isdigit() else None
+            p["common"] = str(v.get("common") or "").strip()[:120] if p["species"] else ""
+        if "checklist" in v:            # another eBird checklist for this observation; "" = the folder's
+            p["checklist"] = checklist_id(v["checklist"])
         if "captive" in v:
             p["captive"] = bool(v["captive"])
         if "cut" in v:                  # "new": starts an observation; "join": joins the one before
@@ -88,6 +100,8 @@ def save(folder: Path, body: dict) -> None:
                               accuracy=max(1, min(int(pl.get("accuracy") or rules()["accuracy_place_m"]), 500000)))
         else:
             d["place"] = None
+    if "checklist" in body:
+        d["checklist"] = checklist_id(body["checklist"])
     if "date" in body:
         day = str(body["date"] or "")
         if day:
@@ -159,6 +173,8 @@ def plan(folder: Path) -> dict:
             groups[-1].append(r)
         else:
             groups.append([r])
+    from . import publish as P
+    waiting = {(i["site"], i.get("folder", ""), i.get("name", "")) for i in P.queue() if i.get("folder")}
     obs, no_place, no_date = [], 0, 0
     for i, g in enumerate(groups):
         first = g[0]
@@ -183,13 +199,24 @@ def plan(folder: Path) -> dict:
         sent_names = [r["name"] for r in g if r["name"] in d["sent"]]
         target = next((str(d["sent"][n].get("obs") or "") for n in sent_names), "") \
             or str(d["sent"].get("#" + first["name"], {}).get("obs") or "")
+        names_g = [r["name"] for r in g]
+        check = own.get("checklist") or d["checklist"]
+        # eBird and WikiAves (through the browser extension): only a species the user named, never a captive animal
+        why = "captive" if own.get("captive") else "" if own.get("species") else "species"
+        site = {"ebird": dict(why=why or ("" if check else "checklist")), "wikiaves": dict(why=why)}
+        for k, v in site.items():
+            there = d["sites"].get(k, {})
+            v.update(sent=sum(1 for n in names_g if n in there),
+                     queued=sum(1 for n in names_g if (k, str(folder), n) in waiting))
         obs.append(dict(id=first["name"], photos=[r["name"] for r in g], species=own.get("species", ""),
+                        common=own.get("common", ""), checklist=check, own_checklist=own.get("checklist", ""), sites=site,
                         taxon_id=own.get("taxon_id"), captive=bool(own.get("captive")), when=when, day=day, time=hhmm,
                         where=where, sent=len(sent_names) == len(g), sent_photos=len(sent_names), target=target,
                         ready=bool(where and when), first=i == 0))
     return dict(path=str(folder), name=folder.name or str(folder), observations=obs, photos=len(rows),
                 more=max(0, total - len(rows)), place=d["place"], date=d["date"],
-                no_place=no_place, no_date=no_date, status=status(),
+                no_place=no_place, no_date=no_date, status=status(), checklist=d["checklist"],
+                wikiaves_today=P.wikiaves_today(),
                 geoprivacy=pub_rules()["inaturalist"]["geoprivacy"], max_per_batch=int(pub_rules()["inaturalist"]["max_per_batch"]))
 
 
@@ -300,4 +327,96 @@ def mark_sent(folder: Path, ids: list) -> int:
                     d["sent"][name] = dict(obs="", at=f"{datetime.now():%Y-%m-%d %H:%M:%S}", how="by_hand")
                     n += 1
     _save(folder, d)
+    return n
+
+
+# ---------- eBird and WikiAves: the same queue the browser extension reads (publish.py) ----------
+
+SITES = ("ebird", "wikiaves")
+
+
+def _tag(folder: Path) -> str:
+    return "folder:" + hashlib.sha1(str(folder).encode("utf-8")).hexdigest()[:12]
+
+
+def approve(folder: Path, site: str, ids: list) -> int:
+    """Puts the photos of the ticked observations in the extension's queue. Only observations with a
+    species named by the user and not captive; eBird also needs the checklist. WikiAves: never more
+    than what is left of today's limit."""
+    from . import publish as P
+    if site not in SITES:
+        raise ValueError(site)
+    d = notes(folder)
+    there = d["sites"].get(site, {})
+    want = set(ids)
+    tag = _tag(folder)
+    items = P.queue()
+    queued = {i.get("name") for i in items if i["site"] == site and i.get("folder") == str(folder)}
+    room = P.wikiaves_today()["left"] if site == "wikiaves" else None
+    n = 0
+    for o in plan(folder)["observations"]:
+        if o["id"] not in want or o["sites"][site]["why"]:
+            continue
+        for name in o["photos"]:
+            if name in there or name in queued:
+                continue
+            if room is not None and n >= room:
+                break
+            items.append(dict(id=f"{site}:{tag}:{name}", site=site, day=o["day"], key=Path(name).stem,
+                              species=o["common"] or o["species"], sci=o["species"],
+                              target=o["checklist"] if site == "ebird" else "", file=str(folder / name),
+                              place=(o["where"] or {}).get("name", ""), time=o["time"], expedition=tag,
+                              folder=str(folder), name=name))
+            n += 1
+    P._save_queue(items)
+    return n
+
+
+def site_done(item: dict, target: str = "", how: str = "extension") -> None:
+    """The extension attached this photo (an item put in the queue by approve): remembered, out of the queue."""
+    from . import publish as P
+    folder = Path(item["folder"])
+    d = notes(folder)
+    d["sites"].setdefault(item["site"], {})[item["name"]] = dict(
+        at=f"{datetime.now():%Y-%m-%d %H:%M:%S}", target=target or item.get("target", ""), how=how)
+    _save(folder, d)
+    P._save_queue([i for i in P.queue() if i["id"] != item["id"]])
+
+
+def site_mark(folder: Path, site: str, ids: list) -> int:
+    """Photos the user had already published there by hand: never offered again."""
+    if site not in SITES:
+        raise ValueError(site)
+    d = notes(folder)
+    there = d["sites"].setdefault(site, {})
+    n = 0
+    for o in plan(folder)["observations"]:
+        if o["id"] in set(ids):
+            for name in o["photos"]:
+                if name not in there:
+                    there[name] = dict(at=f"{datetime.now():%Y-%m-%d %H:%M:%S}", target="", how="by_hand")
+                    n += 1
+    _save(folder, d)
+    return n
+
+
+def site_drop(folder: Path, site: str) -> int:
+    """Takes this folder's photos out of the queue without sending them."""
+    from . import publish as P
+    items = P.queue()
+    keep = [i for i in items if not (i["site"] == site and i.get("folder") == str(folder))]
+    P._save_queue(keep)
+    return len(items) - len(keep)
+
+
+def wikiaves_sent_today(today: str) -> int:
+    """WikiAves photos the extension sent today from folders (publish.wikiaves_today adds them to the trips')."""
+    n = 0
+    base = DATA / "inat_folders"
+    for f in base.glob("*.json") if base.is_dir() else []:
+        try:
+            there = json.loads(f.read_text(encoding="utf-8")).get("sites", {}).get("wikiaves", {})
+        except (OSError, ValueError, AttributeError):
+            continue
+        n += sum(1 for v in there.values() if v.get("how") != "by_hand" and str(v.get("at") or "").startswith(today))
     return n

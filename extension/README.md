@@ -1,6 +1,7 @@
 # Natviu Studio · browser extension (Chrome and Edge)
 
-Publishes the photos you approved in Natviu Studio's **Publish** screen. It talks only to Studio on
+Publishes the photos you approved in Natviu Studio's **Publish** screen, or in **Publish this folder**
+(any folder of finished JPEGs). It talks only to Studio on
 your own computer (`127.0.0.1:8765`), works in your own browser where you are already logged in, and
 never sees a password.
 

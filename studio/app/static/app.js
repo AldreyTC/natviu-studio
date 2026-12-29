@@ -223,7 +223,8 @@ function folderActions(v) {
               : act("stars", t("Give stars"), t("Automatic stars from 1 to 4: sharp faces and eyes (or the scene, with no people), open eyes, the light, the best of each burst. You give the 5 stars."), t("Needs nothing before. The first time it downloads the models (about 50 MB; needs the internet once)."))}
       ${birds ? act("identify", t("Identify species"), t("Suggests the species of each scene. You confirm."), t("Finds the birds and gives the stars on the way. Needs the country.")) : ""}
       ${act("develop", t("Develop"), t("Light, colour and crop, then JPEGs for the web or for print."), t("Needs RAW files; JPEG-only photos cannot be developed yet. Stars only help to choose. Click a photo first to open it directly."))}
-      ${birds && v.photos.some((x) => /\.jpe?g$/i.test(x.name)) ? act("inat", t("Send to iNaturalist"), t("Photos already chosen and edited: one observation per animal, with the date and the place read from each file."), t("Needs nothing before: no stars, no species, no eBird checklist. Only the JPEGs of this folder.")) : ""}
+      ${act("posts", t("Make a post"), t("For Instagram and Facebook: one image or a carousel in the right size, with your texts on top and the caption. You post it yourself, or schedule it."), t("Needs nothing before. Click a JPEG, PNG or video first to start the post with it."))}
+      ${birds && v.photos.some((x) => /\.jpe?g$/i.test(x.name)) ? act("inat", t("Publish this folder"), t("Photos already chosen and edited, sent to iNaturalist, eBird or WikiAves: one observation per animal, with the date and the place read from each file."), t("Needs nothing before: no stars and no Develop. Only the JPEGs of this folder. eBird and WikiAves ask for the species.")) : ""}
     </div>
     <div class="small">${h(birds ? t("Opening a folder moves and renames nothing. Studio only keeps its notes (stars, species, settings) in a _studio folder inside {folder}.", { folder: w.name })
                                   : t("Opening a folder moves and renames nothing. Studio only keeps its notes (stars, settings) in a _studio folder inside {folder}.", { folder: w.name }))}</div>
@@ -325,7 +326,7 @@ async function folderInfo(path) {
 async function folderAction(id) {
   const F = S.fold, v = F.view, w = v.work;
   if (id === "inat") {                  // no work is opened: the folder is only read
-    S.inf = { path: v.path, view: null, pick: {}, was: {}, places: null, q: "" };
+    S.inf = { path: v.path, view: null, pick: {}, site: "inat", places: null, q: "" };
     location.hash = "#inat";
     return;
   }
@@ -363,6 +364,15 @@ async function folderAction(id) {
     frame();
     if (r.scanning) { await watchJob(); apply(await api("/api/state")); frame(); }   // the dates of the work are known now
   } catch (e) { return fail(e); }
+  if (id === "posts") {                 // a ready image or video was selected: the post starts with it
+    const f = v.photos[F.sel];
+    if (f && /\.(jpe?g|png|webp|mp4|mov)$/i.test(f.name)) {
+      try {
+        const made = await api("/api/posts/files", { files: [joinPath(v.path, f.name)] });
+        Object.assign(S.posts, { cur: made.id, slide: 0, layer: -1, picking: null, view: null });
+      } catch (e) { fail(e); }
+    }
+  }
   if (id !== "stars" && id !== "identify") { location.hash = "#" + id; return; }
   const species = id === "identify";
   location.hash = species ? "#identify" : "#library";
@@ -1412,23 +1422,39 @@ async function renderInatFolder() {
   drawInatFolder();
 }
 
-// Ticked by default: every observation that can go. One that just got its place or date is ticked too.
+// Where the folder's photos can go. iNaturalist: Studio sends. eBird and WikiAves: the browser extension.
+const IF_SITES = () => ({ inat: "iNaturalist", ebird: "eBird", wikiaves: "WikiAves" });
+// What an observation still needs for the destination chosen ("" = it can go) and whether it is all there.
+function ifState(o) {
+  const site = S.inf.site || "inat";
+  if (site === "inat") return { why: o.where ? (o.when ? "" : "date") : "place", sent: o.sent, queued: 0, target: o.target };
+  const x = o.sites[site];
+  return { why: x.why, sent: x.sent >= o.photos.length, queued: x.queued, target: "" };
+}
+const ifCan = (o) => { const x = ifState(o); return !x.why && !x.sent && x.queued < o.photos.length; };
+
+// Ticked by default: every observation that can go. One that just became able to go is ticked too.
 function inatFolderPicks() {
-  const I = S.inf;
-  I.was = I.was || {};
+  const I = S.inf, site = I.site || "inat";
+  I.picks = I.picks || {}; I.wasAll = I.wasAll || {};
+  const pick = (I.picks[site] = I.picks[site] || {}), was = (I.wasAll[site] = I.wasAll[site] || {});
   I.view.observations.forEach((o) => {
-    const can = !o.sent && o.ready;
-    if (!(o.id in I.pick) || !can || (can && I.was[o.id] === false)) I.pick[o.id] = can;
-    I.was[o.id] = can;
+    const can = ifCan(o);
+    if (!(o.id in pick) || !can || was[o.id] === false) pick[o.id] = can;
+    was[o.id] = can;
   });
+  I.pick = pick;
 }
 
 function drawInatFolder() {
   const I = S.inf, v = I.view;
   if (!v) return;
-  const st = v.status;
-  const chosen = v.observations.filter((o) => I.pick[o.id] && !o.sent && o.ready);
-  const n = chosen.length;
+  const site = I.site || "inat", st = v.status;
+  const chosen = v.observations.filter((o) => I.pick[o.id] && ifCan(o));
+  const n = chosen.length, nph = chosen.reduce((a, o) => a + o.photos.length - (site === "inat" ? 0 : o.sites[site].sent + o.sites[site].queued), 0);
+  const queued = site === "inat" ? 0 : v.observations.reduce((a, o) => a + o.sites[site].queued, 0);
+  const tabs = `<div class="btns" role="group" aria-label="${h(t("Where to publish"))}">${Object.entries(IF_SITES()).map(([k, label]) =>
+      `<button class="b${site === k ? " p" : ""}" type="button" data-if-site="${k}" aria-pressed="${site === k}">${h(label)}</button>`).join("")}</div>`;
   const conn = st.connected
     ? `<div class="row small2"><span>${h(t("Connected as {login} ({hours} h left).", { login: st.login || "?", hours: Math.floor(st.hours_left) }))}</span>
         <button class="b small" type="button" id="if-out">${h(t("Disconnect"))}</button></div>`
@@ -1445,67 +1471,91 @@ function drawInatFolder() {
         ${I.places ? (I.places.length
           ? `<div class="list" role="list">${I.places.map((x, i) => `<button class="dayitem" type="button" role="listitem" data-if-place="${i}">${h(x.name)} <span class="muted small2">· ${h(t("within {m} m", { m: x.accuracy }))}</span></button>`).join("")}</div>`
           : `<div class="muted small2">${h(t("No place found with this name. Try the town, or paste the coordinates."))}</div>`) : ""}`;
-  const placeCard = (v.no_place || pl) ? `<section class="card${v.no_place && !pl ? " warnbox" : ""}">
+  const placeCard = site === "inat" && (v.no_place || pl) ? `<section class="card${v.no_place && !pl ? " warnbox" : ""}">
       <h3 style="margin:0">${h(t("Where were the photos taken?"))}</h3>
       <div class="small2">${h(v.no_place && !pl
         ? (v.no_place === 1 ? t("1 observation has no GPS inside its photos. iNaturalist needs a place: say where it was.") : t("{n} observations have no GPS inside their photos. iNaturalist needs a place: say where they were.", { n: v.no_place }))
         : t("Used only for the photos with no GPS inside them. The ones with GPS keep their own place."))}</div>
       ${placeNow}</section>` : "";
-  const dateCard = (v.no_date || v.date) ? `<section class="card${v.no_date && !v.date ? " warnbox" : ""}">
+  const dateCard = site === "inat" && (v.no_date || v.date) ? `<section class="card${v.no_date && !v.date ? " warnbox" : ""}">
       <h3 style="margin:0">${h(t("When were the photos with no date taken?"))}</h3>
       <div class="small2">${h(t("Some files have no date inside (edited copies often lose it). The day you give is used only for them."))}</div>
       <label class="f" style="max-width:240px">${h(t("Day"))}<input class="i" type="date" id="if-date" value="${h(v.date)}"></label></section>` : "";
+  const top = site === "inat" ? `<section class="card"><h3 style="margin:0">${h(t("Your iNaturalist account"))}</h3>${conn}</section>${placeCard}${dateCard}`
+    : site === "ebird" ? `<section class="card${v.checklist ? "" : " warnbox"}"><h3 style="margin:0">${h(t("The eBird checklist of these photos"))}</h3>
+        <div class="small2">${h(t("The photos are attached to a checklist that already exists in your eBird account. Paste its link (or its code, such as S123456789). An observation can name another checklist below."))}</div>
+        <label class="f" style="max-width:520px">${h(t("Checklist link or code"))}<input class="i" id="if-check" value="${h(v.checklist)}" autocomplete="off" placeholder="https://ebird.org/checklist/S…"></label>
+        <div class="small2">${h(t("Only photos with the species named by you go to eBird, never a captive animal. Each photo goes to its species on the checklist: the species must be on it."))}</div></section>`
+    : `<section class="card"><h3 style="margin:0">WikiAves</h3>
+        <div class="small2">${h(t("Only birds photographed in Brazil, with the species named by you, never a captive bird. The extension puts the files on the upload page and fills in the species; you tick the terms and click send yourself."))}</div>
+        <div class="row small2"><span>${h(t("Today: {s} sent, {w} waiting, {l} left of your limit of {n} a day.", { s: v.wikiaves_today.sent, w: v.wikiaves_today.waiting, l: v.wikiaves_today.left, n: v.wikiaves_today.limit }))}</span></div></section>`;
+  const WHY = { place: t("needs a place"), date: t("needs a date"), species: t("needs the species"), captive: t("captive: not published"), checklist: t("needs a checklist") };
   const one = (o, i) => {
+    const x = ifState(o);
     const whereTxt = !o.where ? t("no place yet") : o.where.source === "gps" ? t("place: the photo's GPS") : t("place: {name}", { name: o.where.name || `${o.where.lat}, ${o.where.lon}` });
     const whenTxt = o.day ? `${o.day.slice(8, 10)}/${o.day.slice(5, 7)}/${o.day.slice(0, 4)}${o.time ? " · " + o.time : ""}` : t("no date yet");
-    return `<section class="card ifobs${o.sent ? " done" : ""}" aria-label="${h(t("Observation {n}", { n: i + 1 }))}">
+    const tag = x.sent ? (x.target ? `<a class="tag ok" href="https://www.inaturalist.org/observations/${encodeURIComponent(x.target)}" target="_blank" rel="noopener">${h(t("sent"))}</a>` : `<span class="tag ok">${h(t("sent"))}</span>`)
+      : x.why ? `<span class="tag">${h(WHY[x.why])}</span>` : x.queued ? `<span class="tag ok">${h(t("waiting for the extension"))}</span>` : "";
+    const locked = site === "inat" && o.sent;        // on iNaturalist already: its name and photos no longer change here
+    return `<section class="card ifobs${x.sent ? " done" : ""}" aria-label="${h(t("Observation {n}", { n: i + 1 }))}">
       <div class="ifhead">
-        <label><input type="checkbox" data-if-pick="${h(o.id)}" ${I.pick[o.id] && o.ready && !o.sent ? "checked" : ""} ${o.sent || !o.ready ? "disabled" : ""}> <b>${h(t("Observation {n}", { n: i + 1 }))}</b></label>
-        <span class="muted small2">${h(whenTxt)} · ${h(whereTxt)} · ${h(o.photos.length === 1 ? t("1 photo") : t("{n} photos", { n: o.photos.length }))}</span>
-        ${o.sent ? (o.target ? `<a class="tag ok" href="https://www.inaturalist.org/observations/${encodeURIComponent(o.target)}" target="_blank" rel="noopener">${h(t("sent"))}</a>` : `<span class="tag ok">${h(t("sent"))}</span>`)
-                 : !o.ready ? `<span class="tag">${h(!o.where ? t("needs a place") : t("needs a date"))}</span>` : ""}
+        <label><input type="checkbox" data-if-pick="${h(o.id)}" ${I.pick[o.id] && ifCan(o) ? "checked" : ""} ${ifCan(o) ? "" : "disabled"}> <b>${h(t("Observation {n}", { n: i + 1 }))}</b></label>
+        <span class="muted small2">${h(whenTxt)}${site === "inat" ? ` · ${h(whereTxt)}` : site === "ebird" && o.checklist ? ` · ${h(o.checklist)}` : ""} · ${h(o.photos.length === 1 ? t("1 photo") : t("{n} photos", { n: o.photos.length }))}</span>
+        ${tag}
       </div>
       <div class="ifphotos">${o.photos.map((name, k) => `<figure>
           <img loading="lazy" src="${thumbUrl(joinPath(v.path, name))}" alt="${h(name)}">
           <figcaption class="small2">${h(name)}</figcaption>
-          ${k > 0 && !o.sent ? `<button class="b small" type="button" data-if-cut="${h(name)}">${h(t("Another animal from here"))}</button>` : ""}
+          ${k > 0 && !locked ? `<button class="b small" type="button" data-if-cut="${h(name)}">${h(t("Another animal from here"))}</button>` : ""}
         </figure>`).join("")}</div>
-      ${o.sent ? "" : `<div class="btns">
-        <label class="f" style="flex:1 1 280px">${h(t("Species (optional)"))}
-          <input class="i" data-if-sp="${h(o.id)}" list="if-dl-${i}" value="${h(o.species)}" autocomplete="off" placeholder="${h(t("Type the name; leave empty if you do not know"))}">
+      ${locked ? "" : `<div class="btns">
+        <label class="f" style="flex:1 1 280px">${h(site === "inat" ? t("Species (optional)") : t("Species"))}
+          <input class="i" data-if-sp="${h(o.id)}" list="if-dl-${i}" value="${h(o.species)}" autocomplete="off" placeholder="${h(site === "inat" ? t("Type the name; leave empty if you do not know") : t("Type the name and choose it from the list"))}">
           <datalist id="if-dl-${i}"></datalist></label>
+        ${site === "ebird" ? `<label class="f" style="flex:0 1 200px">${h(t("Another checklist (optional)"))}<input class="i" data-if-check="${h(o.id)}" value="${h(o.own_checklist)}" autocomplete="off" placeholder="S…"></label>` : ""}
         <label class="ifcheck"><input type="checkbox" data-if-captive="${h(o.id)}" ${o.captive ? "checked" : ""}> ${h(t("Captive or cultivated (zoo, garden, pet)"))}</label>
         ${i > 0 ? `<button class="b small" type="button" data-if-join="${h(o.id)}" style="align-self:flex-end">${h(t("Same animal as the observation above"))}</button>` : ""}
-      </div>`}
+      </div>${o.common ? `<div class="muted small2">${h(o.common)}</div>` : ""}`}
     </section>`;
   };
   const list = v.observations.length
     ? v.observations.map(one).join("")
     : `<div class="empty">${h(t("No JPEG photo directly in this folder. Export the edited photos as JPEG and open that folder."))}</div>`;
-  $("#screen").innerHTML = `<div class="bar2"><div class="crumb">${h(v.path)}</div>
-      <button class="b small" type="button" id="if-back">${h(t("Back to the folder"))}</button></div>
-    <div class="layout"><main class="main" id="ifmain">
-      <div><h1>${h(t("Send this folder to iNaturalist"))}</h1>
-        <p class="lead">${h(t("For photos you already chose and edited. Studio reads the date and the GPS inside each JPEG and puts the photos taken close together in one observation: one observation is one animal. Nothing is written in this folder."))}</p>
-        <p class="lead" style="font-size:15px">${h(t("You do not need to know the species: an observation with no name is identified by the iNaturalist community."))}</p></div>
-      <section class="card"><h3 style="margin:0">${h(t("Your iNaturalist account"))}</h3>${conn}</section>
-      ${placeCard}${dateCard}
-      ${v.more ? `<div class="warn small2">${h(t("This folder has more photos than Studio shows at once: {n} are left out. Send these first, or split the folder.", { n: v.more }))}</div>` : ""}
-      ${list}
-      ${v.observations.length ? `<div class="btns ifsend">
+  const sendBar = !v.observations.length ? "" : site === "inat" ? `<div class="btns ifsend">
         <button class="b p" type="button" id="if-send" ${n && st.connected ? "" : "disabled"}>${h(n === 1 ? t("Send to iNaturalist (1 observation)") : t("Send to iNaturalist ({n} observations)", { n }))}</button>
         <button class="b small" type="button" id="if-mark" ${n ? "" : "disabled"}>${h(t("I already sent these"))}</button>
         ${!st.connected ? `<span class="muted small2" style="align-self:center">${h(t("Connect to iNaturalist first."))}</span>` : ""}
       </div>
       ${n > v.max_per_batch ? `<div class="warn small2">${h(t("At most {n} per send: the others wait for the next one.", { n: v.max_per_batch }))}</div>` : ""}
-      <div class="muted small2">${h(v.geoprivacy === "open" ? t("The place is sent as it is and is public; iNaturalist hides the place of threatened species by itself. Do not send photos of nests.") : t("Do not send photos of nests."))}</div>` : ""}
+      <div class="muted small2">${h(v.geoprivacy === "open" ? t("The place is sent as it is and is public; iNaturalist hides the place of threatened species by itself. Do not send photos of nests.") : t("Do not send photos of nests."))}</div>`
+    : `<div class="btns ifsend">
+        <button class="b p" type="button" id="if-approve" ${nph ? "" : "disabled"}>${h(site === "ebird" ? t("Approve for eBird ({n} photos)", { n: nph }) : t("Approve for WikiAves ({n} photos)", { n: nph }))}</button>
+        <button class="b small" type="button" id="if-mark" ${n ? "" : "disabled"}>${h(t("I already sent these"))}</button>
+        ${queued ? `<button class="b small" type="button" id="if-drop">${h(t("Take out of the queue ({n})", { n: queued }))}</button>` : ""}
+      </div>
+      ${queued ? `<div class="card"><div class="small2">${site === "ebird"
+        ? h(t("Waiting: {n} photos. Now open each checklist on eBird, in Chrome or Edge with the Natviu Studio extension, with Studio still open: the extension offers to attach them.", { n: queued }))
+          + " " + [...new Set(v.observations.filter((o) => o.sites.ebird.queued).map((o) => o.checklist))].map((c) => `<a href="https://ebird.org/checklist/${encodeURIComponent(c)}/media" target="_blank" rel="noopener">${h(c)}</a>`).join(" · ")
+        : h(t("Waiting: {n} photos. Now open the WikiAves upload page, in Chrome or Edge with the Natviu Studio extension, with Studio still open.", { n: queued }))
+          + ` <a href="https://www.wikiaves.com.br/registro_enviarmidia.php" target="_blank" rel="noopener">wikiaves.com.br</a>`}</div></div>` : ""}
+      <div class="muted small2">${h(t("The photos go out in your name, in public. Check species and place before approving."))} ${h(t("Do not send photos of nests."))}</div>`;
+  $("#screen").innerHTML = `<div class="bar2"><div class="crumb">${h(v.path)}</div>
+      <button class="b small" type="button" id="if-back">${h(t("Back to the folder"))}</button></div>
+    <div class="layout"><main class="main" id="ifmain">
+      <div><h1>${h(t("Publish this folder"))}</h1>
+        <p class="lead">${h(t("For photos you already chose and edited. Studio reads the date and the GPS inside each JPEG and puts the photos taken close together in one observation: one observation is one animal. Nothing is written in this folder."))}</p>
+        ${site === "inat" ? `<p class="lead" style="font-size:15px">${h(t("You do not need to know the species: an observation with no name is identified by the iNaturalist community."))}</p>` : ""}</div>
+      ${tabs}${top}
+      ${v.more ? `<div class="warn small2">${h(t("This folder has more photos than Studio shows at once: {n} are left out. Send these first, or split the folder.", { n: v.more }))}</div>` : ""}
+      ${list}
+      ${sendBar}
     </main></div>`;
   $("#foot").innerHTML = `<span>${h(t("{o} observations · {p} photos", { o: v.observations.length, p: v.photos }))}</span><span>${h(t("Species and place names are asked to iNaturalist as you type. The photos only leave your computer when you press Send."))}</span>`;
   bindInatFolder();
 }
 
 function bindInatFolder() {
-  const I = S.inf, v = I.view;
+  const I = S.inf, v = I.view, site = I.site || "inat";
   const save = async (body, keep) => {
     const y = scrollY;
     try { I.view = await api("/api/inatfolder/save", Object.assign({ path: I.path }, body)); } catch (e) { fail(e); return; }
@@ -1515,6 +1565,10 @@ function bindInatFolder() {
     if (keep && $(keep)) $(keep).focus();
   };
   $("#if-back").onclick = () => { location.hash = "#folders"; };
+  document.querySelectorAll("[data-if-site]").forEach((el) => (el.onclick = () => {
+    I.site = el.dataset.ifSite; inatFolderPicks(); drawInatFolder();
+    const again = document.querySelector(`[data-if-site="${I.site}"]`); if (again) again.focus();
+  }));
   const inb = $("#if-in");
   if (inb) inb.onclick = async () => {
     const key = $("#if-key").value.trim();
@@ -1537,18 +1591,23 @@ function bindInatFolder() {
           const dl = document.getElementById(el.getAttribute("list"));
           if (!dl) return;
           dl.innerHTML = r.results.map((x) => `<option value="${h(x.sci)}" label="${h(x.common ? `${x.common} · ${x.sci}` : x.sci)}"></option>`).join("");
-          r.results.forEach((x) => { found[x.sci.toLowerCase()] = x.id; });
+          r.results.forEach((x) => { found[x.sci.toLowerCase()] = x; });
         } catch (e) { /* no suggestions without the internet: the name typed still goes */ }
       }, 300);
     };
     el.onchange = () => {
-      const name = el.value.trim();
-      save({ photos: { [el.dataset.ifSp]: { species: name, taxon_id: found[name.toLowerCase()] || null } } });
+      const name = el.value.trim(), hit = found[name.toLowerCase()];
+      save({ photos: { [el.dataset.ifSp]: { species: name, taxon_id: hit ? hit.id : null, common: hit ? hit.common : "" } } });
     };
   });
   document.querySelectorAll("[data-if-captive]").forEach((el) => (el.onchange = () => save({ photos: { [el.dataset.ifCaptive]: { captive: el.checked } } }, `[data-if-captive="${CSS.escape(el.dataset.ifCaptive)}"]`)));
+  document.querySelectorAll("[data-if-check]").forEach((el) => (el.onchange = () => save({ photos: { [el.dataset.ifCheck]: { checklist: el.value } } }, `[data-if-check="${CSS.escape(el.dataset.ifCheck)}"]`)));
   document.querySelectorAll("[data-if-cut]").forEach((el) => (el.onclick = () => save({ photos: { [el.dataset.ifCut]: { cut: "new" } } })));
-  document.querySelectorAll("[data-if-join]").forEach((el) => (el.onclick = () => { delete I.pick[el.dataset.ifJoin]; save({ photos: { [el.dataset.ifJoin]: { cut: "join" } } }); }));
+  document.querySelectorAll("[data-if-join]").forEach((el) => (el.onclick = () => save({ photos: { [el.dataset.ifJoin]: { cut: "join" } } })));
+  if ($("#if-check")) $("#if-check").onchange = (e) => {
+    if (e.target.value.trim() && !/\bS\d{5,12}\b/.test(e.target.value)) { toast(t("This does not look like an eBird checklist: paste its link, or its code (S and numbers)."), true); return; }
+    save({ checklist: e.target.value }, "#if-check");
+  };
   // place: a name searched on iNaturalist, or coordinates typed
   const search = async () => {
     const q = $("#if-place-q").value.trim();
@@ -1564,7 +1623,7 @@ function bindInatFolder() {
   document.querySelectorAll("[data-if-place]").forEach((el) => (el.onclick = () => { const x = I.places[+el.dataset.ifPlace]; I.places = null; I.q = ""; save({ place: x }); }));
   if ($("#if-place-clear")) $("#if-place-clear").onclick = () => save({ place: null }, "#if-place-q");
   if ($("#if-date")) $("#if-date").onchange = (e) => save({ date: e.target.value }, "#if-date");
-  const chosen = () => v.observations.filter((o) => I.pick[o.id] && !o.sent && o.ready).map((o) => o.id);
+  const chosen = () => v.observations.filter((o) => I.pick[o.id] && ifCan(o)).map((o) => o.id);
   if ($("#if-send")) $("#if-send").onclick = async () => {
     const ids = chosen();
     const unnamed = v.observations.filter((o) => ids.includes(o.id) && !o.species).length;
@@ -1579,10 +1638,20 @@ function bindInatFolder() {
       if (screen() === "inat") await renderInatFolder();
     } catch (e) { fail(e); }
   };
+  if ($("#if-approve")) $("#if-approve").onclick = async () => {
+    try {
+      const r = await api("/api/inatfolder/approve", { path: I.path, site, ids: chosen() });
+      toast(t("Approved: {n} photos wait for the extension.", { n: r.queued }));
+      await renderInatFolder();
+    } catch (e) { fail(e); }
+  };
+  if ($("#if-drop")) $("#if-drop").onclick = async () => {
+    try { await api("/api/inatfolder/drop", { path: I.path, site }); await renderInatFolder(); } catch (e) { fail(e); }
+  };
   if ($("#if-mark")) $("#if-mark").onclick = async () => {
     const ids = chosen();
     if (!confirm(t("Mark {n} observations as already sent? Studio will not offer them again.", { n: ids.length }))) return;
-    try { await api("/api/inatfolder/mark", { path: I.path, ids }); await renderInatFolder(); } catch (e) { fail(e); }
+    try { await api("/api/inatfolder/mark", { path: I.path, ids, site: site === "inat" ? "" : site }); await renderInatFolder(); } catch (e) { fail(e); }
   };
 }
 

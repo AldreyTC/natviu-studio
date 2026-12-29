@@ -543,7 +543,14 @@ Next:
       user types (the name is optional) and asks for the place of the photos with no GPS (a place
       by name, or coordinates) and the day of the ones with no date. Checked on a made-up folder
       against a fake iNaturalist; not yet sent to the real site.
-- [ ] Publish on eBird, WikiAves and Instagram from any folder, in the same way.
+- [x] **Publish any folder on eBird and WikiAves, and start a post from it** (2026-12-29, decision
+      D23). The folder screen "Publish this folder" has three destinations. eBird and WikiAves use
+      the same queue and browser extension as the Publish tab, with no work open: each photo needs
+      the species named by the user and is never a captive animal (the same rule as the Publish
+      tab); stars and Develop are not needed. eBird asks for the checklist (link or code), for the
+      folder or per observation. WikiAves counts in the same daily limit. "Make a post" on the
+      Folders screen opens Posts with the selected image. Checked: engine, routes and screen with
+      made-up photos. **Not run against eBird or WikiAves themselves, nor with the extension.**
 - [x] **Identify with no eBird checklist** (2026-12-29, decision D22): a day with no checklist says
       that a checklist or the itinerary gives better suggestions and asks, day by day, in which
       state the photos were taken (one button applies it to every day with no checklist). The

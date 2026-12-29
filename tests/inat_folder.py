@@ -61,6 +61,33 @@ def main() -> int:
             ok = False
         except (KeyError, TypeError, ValueError):
             pass
+    # eBird and WikiAves: only a species named by the user, never captive; eBird also needs the checklist
+    from studio import publish as P
+    ids = [o["id"] for o in F.plan(folder)["observations"]]
+    ok &= F.approve(folder, "ebird", ids) == 0 and F.approve(folder, "wikiaves", ids) == 0      # b1 is captive, the rest has no name
+    F.save(folder, dict(photos={"a1.jpg": {"species": "Turdus rufiventris", "common": "Rufous-bellied Thrush"}}))
+    a = F.plan(folder)["observations"][0]
+    ok &= a["sites"]["ebird"]["why"] == "checklist" and a["sites"]["wikiaves"]["why"] == ""
+    ok &= F.plan(folder)["observations"][1]["sites"]["wikiaves"]["why"] == "captive"
+    ok &= F.plan(folder)["observations"][2]["sites"]["wikiaves"]["why"] == "species"
+    ok &= F.approve(folder, "ebird", ids) == 0
+    F.save(folder, dict(checklist="https://ebird.org/checklist/S123456789?x=1"))
+    ok &= F.plan(folder)["checklist"] == "S123456789"
+    ok &= F.approve(folder, "ebird", ids) == 2 and F.approve(folder, "ebird", ids) == 0         # never queued twice
+    q = P.queue()
+    ok &= [(i["site"], i["name"], i["target"], i["species"], i["sci"]) for i in q] == [
+        ("ebird", "a1.jpg", "S123456789", "Rufous-bellied Thrush", "Turdus rufiventris"),
+        ("ebird", "a2.jpg", "S123456789", "Rufous-bellied Thrush", "Turdus rufiventris")]
+    F.site_done(q[0], "S123456789")                         # what the extension reports
+    x = F.plan(folder)["observations"][0]["sites"]["ebird"]
+    ok &= x["sent"] == 1 and x["queued"] == 1 and len(P.queue()) == 1
+    ok &= F.site_drop(folder, "ebird") == 1 and not P.queue()
+    ok &= F.approve(folder, "ebird", ids) == 1              # only the photo not there yet
+    ok &= F.approve(folder, "wikiaves", ids) == 2 and P.wikiaves_today()["waiting"] == 2
+    F.site_done(next(i for i in P.queue() if i["site"] == "wikiaves"))
+    ok &= P.wikiaves_today()["sent"] == 1                   # counts in the day's limit
+    ok &= F.site_mark(folder, "wikiaves", ids[:1]) == 1
+    ok &= sorted(x.name for x in folder.iterdir()) == before
     print("OK" if ok else "FAILED")
     return 0 if ok else 1
 
